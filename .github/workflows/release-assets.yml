@@ -27,19 +27,28 @@ jobs:
       TAG: ${{ inputs.tag }}
       RUN_ID: ${{ inputs.run_id }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      # Windows (unsigned) is required; Linux, macOS and the updater manifest are attached when the
+      # build has them (0.6.2 shipped first without Linux, when Ubuntu's apt servers were down).
+      # Without the updater job's latest.json, it is written here for the platforms that were built.
       - name: Download the build's artifacts
         run: |
           v="${TAG#v}"
-          for a in unsigned linux macos updater; do
-            gh run download "$RUN_ID" -n "rigby2d-$v-$a" -D "dl/$a"
+          gh run download "$RUN_ID" -n "rigby2d-$v-unsigned" -D "dl/unsigned"
+          for a in linux macos updater; do
+            gh run download "$RUN_ID" -n "rigby2d-$v-$a" -D "dl/$a" || echo "::warning::No rigby2d-$v-$a artifact in run $RUN_ID"
           done
           mkdir out
           find dl -type f -exec cp {} out/ \;
+          [ -f out/latest.json ] || node .github/scripts/updater-manifest.mjs out "$v"
           cd out
-          cp "Rigby2D_${v}_x64_portable.exe" Rigby2D_x64_portable.exe
-          cp "Rigby2D-AI-$v.mcpb" Rigby2D-AI.mcpb
-          cp "Rigby2D_${v}_universal.dmg" Rigby2D_universal.dmg
-          cp "Rigby2D_${v}_amd64.AppImage" Rigby2D_amd64.AppImage
+          copy() { if [ -f "$1" ]; then cp "$1" "$2"; fi; }
+          copy "Rigby2D_${v}_x64_portable.exe" Rigby2D_x64_portable.exe
+          copy "Rigby2D-AI-$v.mcpb" Rigby2D-AI.mcpb
+          copy "Rigby2D_${v}_universal.dmg" Rigby2D_universal.dmg
+          copy "Rigby2D_${v}_amd64.AppImage" Rigby2D_amd64.AppImage
           sha256sum $(ls | grep -v -e '\.sig$' -e '^latest\.json$') > SHA256SUMS.txt
           ls -la
       - name: Attach to the release

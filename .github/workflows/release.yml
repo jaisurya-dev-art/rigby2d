@@ -156,15 +156,21 @@ jobs:
             runtimes/rust
       - name: System libraries for Tauri
         # The runners' regional Azure apt mirror can stall for hours (it did for 0.5.1: name lookups
-        # failed, so every package waited 20 s): apt reads its mirrors from apt-mirrors.txt, so list
-        # only Ubuntu's own archive there, retry downloads, and give up early.
-        timeout-minutes: 10
+        # failed, so every package waited 20 s), and Ubuntu's own archive can be unreachable over
+        # IPv6 or briefly serve no Release files (0.6.2). apt reads its mirrors from apt-mirrors.txt:
+        # list Ubuntu's archive first and the Azure mirror as a fallback, use IPv4, retry downloads,
+        # retry the whole step once, and give up early.
+        timeout-minutes: 15
         run: |
           getent hosts azure.archive.ubuntu.com archive.ubuntu.com || true
-          if [ -f /etc/apt/apt-mirrors.txt ]; then printf 'http://archive.ubuntu.com/ubuntu/\tpriority:1\n' | sudo tee /etc/apt/apt-mirrors.txt; fi
-          sudo sed -i 's#http://azure.archive.ubuntu.com/ubuntu#http://archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
+          if [ -f /etc/apt/apt-mirrors.txt ]; then printf 'http://archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:2\n' | sudo tee /etc/apt/apt-mirrors.txt
+          else sudo sed -i 's#http://azure.archive.ubuntu.com/ubuntu#http://archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true; fi
+          apt_get() { sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=3 -o Acquire::http::Timeout=30 "$@"; }
+          for attempt in 1 2; do
+            if apt_get update && apt_get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file; then exit 0; fi
+            echo "apt failed (attempt $attempt), retrying in 60 s"; sleep 60
+          done
+          exit 1
       - id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - run: npm ci
