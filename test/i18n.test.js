@@ -43,8 +43,8 @@ function sourceTexts() {
   return [...out].filter(Boolean);
 }
 
-// Simplified Chinese is kept complete; the other languages may lag (missing texts show in English).
-const COMPLETE = ['zh-CN'];
+// Simplified Chinese and Russian are kept complete; the other languages may lag (missing texts show in English).
+const COMPLETE = ['zh-CN', 'ru'];
 
 test('every interface text is translated in the complete languages', () => {
   const texts = sourceTexts();
