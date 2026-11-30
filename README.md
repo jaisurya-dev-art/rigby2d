@@ -139,7 +139,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
 - **Windows:** [download the portable editor](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe)
   or an installer from [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases).
 - **macOS:** [download the .dmg](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg)
-  (Apple silicon and Intel). **Linux:** [download the AppImage](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage)
+  (Apple silicon and Intel). **Linux:** [download the AppImage](https://github.com/jaisurya-dev-art/rigby2d/releases/download/v0.6.1/Rigby2D_amd64.AppImage)
   or the `.deb` from [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases). See
   [Installation](https://rigby2d.com/docs/installation.html) for the first start.
 - **AI assistants:** install [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)
