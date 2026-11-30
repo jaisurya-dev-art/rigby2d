@@ -406,10 +406,10 @@ static double normalized_bezier(double x1, double y1, double x2, double y2, doub
     return bezier_at(0.0, 0.0, x1, y1, x2, y2, 1.0, 1.0, x);
 }
 
-void sample_raw(const std::vector<RawKey>& keys, double time, std::vector<double>& out) {
+void sample_raw(const std::vector<RawKey>& keys, double time, const double* setup, size_t n, std::vector<double>& out) {
     out.clear();
     if (time < keys[0].time) {
-        out = keys[0].values;
+        out.assign(setup, setup + n);
         return;
     }
     size_t i = 0;

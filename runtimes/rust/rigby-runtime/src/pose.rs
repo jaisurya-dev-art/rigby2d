@@ -224,47 +224,47 @@ impl Pose {
             if add {
                 add_bone_keys(&t.channels, setup, l, time, alpha);
                 if hold && !t.inherit.is_empty() {
-                    self.inherit[t.bone] = sample_discrete(&t.inherit, time);
+                    self.inherit[t.bone] = sample_discrete(&t.inherit, time).unwrap_or(bone.inherit);
                 }
                 continue;
             }
             let (mut x, mut y, mut rotation, mut sx, mut sy, mut hx, mut hy) = (l.x, l.y, l.rotation, l.scale_x, l.scale_y, l.shear_x, l.shear_y);
             let c = &t.channels;
             if !c[CH_ROTATE].is_empty() {
-                rotation = setup.rotation + sample_component(&c[CH_ROTATE], time, 0);
+                rotation = setup.rotation + sample_component(&c[CH_ROTATE], time, 0, 0.0);
             }
             if !c[CH_TRANSLATE].is_empty() {
-                x = setup.x + sample_component(&c[CH_TRANSLATE], time, 0);
-                y = setup.y + sample_component(&c[CH_TRANSLATE], time, 1);
+                x = setup.x + sample_component(&c[CH_TRANSLATE], time, 0, 0.0);
+                y = setup.y + sample_component(&c[CH_TRANSLATE], time, 1, 0.0);
             }
             if !c[CH_TRANSLATE_X].is_empty() {
-                x = setup.x + sample_component(&c[CH_TRANSLATE_X], time, 0);
+                x = setup.x + sample_component(&c[CH_TRANSLATE_X], time, 0, 0.0);
             }
             if !c[CH_TRANSLATE_Y].is_empty() {
-                y = setup.y + sample_component(&c[CH_TRANSLATE_Y], time, 0);
+                y = setup.y + sample_component(&c[CH_TRANSLATE_Y], time, 0, 0.0);
             }
             if !c[CH_SCALE].is_empty() {
-                sx = setup.scale_x * sample_component(&c[CH_SCALE], time, 0);
-                sy = setup.scale_y * sample_component(&c[CH_SCALE], time, 1);
+                sx = setup.scale_x * sample_component(&c[CH_SCALE], time, 0, 1.0);
+                sy = setup.scale_y * sample_component(&c[CH_SCALE], time, 1, 1.0);
             }
             if !c[CH_SCALE_X].is_empty() {
-                sx = setup.scale_x * sample_component(&c[CH_SCALE_X], time, 0);
+                sx = setup.scale_x * sample_component(&c[CH_SCALE_X], time, 0, 1.0);
             }
             if !c[CH_SCALE_Y].is_empty() {
-                sy = setup.scale_y * sample_component(&c[CH_SCALE_Y], time, 0);
+                sy = setup.scale_y * sample_component(&c[CH_SCALE_Y], time, 0, 1.0);
             }
             if !c[CH_SHEAR].is_empty() {
-                hx = setup.shear_x + sample_component(&c[CH_SHEAR], time, 0);
-                hy = setup.shear_y + sample_component(&c[CH_SHEAR], time, 1);
+                hx = setup.shear_x + sample_component(&c[CH_SHEAR], time, 0, 0.0);
+                hy = setup.shear_y + sample_component(&c[CH_SHEAR], time, 1, 0.0);
             }
             if !c[CH_SHEAR_X].is_empty() {
-                hx = setup.shear_x + sample_component(&c[CH_SHEAR_X], time, 0);
+                hx = setup.shear_x + sample_component(&c[CH_SHEAR_X], time, 0, 0.0);
             }
             if !c[CH_SHEAR_Y].is_empty() {
-                hy = setup.shear_y + sample_component(&c[CH_SHEAR_Y], time, 0);
+                hy = setup.shear_y + sample_component(&c[CH_SHEAR_Y], time, 0, 0.0);
             }
             if hold && !t.inherit.is_empty() {
-                self.inherit[t.bone] = sample_discrete(&t.inherit, time);
+                self.inherit[t.bone] = sample_discrete(&t.inherit, time).unwrap_or(bone.inherit);
             }
             let target = if self.into_applied { &mut self.applied } else { &mut self.local };
             let l = &mut target[t.bone];
@@ -286,10 +286,24 @@ impl Pose {
                 continue;
             }
             if hold && !t.attachment.is_empty() {
-                self.attachment[i] = sample_discrete(&t.attachment, time);
+                self.attachment[i] = sample_discrete(&t.attachment, time).unwrap_or(sk.slots[i].attachment);
             }
             let mut color = self.color[i];
             let mut dark = self.dark[i];
+            // Before a timeline's first key, the slot shows its setup colors.
+            let setup = &sk.slots[i];
+            if before_first(&t.color, time) || before_first(&t.rgba2, time) {
+                color = setup.color;
+            }
+            if before_first(&t.rgb, time) || before_first(&t.rgb2, time) {
+                color[..3].copy_from_slice(&setup.color[..3]);
+            }
+            if before_first(&t.alpha, time) {
+                color[3] = setup.color[3];
+            }
+            if (before_first(&t.rgba2, time) || before_first(&t.rgb2, time)) && setup.dark.is_some() {
+                dark = setup.dark;
+            }
             let mut v = std::mem::take(&mut self.scratch);
             if sample_into(&t.color, time, &mut v) {
                 for k in 0..4.min(v.len()) {
@@ -384,15 +398,26 @@ impl Pose {
         }
         if hold && !anim.draw_order.is_empty() {
             let i = anim.draw_order.partition_point(|k| k.0 <= time) as isize - 1;
-            if i >= 0 {
-                self.draw_order = apply_draw_order(sk.slots.len(), anim.draw_order[i as usize].1.as_deref());
-            }
+            self.draw_order = if i >= 0 {
+                apply_draw_order(sk.slots.len(), anim.draw_order[i as usize].1.as_deref())
+            } else {
+                (0..sk.slots.len()).collect()
+            };
         }
         self.apply_constraint_timelines(sk, anim, time, alpha);
         for t in &anim.ik {
             let Some(state) = self.ik.get_mut(t.constraint) else { continue };
             let i = t.keys.partition_point(|k| k.time <= time) as isize - 1;
             if i < 0 {
+                // Before the first key: the constraint's setup values.
+                let c = &sk.ik[t.constraint];
+                state.mix = lerp(state.mix, c.mix, alpha);
+                state.softness = lerp(state.softness, c.softness, alpha);
+                if hold {
+                    state.bend_positive = c.bend_positive;
+                    state.compress = c.compress;
+                    state.stretch = c.stretch;
+                }
                 continue;
             }
             let a = &t.keys[i as usize];
@@ -426,17 +451,25 @@ impl Pose {
                     if t.transform.is_empty() {
                         continue;
                     }
-                    sample_raw(&t.transform, time, &mut v);
+                    let setup = match &c.kind {
+                        ConstraintKind::Transform(d) => d.mix,
+                        _ => *mix,
+                    };
+                    sample_raw(&t.transform, time, &setup, &mut v);
                     for j in 0..PROPS {
                         mix[j] += (v[j] - mix[j]) * alpha;
                     }
                 }
                 (ConstraintState::Slider(s), _) => {
+                    let setup = match &c.kind {
+                        ConstraintKind::Slider(d) => d.setup,
+                        _ => *s,
+                    };
                     for (k, keys) in [&t.slider_time, &t.slider_mix].into_iter().enumerate() {
                         if keys.is_empty() {
                             continue;
                         }
-                        sample_raw(keys, time, &mut v);
+                        sample_raw(keys, time, &setup[k..k + 1], &mut v);
                         s[k] += (v[0] - s[k]) * alpha;
                     }
                 }
@@ -446,22 +479,26 @@ impl Pose {
                             if keys.is_empty() || (global && !p.globals[k]) {
                                 continue;
                             }
-                            sample_raw(keys, time, &mut v);
+                            sample_raw(keys, time, &p.setup[k..k + 1], &mut v);
                             s[k] += (v[0] - s[k]) * alpha;
                         }
                     }
                 }
                 (ConstraintState::Path(s), _) => {
+                    let setup = match &c.kind {
+                        ConstraintKind::Path(d) => d.setup,
+                        _ => *s,
+                    };
                     if !t.position.is_empty() {
-                        sample_raw(&t.position, time, &mut v);
+                        sample_raw(&t.position, time, &[setup.position], &mut v);
                         s.position += (v[0] - s.position) * alpha;
                     }
                     if !t.spacing.is_empty() {
-                        sample_raw(&t.spacing, time, &mut v);
+                        sample_raw(&t.spacing, time, &[setup.spacing], &mut v);
                         s.spacing += (v[0] - s.spacing) * alpha;
                     }
                     if !t.path_mix.is_empty() {
-                        sample_raw(&t.path_mix, time, &mut v);
+                        sample_raw(&t.path_mix, time, &[setup.mix_rotate, setup.mix_x, setup.mix_y], &mut v);
                         s.mix_rotate += (v[0] - s.mix_rotate) * alpha;
                         s.mix_x += (v[1] - s.mix_x) * alpha;
                         s.mix_y += (v[2] - s.mix_y) * alpha;
@@ -1153,11 +1190,12 @@ fn deform_len(att: &Attachment) -> usize {
     vertices_of(att).map_or(0, Vertices::deform_len)
 }
 
-/// Samples component `c` of numeric keys at `time` (keys must not be empty).
-fn sample_component(keys: &[Key], time: f64, c: usize) -> f64 {
+/// Samples component `c` of numeric keys at `time` (keys must not be empty). Before the first key
+/// it is `rest`, the setup pose's value (0 for offsets, 1 for scale factors), as in Spine.
+fn sample_component(keys: &[Key], time: f64, c: usize, rest: f64) -> f64 {
     let comp = |k: &Key| k.values.get(c).copied().unwrap_or(f64::NAN);
-    if time <= keys[0].time {
-        return comp(&keys[0]);
+    if time < keys[0].time {
+        return rest;
     }
     let next = keys.partition_point(|k| k.time <= time);
     if next >= keys.len() {
@@ -1169,16 +1207,13 @@ fn sample_component(keys: &[Key], time: f64, c: usize) -> f64 {
     va + (comp(b) - va) * a.curve.ease(if span > 0.0 { (time - a.time) / span } else { 1.0 }, c)
 }
 
-/// Samples every component of numeric keys into `out`; false when there are no keys.
+/// Samples every component of numeric keys into `out`; false when there are no keys or `time` is
+/// before the first key (where the setup pose shows, see `before_first`).
 fn sample_into(keys: &[Key], time: f64, out: &mut Vec<f64>) -> bool {
-    if keys.is_empty() {
+    if keys.is_empty() || time < keys[0].time {
         return false;
     }
     out.clear();
-    if time <= keys[0].time {
-        out.extend_from_slice(&keys[0].values);
-        return true;
-    }
     let next = keys.partition_point(|k| k.time <= time);
     if next >= keys.len() {
         out.extend_from_slice(&keys[keys.len() - 1].values);
@@ -1194,14 +1229,19 @@ fn sample_into(keys: &[Key], time: f64, out: &mut Vec<f64>) -> bool {
     true
 }
 
-/// Discrete keys (names, modes): the value of the last key at or before `time` (the first key
-/// before it).
-fn sample_discrete<T: Copy>(keys: &[(f64, T)], time: f64) -> T {
-    if time <= keys[0].0 {
-        return keys[0].1;
-    }
+/// Discrete keys (names, modes): the value of the last key at or before `time`, or None before the
+/// first key (where the setup value shows).
+fn sample_discrete<T: Copy>(keys: &[(f64, T)], time: f64) -> Option<T> {
     let next = keys.partition_point(|k| k.0 <= time);
-    keys[next.max(1) - 1].1
+    if next == 0 {
+        return None;
+    }
+    Some(keys[next - 1].1)
+}
+
+/// Whether `time` is before the first of `keys` (false when there are none).
+fn before_first(keys: &[Key], time: f64) -> bool {
+    keys.first().is_some_and(|k| time < k.time)
 }
 
 /// Deform deltas at `time`: each key's sparse values expanded, interpolated along its curve.
@@ -1209,37 +1249,37 @@ fn sample_discrete<T: Copy>(keys: &[(f64, T)], time: f64) -> T {
 /// offsets for rotation, translation and shear, a factor for scale (as Spine's additive blend).
 fn add_bone_keys(c: &[Vec<Key>], setup: &Transform, l: &mut Transform, time: f64, alpha: f64) {
     if !c[CH_ROTATE].is_empty() {
-        l.rotation += sample_component(&c[CH_ROTATE], time, 0) * alpha;
+        l.rotation += sample_component(&c[CH_ROTATE], time, 0, 0.0) * alpha;
     }
     if !c[CH_TRANSLATE].is_empty() {
-        l.x += sample_component(&c[CH_TRANSLATE], time, 0) * alpha;
-        l.y += sample_component(&c[CH_TRANSLATE], time, 1) * alpha;
+        l.x += sample_component(&c[CH_TRANSLATE], time, 0, 0.0) * alpha;
+        l.y += sample_component(&c[CH_TRANSLATE], time, 1, 0.0) * alpha;
     }
     if !c[CH_TRANSLATE_X].is_empty() {
-        l.x += sample_component(&c[CH_TRANSLATE_X], time, 0) * alpha;
+        l.x += sample_component(&c[CH_TRANSLATE_X], time, 0, 0.0) * alpha;
     }
     if !c[CH_TRANSLATE_Y].is_empty() {
-        l.y += sample_component(&c[CH_TRANSLATE_Y], time, 0) * alpha;
+        l.y += sample_component(&c[CH_TRANSLATE_Y], time, 0, 0.0) * alpha;
     }
     if !c[CH_SCALE].is_empty() {
-        l.scale_x += setup.scale_x * (sample_component(&c[CH_SCALE], time, 0) - 1.0) * alpha;
-        l.scale_y += setup.scale_y * (sample_component(&c[CH_SCALE], time, 1) - 1.0) * alpha;
+        l.scale_x += setup.scale_x * (sample_component(&c[CH_SCALE], time, 0, 1.0) - 1.0) * alpha;
+        l.scale_y += setup.scale_y * (sample_component(&c[CH_SCALE], time, 1, 1.0) - 1.0) * alpha;
     }
     if !c[CH_SCALE_X].is_empty() {
-        l.scale_x += setup.scale_x * (sample_component(&c[CH_SCALE_X], time, 0) - 1.0) * alpha;
+        l.scale_x += setup.scale_x * (sample_component(&c[CH_SCALE_X], time, 0, 1.0) - 1.0) * alpha;
     }
     if !c[CH_SCALE_Y].is_empty() {
-        l.scale_y += setup.scale_y * (sample_component(&c[CH_SCALE_Y], time, 0) - 1.0) * alpha;
+        l.scale_y += setup.scale_y * (sample_component(&c[CH_SCALE_Y], time, 0, 1.0) - 1.0) * alpha;
     }
     if !c[CH_SHEAR].is_empty() {
-        l.shear_x += sample_component(&c[CH_SHEAR], time, 0) * alpha;
-        l.shear_y += sample_component(&c[CH_SHEAR], time, 1) * alpha;
+        l.shear_x += sample_component(&c[CH_SHEAR], time, 0, 0.0) * alpha;
+        l.shear_y += sample_component(&c[CH_SHEAR], time, 1, 0.0) * alpha;
     }
     if !c[CH_SHEAR_X].is_empty() {
-        l.shear_x += sample_component(&c[CH_SHEAR_X], time, 0) * alpha;
+        l.shear_x += sample_component(&c[CH_SHEAR_X], time, 0, 0.0) * alpha;
     }
     if !c[CH_SHEAR_Y].is_empty() {
-        l.shear_y += sample_component(&c[CH_SHEAR_Y], time, 0) * alpha;
+        l.shear_y += sample_component(&c[CH_SHEAR_Y], time, 0, 0.0) * alpha;
     }
 }
 
@@ -1253,8 +1293,12 @@ fn sample_deform(keys: &[DeformKey], time: f64, n: usize) -> Vec<f64> {
         }
         d
     };
-    let i = (keys.partition_point(|k| k.time <= time) as isize - 1).max(0) as usize;
-    let a = &keys[i];
+    let next = keys.partition_point(|k| k.time <= time);
+    if next == 0 {
+        return vec![0.0; n]; // before the first key: the setup mesh
+    }
+    let a = &keys[next - 1];
+    let i = next - 1;
     let mut from = expand(a);
     let Some(b) = keys.get(i + 1) else { return from };
     if time <= a.time || a.curve == crate::curve::Curve::Stepped {

@@ -106,10 +106,11 @@ class RawKey(object):
         self.curve = curve
 
 
-def sample_raw(keys, time):
-    """Samples raw keys at ``time`` (keys must not be empty); returns a list of values."""
+def sample_raw(keys, time, setup):
+    """Samples raw keys at ``time`` (keys must not be empty); returns a list of values. Before the
+    first key it is ``setup``, the constraint's setup values (as in Spine)."""
     if time < keys[0].time:
-        return list(keys[0].values)
+        return list(setup)
     i = 0
     n = len(keys)
     while i + 1 < n and keys[i + 1].time <= time:

@@ -138,44 +138,44 @@ class Pose(object):
             if add:
                 _add_bone_keys(c, setup, l, time, alpha)
                 if hold and t.inherit:
-                    self.inherit[t.bone] = _sample_discrete(t.inherit, time)
+                    self.inherit[t.bone] = _sample_discrete(t.inherit, time, sk.bones[t.bone].inherit)
                 continue
             x, y, rotation, sx, sy, hx, hy = l
             k = c[M.CH_ROTATE]
             if k:
-                rotation = setup[2] + _sample_component(k, time, 0)
+                rotation = setup[2] + _sample_component(k, time, 0, 0.0)
             k = c[M.CH_TRANSLATE]
             if k:
-                x = setup[0] + _sample_component(k, time, 0)
-                y = setup[1] + _sample_component(k, time, 1)
+                x = setup[0] + _sample_component(k, time, 0, 0.0)
+                y = setup[1] + _sample_component(k, time, 1, 0.0)
             k = c[M.CH_TRANSLATE_X]
             if k:
-                x = setup[0] + _sample_component(k, time, 0)
+                x = setup[0] + _sample_component(k, time, 0, 0.0)
             k = c[M.CH_TRANSLATE_Y]
             if k:
-                y = setup[1] + _sample_component(k, time, 0)
+                y = setup[1] + _sample_component(k, time, 0, 0.0)
             k = c[M.CH_SCALE]
             if k:
-                sx = setup[3] * _sample_component(k, time, 0)
-                sy = setup[4] * _sample_component(k, time, 1)
+                sx = setup[3] * _sample_component(k, time, 0, 1.0)
+                sy = setup[4] * _sample_component(k, time, 1, 1.0)
             k = c[M.CH_SCALE_X]
             if k:
-                sx = setup[3] * _sample_component(k, time, 0)
+                sx = setup[3] * _sample_component(k, time, 0, 1.0)
             k = c[M.CH_SCALE_Y]
             if k:
-                sy = setup[4] * _sample_component(k, time, 0)
+                sy = setup[4] * _sample_component(k, time, 0, 1.0)
             k = c[M.CH_SHEAR]
             if k:
-                hx = setup[5] + _sample_component(k, time, 0)
-                hy = setup[6] + _sample_component(k, time, 1)
+                hx = setup[5] + _sample_component(k, time, 0, 0.0)
+                hy = setup[6] + _sample_component(k, time, 1, 0.0)
             k = c[M.CH_SHEAR_X]
             if k:
-                hx = setup[5] + _sample_component(k, time, 0)
+                hx = setup[5] + _sample_component(k, time, 0, 0.0)
             k = c[M.CH_SHEAR_Y]
             if k:
-                hy = setup[6] + _sample_component(k, time, 0)
+                hy = setup[6] + _sample_component(k, time, 0, 0.0)
             if hold and t.inherit:
-                self.inherit[t.bone] = _sample_discrete(t.inherit, time)
+                self.inherit[t.bone] = _sample_discrete(t.inherit, time, sk.bones[t.bone].inherit)
             if alpha >= 1.0:
                 l[0] = x
                 l[1] = y
@@ -196,29 +196,39 @@ class Pose(object):
             i = t.slot
             if i >= len(self.attachment):
                 continue
+            setup = sk.slots[i]
             if hold and t.attachment:
-                self.attachment[i] = _sample_discrete(t.attachment, time)
+                self.attachment[i] = _sample_discrete(t.attachment, time, setup.attachment)
             color = list(self.color[i])
             dark = self.dark[i]
-            if t.color:
-                v = _sample_all(t.color, time)
+            # Before a timeline's first key, the slot shows its setup colors.
+            if _before_first(t.color, time) or _before_first(t.rgba2, time):
+                color[0:4] = setup.color[0:4]
+            if _before_first(t.rgb, time) or _before_first(t.rgb2, time):
+                color[0:3] = setup.color[0:3]
+            if _before_first(t.alpha, time):
+                color[3] = setup.color[3]
+            if (_before_first(t.rgba2, time) or _before_first(t.rgb2, time)) and setup.dark is not None:
+                dark = list(setup.dark)
+            v = _sample_all(t.color, time) if t.color else None
+            if v is not None:
                 for k in range(min(4, len(v))):
                     color[k] = v[k]
-            if t.rgb:
+            v = _sample_all(t.rgb, time) if t.rgb else None
+            if v is not None:
                 # An 8-digit color in an rgb key also sets alpha (as the JavaScript runtime does).
-                v = _sample_all(t.rgb, time)
                 for k in range(min(4, len(v))):
                     color[k] = v[k]
-            if t.alpha:
-                v = _sample_all(t.alpha, time)
+            v = _sample_all(t.alpha, time) if t.alpha else None
+            if v is not None:
                 color[3] = v[0]
-            if t.rgba2:
-                v = _sample_all(t.rgba2, time)
+            v = _sample_all(t.rgba2, time) if t.rgba2 else None
+            if v is not None:
                 for k in range(4):
                     color[k] = v[k]
                 dark = [v[4], v[5], v[6]]
-            if t.rgb2:
-                v = _sample_all(t.rgb2, time)
+            v = _sample_all(t.rgb2, time) if t.rgb2 else None
+            if v is not None:
                 for k in range(3):
                     color[k] = v[k]
                 dark = [v[3], v[4], v[5]]
@@ -278,6 +288,8 @@ class Pose(object):
             i = bisect.bisect_right(anim.draw_order_times, time) - 1
             if i >= 0:
                 self.draw_order = apply_draw_order(len(sk.slots), anim.draw_order[i][1])
+            else:
+                self.draw_order = list(range(len(sk.slots)))  # before the first key: the setup order
         self._apply_constraint_timelines(anim, time, alpha)
         for constraint, keys in anim.ik:
             if constraint >= len(self.ik):
@@ -285,6 +297,14 @@ class Pose(object):
             state = self.ik[constraint]
             i = _partition_time(keys, time) - 1
             if i < 0:
+                # Before the first key: the constraint's setup values.
+                c = sk.ik[constraint]
+                state[0] = _lerp(state[0], c.mix, alpha)
+                state[1] = _lerp(state[1], c.softness, alpha)
+                if hold:
+                    state[2] = c.bend_positive
+                    state[3] = c.compress
+                    state[4] = c.stretch
                 continue
             a = keys[i]
             b = keys[i + 1] if i + 1 < len(keys) else None
@@ -305,18 +325,19 @@ class Pose(object):
         for t in anim.constraints:
             c = sk.constraints[t.constraint]
             s = self.constraint_state[t.constraint]
+            setup = c.setup_state()  # the values before the first key
             kind = c.kind
             if kind == M.TRANSFORM:
                 if not t.transform:
                     continue
-                v = sample_raw(t.transform, time)
+                v = sample_raw(t.transform, time, setup)
                 for j in range(M.PROPS):
                     s[j] += (v[j] - s[j]) * alpha
             elif kind == M.SLIDER:
                 for k, keys in enumerate((t.slider_time, t.slider_mix)):
                     if not keys:
                         continue
-                    v = sample_raw(keys, time)
+                    v = sample_raw(keys, time, setup[k:k + 1])
                     s[k] += (v[0] - s[k]) * alpha
             elif kind == M.PHYSICS:
                 globals_ = c.data["globals"]
@@ -324,17 +345,17 @@ class Pose(object):
                     for k, keys in enumerate(lists):
                         if not keys or (is_global and not globals_[k]):
                             continue
-                        v = sample_raw(keys, time)
+                        v = sample_raw(keys, time, setup[k:k + 1])
                         s[k] += (v[0] - s[k]) * alpha
             elif kind == M.PATH_CONSTRAINT:
                 if t.position:
-                    v = sample_raw(t.position, time)
+                    v = sample_raw(t.position, time, setup[0:1])
                     s[0] += (v[0] - s[0]) * alpha
                 if t.spacing:
-                    v = sample_raw(t.spacing, time)
+                    v = sample_raw(t.spacing, time, setup[1:2])
                     s[1] += (v[0] - s[1]) * alpha
                 if t.path_mix:
-                    v = sample_raw(t.path_mix, time)
+                    v = sample_raw(t.path_mix, time, setup[2:5])
                     s[2] += (v[0] - s[2]) * alpha
                     s[3] += (v[1] - s[3]) * alpha
                     s[4] += (v[2] - s[4]) * alpha
@@ -965,12 +986,11 @@ def _partition_time(keys, time):
     return lo
 
 
-def _sample_component(keys, time, c):
-    """Samples component ``c`` of numeric keys at ``time`` (keys must not be empty)."""
-    k0 = keys[0]
-    if time <= k0.time:
-        v = k0.values
-        return v[c] if c < len(v) else NAN
+def _sample_component(keys, time, c, rest):
+    """Samples component ``c`` of numeric keys at ``time`` (keys must not be empty). Before the first
+    key it is ``rest``, the setup pose's value (0 for offsets, 1 for scale factors), as in Spine."""
+    if time < keys[0].time:
+        return rest
     nxt = _partition_time(keys, time)
     if nxt >= len(keys):
         v = keys[-1].values
@@ -990,9 +1010,10 @@ def _sample_component(keys, time, c):
 
 
 def _sample_all(keys, time):
-    """Samples every component of numeric keys (keys must not be empty)."""
-    if time <= keys[0].time:
-        return list(keys[0].values)
+    """Samples every component of numeric keys (keys must not be empty); None before the first key,
+    where the setup pose shows."""
+    if time < keys[0].time:
+        return None
     nxt = _partition_time(keys, time)
     if nxt >= len(keys):
         return list(keys[-1].values)
@@ -1007,10 +1028,11 @@ def _sample_all(keys, time):
     return out
 
 
-def _sample_discrete(keys, time):
-    """Discrete keys ``[(time, value)]``: the value of the last key at or before ``time``."""
-    if time <= keys[0][0]:
-        return keys[0][1]
+def _sample_discrete(keys, time, setup):
+    """Discrete keys ``[(time, value)]``: the value of the last key at or before ``time``, or ``setup``
+    before the first key."""
+    if time < keys[0][0]:
+        return setup
     lo, hi = 0, len(keys)
     while lo < hi:
         mid = (lo + hi) // 2
@@ -1021,41 +1043,46 @@ def _sample_discrete(keys, time):
     return keys[max(lo, 1) - 1][1]
 
 
+def _before_first(keys, time):
+    """Whether ``time`` is before the first of ``keys`` (False when there are none)."""
+    return bool(keys) and time < keys[0].time
+
+
 def _add_bone_keys(c, setup, l, time, alpha):
     """Adds a bone timeline's change from the setup pose (times ``alpha``) to local transform ``l``."""
     k = c[M.CH_ROTATE]
     if k:
-        l[2] += _sample_component(k, time, 0) * alpha
+        l[2] += _sample_component(k, time, 0, 0.0) * alpha
     k = c[M.CH_TRANSLATE]
     if k:
-        l[0] += _sample_component(k, time, 0) * alpha
-        l[1] += _sample_component(k, time, 1) * alpha
+        l[0] += _sample_component(k, time, 0, 0.0) * alpha
+        l[1] += _sample_component(k, time, 1, 0.0) * alpha
     k = c[M.CH_TRANSLATE_X]
     if k:
-        l[0] += _sample_component(k, time, 0) * alpha
+        l[0] += _sample_component(k, time, 0, 0.0) * alpha
     k = c[M.CH_TRANSLATE_Y]
     if k:
-        l[1] += _sample_component(k, time, 0) * alpha
+        l[1] += _sample_component(k, time, 0, 0.0) * alpha
     k = c[M.CH_SCALE]
     if k:
-        l[3] += setup[3] * (_sample_component(k, time, 0) - 1.0) * alpha
-        l[4] += setup[4] * (_sample_component(k, time, 1) - 1.0) * alpha
+        l[3] += setup[3] * (_sample_component(k, time, 0, 1.0) - 1.0) * alpha
+        l[4] += setup[4] * (_sample_component(k, time, 1, 1.0) - 1.0) * alpha
     k = c[M.CH_SCALE_X]
     if k:
-        l[3] += setup[3] * (_sample_component(k, time, 0) - 1.0) * alpha
+        l[3] += setup[3] * (_sample_component(k, time, 0, 1.0) - 1.0) * alpha
     k = c[M.CH_SCALE_Y]
     if k:
-        l[4] += setup[4] * (_sample_component(k, time, 0) - 1.0) * alpha
+        l[4] += setup[4] * (_sample_component(k, time, 0, 1.0) - 1.0) * alpha
     k = c[M.CH_SHEAR]
     if k:
-        l[5] += _sample_component(k, time, 0) * alpha
-        l[6] += _sample_component(k, time, 1) * alpha
+        l[5] += _sample_component(k, time, 0, 0.0) * alpha
+        l[6] += _sample_component(k, time, 1, 0.0) * alpha
     k = c[M.CH_SHEAR_X]
     if k:
-        l[5] += _sample_component(k, time, 0) * alpha
+        l[5] += _sample_component(k, time, 0, 0.0) * alpha
     k = c[M.CH_SHEAR_Y]
     if k:
-        l[6] += _sample_component(k, time, 0) * alpha
+        l[6] += _sample_component(k, time, 0, 0.0) * alpha
 
 
 def _sample_deform(keys, time, n):
@@ -1068,7 +1095,9 @@ def _sample_deform(keys, time, n):
                 d[off + j] = v
         return d
 
-    i = max(_partition_time(keys, time) - 1, 0)
+    i = _partition_time(keys, time) - 1
+    if i < 0:
+        return [0.0] * n  # before the first key: the setup mesh
     a = keys[i]
     frm = expand(a)
     if i + 1 >= len(keys):

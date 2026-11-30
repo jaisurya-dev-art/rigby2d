@@ -800,7 +800,7 @@ bool read_animation(SkeletonData& sk, const Ctx& ctx, const std::unordered_map<s
             } else if (kind == "rgb") {
                 tl.rgb = read_numeric_keys(keys, v4, color_value, &rgb_white());
             } else if (kind == "alpha") {
-                FieldDef f = {"value", 1.0};
+                FieldDef f = {"value", 0.0};
                 tl.alpha = read_numeric_keys(keys, v4, one_field, &f);
             } else if (kind == "twoColor" || kind == "rgba2") {
                 tl.rgba2 = read_numeric_keys(keys, v4, light_dark_value, &white());

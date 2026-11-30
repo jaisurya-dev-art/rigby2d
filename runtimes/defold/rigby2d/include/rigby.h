@@ -163,7 +163,8 @@ struct RawKey {
 };
 
 /// Samples raw keys at `time` (keys must not be empty).
-void sample_raw(const std::vector<RawKey>& keys, double time, std::vector<double>& out);
+/// Samples raw keys at `time` (keys must not be empty); before the first key, the `n` setup values.
+void sample_raw(const std::vector<RawKey>& keys, double time, const double* setup, size_t n, std::vector<double>& out);
 double cubic4(double p0, double p1, double p2, double p3, double s);
 
 // ---- skeleton data --------------------------------------------------------------------------------

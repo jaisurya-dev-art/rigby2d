@@ -1,0 +1,48 @@
+{
+  "skeleton": { "spine": "4.2.40" },
+  "bones": [
+    { "name": "root" },
+    { "name": "arm", "parent": "root", "rotation": 10, "length": 100 },
+    { "name": "hand", "parent": "arm", "x": 100, "rotation": 30, "length": 60 },
+    { "name": "target", "parent": "root", "x": 120, "y": 90 },
+    { "name": "follower", "parent": "root", "x": -80 },
+    { "name": "leader", "parent": "root", "x": -40, "y": 50, "rotation": 45, "scaleX": 1.5 }
+  ],
+  "slots": [
+    { "name": "back", "bone": "follower", "attachment": "back", "color": "ff8040c0" },
+    { "name": "front", "bone": "hand", "attachment": "front", "color": "ffffff80" },
+    { "name": "late", "bone": "arm" }
+  ],
+  "ik": [{ "name": "reach", "bones": ["arm", "hand"], "target": "target", "mix": 0.3 }],
+  "transform": [{ "name": "follow", "bones": ["follower"], "target": "leader", "mixRotate": 0.25, "mixX": 0.5, "mixScaleX": 0, "mixShearY": 0 }],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "back": { "back": { "width": 40, "height": 30 } },
+        "front": { "front": { "width": 20, "height": 20 } },
+        "late": { "late": { "x": 50, "width": 30, "height": 10 } }
+      }
+    }
+  ],
+  "animations": {
+    "late": {
+      "bones": {
+        "arm": {
+          "rotate": [{ "time": 0.5, "value": 40 }, { "time": 1, "value": -20 }],
+          "scale": [{ "time": 0.4, "x": 1.5, "y": 0.5 }]
+        },
+        "hand": { "translate": [{ "time": 0.6, "x": 10, "y": -5 }], "shear": [{ "time": 0.3, "y": 15 }] },
+        "leader": { "rotate": [{ "time": 0.7, "value": -60 }] }
+      },
+      "slots": {
+        "back": { "rgba": [{ "time": 0.5, "color": "00ff00ff" }, { "time": 1, "color": "0000ff80" }] },
+        "front": { "attachment": [{ "time": 0.8, "name": null }], "alpha": [{ "time": 0.3, "value": 1 }, { "time": 0.6 }] },
+        "late": { "attachment": [{ "time": 0.5, "name": "late" }] }
+      },
+      "ik": { "reach": [{ "time": 0.5, "mix": 1 }, { "time": 1, "mix": 0.6 }] },
+      "transform": { "follow": [{ "time": 0.4, "mixRotate": 1, "mixX": 1, "mixScaleX": 1 }] },
+      "drawOrder": [{ "time": 0.6, "offsets": [{ "slot": "back", "offset": 2 }] }]
+    }
+  }
+}

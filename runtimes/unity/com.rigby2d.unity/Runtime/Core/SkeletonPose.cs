@@ -104,7 +104,12 @@ namespace Rigby2D
             Sequence = new long[ns];
             Ik = new IkState[sk.Ik.Count];
             ConstraintState = new double[sk.Constraints.Count][];
-            for (int i = 0; i < ConstraintState.Length; i++) ConstraintState[i] = SetupState(sk.Constraints[i]);
+            setupStates = new double[sk.Constraints.Count][];
+            for (int i = 0; i < ConstraintState.Length; i++)
+            {
+                ConstraintState[i] = SetupState(sk.Constraints[i]);
+                setupStates[i] = SetupState(sk.Constraints[i]);
+            }
             physics = new PhysicsSim[sk.Constraints.Count];
             dirty = new byte[nb];
             SetToSetup();
@@ -115,6 +120,9 @@ namespace Rigby2D
             public static readonly OrderComparer Instance = new OrderComparer();
             public int Compare(double a, double b) => a < b ? -1 : a > b ? 1 : 0;
         }
+
+        /// <summary>Each constraint's setup values: what its keys show before their first key.</summary>
+        double[][] setupStates;
 
         static double[] SetupState(ConstraintData c)
         {
@@ -218,34 +226,34 @@ namespace Rigby2D
                 {
                     AddBoneKeys(t.Channels, setup, ref l, time, alpha);
                     target[t.Bone] = l;
-                    if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time);
+                    if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time, sk.Bones[t.Bone].Inherit);
                     continue;
                 }
                 double x = l.X, y = l.Y, rotation = l.Rotation, sx = l.ScaleX, sy = l.ScaleY, hx = l.ShearX, hy = l.ShearY;
                 var c = t.Channels;
-                if (c[Channel.Rotate].Count > 0) rotation = setup.Rotation + SampleComponent(c[Channel.Rotate], time, 0);
+                if (c[Channel.Rotate].Count > 0) rotation = setup.Rotation + SampleComponent(c[Channel.Rotate], time, 0, 0.0);
                 if (c[Channel.Translate].Count > 0)
                 {
-                    x = setup.X + SampleComponent(c[Channel.Translate], time, 0);
-                    y = setup.Y + SampleComponent(c[Channel.Translate], time, 1);
+                    x = setup.X + SampleComponent(c[Channel.Translate], time, 0, 0.0);
+                    y = setup.Y + SampleComponent(c[Channel.Translate], time, 1, 0.0);
                 }
-                if (c[Channel.TranslateX].Count > 0) x = setup.X + SampleComponent(c[Channel.TranslateX], time, 0);
-                if (c[Channel.TranslateY].Count > 0) y = setup.Y + SampleComponent(c[Channel.TranslateY], time, 0);
+                if (c[Channel.TranslateX].Count > 0) x = setup.X + SampleComponent(c[Channel.TranslateX], time, 0, 0.0);
+                if (c[Channel.TranslateY].Count > 0) y = setup.Y + SampleComponent(c[Channel.TranslateY], time, 0, 0.0);
                 if (c[Channel.Scale].Count > 0)
                 {
-                    sx = setup.ScaleX * SampleComponent(c[Channel.Scale], time, 0);
-                    sy = setup.ScaleY * SampleComponent(c[Channel.Scale], time, 1);
+                    sx = setup.ScaleX * SampleComponent(c[Channel.Scale], time, 0, 1.0);
+                    sy = setup.ScaleY * SampleComponent(c[Channel.Scale], time, 1, 1.0);
                 }
-                if (c[Channel.ScaleX].Count > 0) sx = setup.ScaleX * SampleComponent(c[Channel.ScaleX], time, 0);
-                if (c[Channel.ScaleY].Count > 0) sy = setup.ScaleY * SampleComponent(c[Channel.ScaleY], time, 0);
+                if (c[Channel.ScaleX].Count > 0) sx = setup.ScaleX * SampleComponent(c[Channel.ScaleX], time, 0, 1.0);
+                if (c[Channel.ScaleY].Count > 0) sy = setup.ScaleY * SampleComponent(c[Channel.ScaleY], time, 0, 1.0);
                 if (c[Channel.Shear].Count > 0)
                 {
-                    hx = setup.ShearX + SampleComponent(c[Channel.Shear], time, 0);
-                    hy = setup.ShearY + SampleComponent(c[Channel.Shear], time, 1);
+                    hx = setup.ShearX + SampleComponent(c[Channel.Shear], time, 0, 0.0);
+                    hy = setup.ShearY + SampleComponent(c[Channel.Shear], time, 1, 0.0);
                 }
-                if (c[Channel.ShearX].Count > 0) hx = setup.ShearX + SampleComponent(c[Channel.ShearX], time, 0);
-                if (c[Channel.ShearY].Count > 0) hy = setup.ShearY + SampleComponent(c[Channel.ShearY], time, 0);
-                if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time);
+                if (c[Channel.ShearX].Count > 0) hx = setup.ShearX + SampleComponent(c[Channel.ShearX], time, 0, 0.0);
+                if (c[Channel.ShearY].Count > 0) hy = setup.ShearY + SampleComponent(c[Channel.ShearY], time, 0, 0.0);
+                if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time, sk.Bones[t.Bone].Inherit);
                 if (alpha >= 1.0)
                 {
                     target[t.Bone] = new Transform2(x, y, rotation, sx, sy, hx, hy);
@@ -266,10 +274,22 @@ namespace Rigby2D
             {
                 int i = t.Slot;
                 if (i < 0 || i >= Attachment.Length) continue;
-                if (hold && t.Attachment.Count > 0) Attachment[i] = SampleDiscrete(t.Attachment, time);
+                if (hold && t.Attachment.Count > 0) Attachment[i] = SampleDiscrete(t.Attachment, time, sk.Slots[i].Attachment);
                 var color = Color[i];
                 var dark = Dark[i];
                 bool hasDark = HasDark[i];
+                // Before a timeline's first key, the slot shows its setup colors.
+                var setupSlot = sk.Slots[i];
+                if (BeforeFirst(t.Color, time) || BeforeFirst(t.Rgba2, time))
+                    for (int k = 0; k < 4; k++) color[k] = setupSlot.Color[k];
+                if (BeforeFirst(t.Rgb, time) || BeforeFirst(t.Rgb2, time))
+                    for (int k = 0; k < 3; k++) color[k] = setupSlot.Color[k];
+                if (BeforeFirst(t.Alpha, time)) color.A = setupSlot.Color.A;
+                if ((BeforeFirst(t.Rgba2, time) || BeforeFirst(t.Rgb2, time)) && setupSlot.HasDark)
+                {
+                    dark = setupSlot.Dark;
+                    hasDark = true;
+                }
                 var v = scratch;
                 if (SampleInto(t.Color, time, v))
                     for (int k = 0; k < Math.Min(4, v.Count); k++) color[k] = v[k];
@@ -359,13 +379,29 @@ namespace Rigby2D
             {
                 int i = PartitionDrawOrder(anim.DrawOrder, time) - 1;
                 if (i >= 0) drawOrderWork.Apply(sk.Slots.Count, anim.DrawOrder[i].Offsets, DrawOrder);
+                else
+                    for (int k = 0; k < DrawOrder.Length; k++) DrawOrder[k] = k; // before the first key: the setup order
             }
             ApplyConstraintTimelines(anim, time, alpha);
             foreach (var t in anim.Ik)
             {
                 if (t.Constraint < 0 || t.Constraint >= Ik.Length) continue;
                 int i = PartitionIk(t.Keys, time) - 1;
-                if (i < 0) continue;
+                if (i < 0)
+                {
+                    // Before the first key: the constraint's setup values.
+                    var c = sk.Ik[t.Constraint];
+                    ref var st = ref Ik[t.Constraint];
+                    st.Mix = MathUtil.Lerp(st.Mix, c.Mix, alpha);
+                    st.Softness = MathUtil.Lerp(st.Softness, c.Softness, alpha);
+                    if (hold)
+                    {
+                        st.BendPositive = c.BendPositive;
+                        st.Compress = c.Compress;
+                        st.Stretch = c.Stretch;
+                    }
+                    continue;
+                }
                 var a = t.Keys[i];
                 var b = i + 1 < t.Keys.Count ? t.Keys[i + 1] : null;
                 double frac = b != null && b.Time > a.Time ? (time - a.Time) / (b.Time - a.Time) : 0.0;
@@ -392,11 +428,12 @@ namespace Rigby2D
                 if (t.Constraint < 0 || t.Constraint >= sk.Constraints.Count) continue;
                 var c = sk.Constraints[t.Constraint];
                 var s = ConstraintState[t.Constraint];
+                var setup = setupStates[t.Constraint];
                 switch (c.Kind)
                 {
                     case ConstraintKind.Transform:
                         if (t.Transform.Count == 0) continue;
-                        RawCurves.Sample(t.Transform, time, v);
+                        RawCurves.Sample(t.Transform, time, v, setup, 0, setup.Length);
                         for (int j = 0; j < Props.Count && j < v.Count; j++) s[j] += (v[j] - s[j]) * alpha;
                         break;
                     case ConstraintKind.Slider:
@@ -404,7 +441,7 @@ namespace Rigby2D
                         {
                             var keys = k == 0 ? t.SliderTime : t.SliderMix;
                             if (keys.Count == 0) continue;
-                            RawCurves.Sample(keys, time, v);
+                            RawCurves.Sample(keys, time, v, setup, k, 1);
                             if (v.Count > 0) s[k] += (v[0] - s[k]) * alpha;
                         }
                         break;
@@ -415,7 +452,7 @@ namespace Rigby2D
                             for (int k = 0; k < lists.Length; k++)
                             {
                                 if (lists[k].Count == 0 || (g == 1 && !c.Physics.Globals[k])) continue;
-                                RawCurves.Sample(lists[k], time, v);
+                                RawCurves.Sample(lists[k], time, v, setup, k, 1);
                                 if (v.Count > 0) s[k] += (v[0] - s[k]) * alpha;
                             }
                         }
@@ -423,17 +460,17 @@ namespace Rigby2D
                     case ConstraintKind.Path:
                         if (t.Position.Count > 0)
                         {
-                            RawCurves.Sample(t.Position, time, v);
+                            RawCurves.Sample(t.Position, time, v, setup, PPosition, 1);
                             if (v.Count > 0) s[PPosition] += (v[0] - s[PPosition]) * alpha;
                         }
                         if (t.Spacing.Count > 0)
                         {
-                            RawCurves.Sample(t.Spacing, time, v);
+                            RawCurves.Sample(t.Spacing, time, v, setup, PSpacing, 1);
                             if (v.Count > 0) s[PSpacing] += (v[0] - s[PSpacing]) * alpha;
                         }
                         if (t.PathMix.Count > 0)
                         {
-                            RawCurves.Sample(t.PathMix, time, v);
+                            RawCurves.Sample(t.PathMix, time, v, setup, PMixRotate, 3);
                             if (v.Count >= 3)
                             {
                                 s[PMixRotate] += (v[0] - s[PMixRotate]) * alpha;
@@ -1208,33 +1245,35 @@ namespace Rigby2D
         /// </summary>
         static void AddBoneKeys(List<Key>[] c, Transform2 setup, ref Transform2 l, double time, double alpha)
         {
-            if (c[Channel.Rotate].Count > 0) l.Rotation += SampleComponent(c[Channel.Rotate], time, 0) * alpha;
+            if (c[Channel.Rotate].Count > 0) l.Rotation += SampleComponent(c[Channel.Rotate], time, 0, 0.0) * alpha;
             if (c[Channel.Translate].Count > 0)
             {
-                l.X += SampleComponent(c[Channel.Translate], time, 0) * alpha;
-                l.Y += SampleComponent(c[Channel.Translate], time, 1) * alpha;
+                l.X += SampleComponent(c[Channel.Translate], time, 0, 0.0) * alpha;
+                l.Y += SampleComponent(c[Channel.Translate], time, 1, 0.0) * alpha;
             }
-            if (c[Channel.TranslateX].Count > 0) l.X += SampleComponent(c[Channel.TranslateX], time, 0) * alpha;
-            if (c[Channel.TranslateY].Count > 0) l.Y += SampleComponent(c[Channel.TranslateY], time, 0) * alpha;
+            if (c[Channel.TranslateX].Count > 0) l.X += SampleComponent(c[Channel.TranslateX], time, 0, 0.0) * alpha;
+            if (c[Channel.TranslateY].Count > 0) l.Y += SampleComponent(c[Channel.TranslateY], time, 0, 0.0) * alpha;
             if (c[Channel.Scale].Count > 0)
             {
-                l.ScaleX += setup.ScaleX * (SampleComponent(c[Channel.Scale], time, 0) - 1.0) * alpha;
-                l.ScaleY += setup.ScaleY * (SampleComponent(c[Channel.Scale], time, 1) - 1.0) * alpha;
+                l.ScaleX += setup.ScaleX * (SampleComponent(c[Channel.Scale], time, 0, 1.0) - 1.0) * alpha;
+                l.ScaleY += setup.ScaleY * (SampleComponent(c[Channel.Scale], time, 1, 1.0) - 1.0) * alpha;
             }
-            if (c[Channel.ScaleX].Count > 0) l.ScaleX += setup.ScaleX * (SampleComponent(c[Channel.ScaleX], time, 0) - 1.0) * alpha;
-            if (c[Channel.ScaleY].Count > 0) l.ScaleY += setup.ScaleY * (SampleComponent(c[Channel.ScaleY], time, 0) - 1.0) * alpha;
+            if (c[Channel.ScaleX].Count > 0) l.ScaleX += setup.ScaleX * (SampleComponent(c[Channel.ScaleX], time, 0, 1.0) - 1.0) * alpha;
+            if (c[Channel.ScaleY].Count > 0) l.ScaleY += setup.ScaleY * (SampleComponent(c[Channel.ScaleY], time, 0, 1.0) - 1.0) * alpha;
             if (c[Channel.Shear].Count > 0)
             {
-                l.ShearX += SampleComponent(c[Channel.Shear], time, 0) * alpha;
-                l.ShearY += SampleComponent(c[Channel.Shear], time, 1) * alpha;
+                l.ShearX += SampleComponent(c[Channel.Shear], time, 0, 0.0) * alpha;
+                l.ShearY += SampleComponent(c[Channel.Shear], time, 1, 0.0) * alpha;
             }
-            if (c[Channel.ShearX].Count > 0) l.ShearX += SampleComponent(c[Channel.ShearX], time, 0) * alpha;
-            if (c[Channel.ShearY].Count > 0) l.ShearY += SampleComponent(c[Channel.ShearY], time, 0) * alpha;
+            if (c[Channel.ShearX].Count > 0) l.ShearX += SampleComponent(c[Channel.ShearX], time, 0, 0.0) * alpha;
+            if (c[Channel.ShearY].Count > 0) l.ShearY += SampleComponent(c[Channel.ShearY], time, 0, 0.0) * alpha;
         }
 
-        static double SampleComponent(List<Key> keys, double time, int c)
+        /// <summary>Component c of numeric keys at time; before the first key, rest (the setup pose's
+        /// value: 0 for offsets, 1 for scale factors), as in Spine.</summary>
+        static double SampleComponent(List<Key> keys, double time, int c, double rest)
         {
-            if (time <= keys[0].Time) return Comp(keys[0], c);
+            if (time < keys[0].Time) return rest;
             int next = PartitionPoint(keys, time);
             if (next >= keys.Count) return Comp(keys[keys.Count - 1], c);
             Key a = keys[next - 1], b = keys[next];
@@ -1243,16 +1282,12 @@ namespace Rigby2D
             return va + (Comp(b, c) - va) * a.Curve.Ease(span > 0.0 ? (time - a.Time) / span : 1.0, c);
         }
 
-        /// <summary>Samples every component of numeric keys into output; false when there are no keys.</summary>
+        /// <summary>Samples every component of numeric keys into output; false when there are no keys or
+        /// time is before the first key (where the setup pose shows, see BeforeFirst).</summary>
         static bool SampleInto(List<Key> keys, double time, List<double> output)
         {
-            if (keys.Count == 0) return false;
+            if (keys.Count == 0 || time < keys[0].Time) return false;
             output.Clear();
-            if (time <= keys[0].Time)
-            {
-                output.AddRange(keys[0].Values);
-                return true;
-            }
             int next = PartitionPoint(keys, time);
             if (next >= keys.Count)
             {
@@ -1271,10 +1306,10 @@ namespace Rigby2D
             return true;
         }
 
-        /// <summary>Discrete keys (names, modes): the value of the last key at or before time (the first key before it).</summary>
-        static T SampleDiscrete<T>(List<KeyValuePair<double, T>> keys, double time)
+        /// <summary>Discrete keys (names, modes): the value of the last key at or before time, or setup
+        /// before the first key.</summary>
+        static T SampleDiscrete<T>(List<KeyValuePair<double, T>> keys, double time, T setup)
         {
-            if (time <= keys[0].Key) return keys[0].Value;
             int lo = 0, hi = keys.Count;
             while (lo < hi)
             {
@@ -1282,8 +1317,11 @@ namespace Rigby2D
                 if (keys[mid].Key <= time) lo = mid + 1;
                 else hi = mid;
             }
-            return keys[Math.Max(lo, 1) - 1].Value;
+            return lo == 0 ? setup : keys[lo - 1].Value;
         }
+
+        /// <summary>Whether time is before the first of keys (false when there are none).</summary>
+        static bool BeforeFirst(List<Key> keys, double time) => keys.Count > 0 && time < keys[0].Time;
 
         readonly Dictionary<int, Stack<double[]>> pool = new Dictionary<int, Stack<double[]>>();
         double[] deformTo = new double[0];
@@ -1303,7 +1341,12 @@ namespace Rigby2D
         /// <summary>Deform deltas at time: each key's sparse values expanded, interpolated along its curve.</summary>
         void SampleDeform(List<DeformKey> keys, double time, int n, double[] from)
         {
-            int i = Math.Max(PartitionDeform(keys, time) - 1, 0);
+            int i = PartitionDeform(keys, time) - 1;
+            if (i < 0)
+            {
+                Array.Clear(from, 0, n); // before the first key: the setup mesh
+                return;
+            }
             var a = keys[i];
             Expand(a, n, from);
             if (i + 1 >= keys.Count) return;

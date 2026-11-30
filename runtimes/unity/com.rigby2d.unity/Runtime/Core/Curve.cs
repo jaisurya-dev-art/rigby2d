@@ -144,13 +144,14 @@ namespace Rigby2D
 
     public static class RawCurves
     {
-        /// <summary>Samples raw keys at time (keys must not be empty).</summary>
-        public static void Sample(List<RawKey> keys, double time, List<double> output)
+        /// <summary>Samples raw keys at time (keys must not be empty). Before the first key it is the
+        /// constraint's setup values: count of them from setup, starting at offset (as in Spine).</summary>
+        public static void Sample(List<RawKey> keys, double time, List<double> output, double[] setup, int offset, int count)
         {
             output.Clear();
             if (time < keys[0].Time)
             {
-                output.AddRange(keys[0].Values);
+                for (int j = 0; j < count; j++) output.Add(setup[offset + j]);
                 return;
             }
             int i = 0;

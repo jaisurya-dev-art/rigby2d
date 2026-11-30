@@ -33,7 +33,7 @@ const keys = () => [makeKey(0, 0, LINEAR), makeKey(1, 10, STEPPED), makeKey(2, 2
 
 test('sampling', () => {
   const k = keys();
-  assert.equal(sample(k, -1), 0);
+  assert.equal(sample(k, -1), undefined); // before the first key: the setup pose (the caller's)
   assert.equal(sample(k, 0.5), 5);
   assert.equal(sample(k, 1.5), 10);
   assert.equal(sample(k, 2), 20);

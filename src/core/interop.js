@@ -408,7 +408,7 @@ function readAnimation(name, a, { v4, bone, slot, ikIndex, sk, warnings }) {
           tl.rgb = readNumericKeys(keys, (k) => hexToColor(k.color, [1, 1, 1]), v4);
           break;
         case 'alpha':
-          tl.alpha = readNumericKeys(keys, (k) => [k.value ?? 1], v4);
+          tl.alpha = readNumericKeys(keys, (k) => [k.value ?? 0], v4); // a missing alpha is 0, as Spine reads it
           break;
         case 'twoColor':
         case 'rgba2':
@@ -900,7 +900,7 @@ function writeAnimation(anim, sk, { v4, boneName, slotName, warnings }) {
     }
     if (v4) {
       if (tl.rgb.length) o.rgb = writeNumericKeys(tl.rgb, (v) => v, (v) => ({ color: colorToHex(v, 3) }), v4);
-      if (tl.alpha.length) o.alpha = writeNumericKeys(tl.alpha, asArray, single('value', 1), v4);
+      if (tl.alpha.length) o.alpha = writeNumericKeys(tl.alpha, asArray, single('value', 0), v4);
       if (tl.rgb2.length) o.rgb2 = writeNumericKeys(tl.rgb2, (v) => v, (v) => ({ light: colorToHex(v.slice(0, 3), 3), dark: colorToHex(v.slice(3, 6), 3) }), v4);
     } else if (tl.rgb.length || tl.alpha.length || tl.rgb2.length) {
       warnings.push(`'${anim.name}': separate rgb/alpha keys need format 4.x and were skipped`);

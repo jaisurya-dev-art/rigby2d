@@ -736,7 +736,7 @@ fn read_animation(sk: &mut SkeletonData, ctx: &Ctx, ik_index: &HashMap<String, u
                 }
                 "color" | "rgba" => tl.color = read_numeric_keys(keys, v4, |k| hex_to_color(k.get("color"), &WHITE)),
                 "rgb" => tl.rgb = read_numeric_keys(keys, v4, |k| hex_to_color(k.get("color"), &[1.0, 1.0, 1.0])),
-                "alpha" => tl.alpha = read_numeric_keys(keys, v4, |k| vec![val(k, "value", 1.0)]),
+                "alpha" => tl.alpha = read_numeric_keys(keys, v4, |k| vec![val(k, "value", 0.0)]),
                 "twoColor" | "rgba2" => {
                     tl.rgba2 = read_numeric_keys(keys, v4, |k| {
                         let mut v = hex_to_color(k.get("light"), &WHITE);

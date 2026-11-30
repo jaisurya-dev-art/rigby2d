@@ -665,7 +665,7 @@ def read_animation(sk, ctx, ik_index, index, name, a):
             elif kind == "rgb":
                 tl.rgb = read_numeric_keys(keys, v4, lambda k: hex_to_color(_get(k, "color"), [1.0, 1.0, 1.0])) or None
             elif kind == "alpha":
-                tl.alpha = read_numeric_keys(keys, v4, lambda k: [val(k, "value", 1.0)]) or None
+                tl.alpha = read_numeric_keys(keys, v4, lambda k: [val(k, "value", 0.0)]) or None
             elif kind in ("twoColor", "rgba2"):
                 tl.rgba2 = read_numeric_keys(keys, v4, lambda k: hex_to_color(_get(k, "light"), WHITE) + hex_to_color(_get(k, "dark"), [0.0, 0.0, 0.0])) or None
             elif kind == "rgb2":

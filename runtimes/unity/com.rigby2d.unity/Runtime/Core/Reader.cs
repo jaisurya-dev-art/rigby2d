@@ -812,7 +812,7 @@ namespace Rigby2D
                             tl.Rgb = ReadNumericKeys(keys, v4, k => HexToColor(k["color"], White3));
                             break;
                         case "alpha":
-                            tl.Alpha = ReadNumericKeys(keys, v4, k => new[] { Val(k, "value", 1) });
+                            tl.Alpha = ReadNumericKeys(keys, v4, k => new[] { Val(k, "value", 0) });
                             break;
                         case "twoColor":
                         case "rgba2":

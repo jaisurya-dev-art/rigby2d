@@ -106,11 +106,12 @@ pub struct RawKey {
     pub curve: RawCurve,
 }
 
-/// Samples raw keys at `time` (keys must not be empty).
-pub fn sample_raw(keys: &[RawKey], time: f64, out: &mut Vec<f64>) {
+/// Samples raw keys at `time` (keys must not be empty). Before the first key it is `setup`, the
+/// constraint's setup values (as in Spine).
+pub fn sample_raw(keys: &[RawKey], time: f64, setup: &[f64], out: &mut Vec<f64>) {
     out.clear();
     if time < keys[0].time {
-        out.extend_from_slice(&keys[0].values);
+        out.extend_from_slice(setup);
         return;
     }
     let mut i = 0;

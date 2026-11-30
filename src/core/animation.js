@@ -30,10 +30,12 @@ function interpolate(a, b, t, curve) {
   return a; // names and other discrete values hold until the next key
 }
 
-/** Samples a sorted key list at `time`. Returns `undefined` for an empty list. */
+/**
+ * Samples a sorted key list at `time`. Returns `undefined` for an empty list and before the first
+ * key: until then the timeline shows the setup pose (as in Spine), which the caller supplies.
+ */
 export function sample(keys, time) {
-  if (!keys || keys.length === 0) return undefined;
-  if (time <= keys[0].time) return copyValue(keys[0].value);
+  if (!keys || keys.length === 0 || time < keys[0].time) return undefined;
   const next = partitionPoint(keys, (k) => k.time <= time);
   if (next >= keys.length) return copyValue(keys[keys.length - 1].value);
   const a = keys[next - 1];
@@ -45,9 +47,12 @@ export function sample(keys, time) {
 
 const componentOf = (k, c) => (Array.isArray(k.value) ? k.value[c] : k.value);
 
-/** Samples component `c` of numeric keys at `time` (keys must not be empty). */
-export function sampleComponent(keys, time, c = 0) {
-  if (time <= keys[0].time) return componentOf(keys[0], c);
+/**
+ * Samples component `c` of numeric keys at `time` (keys must not be empty). Before the first key
+ * it is `rest`, the setup pose's value (0 for offsets, 1 for scale factors).
+ */
+export function sampleComponent(keys, time, c = 0, rest = 0) {
+  if (time < keys[0].time) return rest;
   const next = partitionPoint(keys, (k) => k.time <= time);
   if (next >= keys.length) return componentOf(keys[keys.length - 1], c);
   const a = keys[next - 1];
@@ -55,6 +60,11 @@ export function sampleComponent(keys, time, c = 0) {
   const span = b.time - a.time;
   const va = componentOf(a, c);
   return va + (componentOf(b, c) - va) * ease(a.curve, span > 0 ? (time - a.time) / span : 1, c);
+}
+
+/** Whether `time` is before the first of `keys` (false for an empty list). */
+export function beforeFirstKey(keys, time) {
+  return !!keys && keys.length > 0 && time < keys[0].time;
 }
 
 /** Index of the last key at or before `time`, or -1. */

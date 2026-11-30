@@ -37,9 +37,10 @@ double component(const Key& k, size_t c) {
     return c < k.values.size() ? k.values[c] : NAN;
 }
 
-/// Samples component `c` of numeric keys at `time` (keys must not be empty).
-double sample_component(const std::vector<Key>& keys, double time, size_t c) {
-    if (time <= keys[0].time) return component(keys[0], c);
+/// Samples component `c` of numeric keys at `time` (keys must not be empty). Before the first key it
+/// is `rest`, the setup pose's value (0 for offsets, 1 for scale factors), as in Spine.
+double sample_component(const std::vector<Key>& keys, double time, size_t c, double rest) {
+    if (time < keys[0].time) return rest;
     size_t next = partition_point(keys, time, key_time);
     if (next >= keys.size()) return component(keys[keys.size() - 1], c);
     const Key& a = keys[next - 1];
@@ -49,14 +50,11 @@ double sample_component(const std::vector<Key>& keys, double time, size_t c) {
     return va + (component(b, c) - va) * a.curve.ease(span > 0.0 ? (time - a.time) / span : 1.0, c);
 }
 
-/// Samples every component of numeric keys into `out`; false when there are no keys.
+/// Samples every component of numeric keys into `out`; false when there are no keys or `time` is
+/// before the first key (where the setup pose shows, see before_first).
 bool sample_into(const std::vector<Key>& keys, double time, std::vector<double>& out) {
-    if (keys.empty()) return false;
+    if (keys.empty() || time < keys[0].time) return false;
     out.clear();
-    if (time <= keys[0].time) {
-        out = keys[0].values;
-        return true;
-    }
     size_t next = partition_point(keys, time, key_time);
     if (next >= keys.size()) {
         out = keys[keys.size() - 1].values;
@@ -78,12 +76,17 @@ double pair_time(const std::pair<double, T>& k) {
     return k.first;
 }
 
-/// Discrete keys (names, modes): the value of the last key at or before `time` (the first key before it).
+/// Discrete keys (names, modes): the value of the last key at or before `time`, or `setup` before
+/// the first key.
 template <class T>
-T sample_discrete(const std::vector<std::pair<double, T> >& keys, double time) {
-    if (time <= keys[0].first) return keys[0].second;
+T sample_discrete(const std::vector<std::pair<double, T> >& keys, double time, T setup) {
     size_t next = partition_point(keys, time, pair_time<T>);
-    return keys[(next > 1 ? next : 1) - 1].second;
+    return next == 0 ? setup : keys[next - 1].second;
+}
+
+/// Whether `time` is before the first of `keys` (false when there are none).
+bool before_first(const std::vector<Key>& keys, double time) {
+    return !keys.empty() && time < keys[0].time;
 }
 
 double deform_key_time(const DeformKey& k) {
@@ -93,7 +96,8 @@ double deform_key_time(const DeformKey& k) {
 /// Deform deltas at `time`: each key's sparse values expanded, interpolated along its curve.
 std::vector<double> sample_deform(const std::vector<DeformKey>& keys, double time, size_t n) {
     size_t pp = partition_point(keys, time, deform_key_time);
-    size_t i = pp > 0 ? pp - 1 : 0;
+    if (pp == 0) return std::vector<double>(n, 0.0); // before the first key: the setup mesh
+    size_t i = pp - 1;
     const DeformKey& a = keys[i];
     std::vector<double> from(n, 0.0);
     for (size_t j = 0; j < a.vertices.size(); j++)
@@ -475,25 +479,25 @@ void Pose::apply(const SkeletonData& sk, size_t anim, double time, double alpha)
 /// Adds a bone timeline's change from the setup pose (times `alpha`) to local transform `l`:
 /// offsets for rotation, translation and shear, a factor for scale (as Spine's additive blend).
 static void add_bone_keys(const std::vector<Key>* c, const Transform& setup, Transform& l, double time, double alpha) {
-    if (!c[CH_ROTATE].empty()) l.rotation += sample_component(c[CH_ROTATE], time, 0) * alpha;
+    if (!c[CH_ROTATE].empty()) l.rotation += sample_component(c[CH_ROTATE], time, 0, 0.0) * alpha;
     if (!c[CH_TRANSLATE].empty()) {
-        l.x += sample_component(c[CH_TRANSLATE], time, 0) * alpha;
-        l.y += sample_component(c[CH_TRANSLATE], time, 1) * alpha;
+        l.x += sample_component(c[CH_TRANSLATE], time, 0, 0.0) * alpha;
+        l.y += sample_component(c[CH_TRANSLATE], time, 1, 0.0) * alpha;
     }
-    if (!c[CH_TRANSLATE_X].empty()) l.x += sample_component(c[CH_TRANSLATE_X], time, 0) * alpha;
-    if (!c[CH_TRANSLATE_Y].empty()) l.y += sample_component(c[CH_TRANSLATE_Y], time, 0) * alpha;
+    if (!c[CH_TRANSLATE_X].empty()) l.x += sample_component(c[CH_TRANSLATE_X], time, 0, 0.0) * alpha;
+    if (!c[CH_TRANSLATE_Y].empty()) l.y += sample_component(c[CH_TRANSLATE_Y], time, 0, 0.0) * alpha;
     if (!c[CH_SCALE].empty()) {
-        l.scale_x += setup.scale_x * (sample_component(c[CH_SCALE], time, 0) - 1.0) * alpha;
-        l.scale_y += setup.scale_y * (sample_component(c[CH_SCALE], time, 1) - 1.0) * alpha;
+        l.scale_x += setup.scale_x * (sample_component(c[CH_SCALE], time, 0, 1.0) - 1.0) * alpha;
+        l.scale_y += setup.scale_y * (sample_component(c[CH_SCALE], time, 1, 1.0) - 1.0) * alpha;
     }
-    if (!c[CH_SCALE_X].empty()) l.scale_x += setup.scale_x * (sample_component(c[CH_SCALE_X], time, 0) - 1.0) * alpha;
-    if (!c[CH_SCALE_Y].empty()) l.scale_y += setup.scale_y * (sample_component(c[CH_SCALE_Y], time, 0) - 1.0) * alpha;
+    if (!c[CH_SCALE_X].empty()) l.scale_x += setup.scale_x * (sample_component(c[CH_SCALE_X], time, 0, 1.0) - 1.0) * alpha;
+    if (!c[CH_SCALE_Y].empty()) l.scale_y += setup.scale_y * (sample_component(c[CH_SCALE_Y], time, 0, 1.0) - 1.0) * alpha;
     if (!c[CH_SHEAR].empty()) {
-        l.shear_x += sample_component(c[CH_SHEAR], time, 0) * alpha;
-        l.shear_y += sample_component(c[CH_SHEAR], time, 1) * alpha;
+        l.shear_x += sample_component(c[CH_SHEAR], time, 0, 0.0) * alpha;
+        l.shear_y += sample_component(c[CH_SHEAR], time, 1, 0.0) * alpha;
     }
-    if (!c[CH_SHEAR_X].empty()) l.shear_x += sample_component(c[CH_SHEAR_X], time, 0) * alpha;
-    if (!c[CH_SHEAR_Y].empty()) l.shear_y += sample_component(c[CH_SHEAR_Y], time, 0) * alpha;
+    if (!c[CH_SHEAR_X].empty()) l.shear_x += sample_component(c[CH_SHEAR_X], time, 0, 0.0) * alpha;
+    if (!c[CH_SHEAR_Y].empty()) l.shear_y += sample_component(c[CH_SHEAR_Y], time, 0, 0.0) * alpha;
 }
 
 void Pose::apply_animation(const SkeletonData& sk, const Animation& anim, double time, double alpha, bool add) {
@@ -505,31 +509,31 @@ void Pose::apply_animation(const SkeletonData& sk, const Animation& anim, double
         Transform& l = into_applied_ ? applied[t.bone] : local[t.bone];
         if (add) {
             add_bone_keys(t.channels, setup, l, time, alpha);
-            if (hold && !t.inherit.empty()) inherit[t.bone] = sample_discrete(t.inherit, time);
+            if (hold && !t.inherit.empty()) inherit[t.bone] = sample_discrete(t.inherit, time, sk.bones[t.bone].inherit);
             continue;
         }
         double x = l.x, y = l.y, rotation = l.rotation, sx = l.scale_x, sy = l.scale_y, hx = l.shear_x, hy = l.shear_y;
         const std::vector<Key>* c = t.channels;
-        if (!c[CH_ROTATE].empty()) rotation = setup.rotation + sample_component(c[CH_ROTATE], time, 0);
+        if (!c[CH_ROTATE].empty()) rotation = setup.rotation + sample_component(c[CH_ROTATE], time, 0, 0.0);
         if (!c[CH_TRANSLATE].empty()) {
-            x = setup.x + sample_component(c[CH_TRANSLATE], time, 0);
-            y = setup.y + sample_component(c[CH_TRANSLATE], time, 1);
+            x = setup.x + sample_component(c[CH_TRANSLATE], time, 0, 0.0);
+            y = setup.y + sample_component(c[CH_TRANSLATE], time, 1, 0.0);
         }
-        if (!c[CH_TRANSLATE_X].empty()) x = setup.x + sample_component(c[CH_TRANSLATE_X], time, 0);
-        if (!c[CH_TRANSLATE_Y].empty()) y = setup.y + sample_component(c[CH_TRANSLATE_Y], time, 0);
+        if (!c[CH_TRANSLATE_X].empty()) x = setup.x + sample_component(c[CH_TRANSLATE_X], time, 0, 0.0);
+        if (!c[CH_TRANSLATE_Y].empty()) y = setup.y + sample_component(c[CH_TRANSLATE_Y], time, 0, 0.0);
         if (!c[CH_SCALE].empty()) {
-            sx = setup.scale_x * sample_component(c[CH_SCALE], time, 0);
-            sy = setup.scale_y * sample_component(c[CH_SCALE], time, 1);
+            sx = setup.scale_x * sample_component(c[CH_SCALE], time, 0, 1.0);
+            sy = setup.scale_y * sample_component(c[CH_SCALE], time, 1, 1.0);
         }
-        if (!c[CH_SCALE_X].empty()) sx = setup.scale_x * sample_component(c[CH_SCALE_X], time, 0);
-        if (!c[CH_SCALE_Y].empty()) sy = setup.scale_y * sample_component(c[CH_SCALE_Y], time, 0);
+        if (!c[CH_SCALE_X].empty()) sx = setup.scale_x * sample_component(c[CH_SCALE_X], time, 0, 1.0);
+        if (!c[CH_SCALE_Y].empty()) sy = setup.scale_y * sample_component(c[CH_SCALE_Y], time, 0, 1.0);
         if (!c[CH_SHEAR].empty()) {
-            hx = setup.shear_x + sample_component(c[CH_SHEAR], time, 0);
-            hy = setup.shear_y + sample_component(c[CH_SHEAR], time, 1);
+            hx = setup.shear_x + sample_component(c[CH_SHEAR], time, 0, 0.0);
+            hy = setup.shear_y + sample_component(c[CH_SHEAR], time, 1, 0.0);
         }
-        if (!c[CH_SHEAR_X].empty()) hx = setup.shear_x + sample_component(c[CH_SHEAR_X], time, 0);
-        if (!c[CH_SHEAR_Y].empty()) hy = setup.shear_y + sample_component(c[CH_SHEAR_Y], time, 0);
-        if (hold && !t.inherit.empty()) inherit[t.bone] = sample_discrete(t.inherit, time);
+        if (!c[CH_SHEAR_X].empty()) hx = setup.shear_x + sample_component(c[CH_SHEAR_X], time, 0, 0.0);
+        if (!c[CH_SHEAR_Y].empty()) hy = setup.shear_y + sample_component(c[CH_SHEAR_Y], time, 0, 0.0);
+        if (hold && !t.inherit.empty()) inherit[t.bone] = sample_discrete(t.inherit, time, sk.bones[t.bone].inherit);
         if (alpha >= 1.0) {
             l = Transform(x, y, rotation, sx, sy, hx, hy);
         } else {
@@ -547,9 +551,20 @@ void Pose::apply_animation(const SkeletonData& sk, const Animation& anim, double
         const SlotTimeline& t = anim.slots[ti];
         size_t i = t.slot;
         if (i >= attachment.size()) continue;
-        if (hold && !t.attachment.empty()) attachment[i] = sample_discrete(t.attachment, time);
+        if (hold && !t.attachment.empty()) attachment[i] = sample_discrete(t.attachment, time, sk.slots[i].attachment);
         Rgba col = color[i];
         DarkRgb dk = dark[i];
+        // Before a timeline's first key, the slot shows its setup colors.
+        const SlotData& setup = sk.slots[i];
+        if (before_first(t.color, time) || before_first(t.rgba2, time))
+            for (int k = 0; k < 4; k++) col.v[k] = setup.color[k];
+        if (before_first(t.rgb, time) || before_first(t.rgb2, time))
+            for (int k = 0; k < 3; k++) col.v[k] = setup.color[k];
+        if (before_first(t.alpha, time)) col.v[3] = setup.color[3];
+        if ((before_first(t.rgba2, time) || before_first(t.rgb2, time)) && setup.has_dark) {
+            dk.has = true;
+            for (int k = 0; k < 3; k++) dk.v[k] = setup.dark[k];
+        }
         if (sample_into(t.color, time, v))
             for (size_t k = 0; k < 4 && k < v.size(); k++) col.v[k] = v[k];
         // An 8-digit color in an rgb key also sets alpha (as the JavaScript runtime does).
@@ -625,6 +640,8 @@ void Pose::apply_animation(const SkeletonData& sk, const Animation& anim, double
         if (pp > 0) {
             const DrawOrderKey& k = anim.draw_order[pp - 1];
             draw_order = apply_draw_order(sk.slots.size(), k.has_offsets ? &k.offsets : 0);
+        } else {
+            draw_order = apply_draw_order(sk.slots.size(), 0); // before the first key: the setup order
         }
     }
     apply_constraint_timelines(sk, anim, time, alpha);
@@ -634,7 +651,18 @@ void Pose::apply_animation(const SkeletonData& sk, const Animation& anim, double
         IkState& state = ik[t.constraint];
         size_t pp = 0;
         while (pp < t.keys.size() && t.keys[pp].time <= time) pp++;
-        if (pp == 0) continue;
+        if (pp == 0) {
+            // Before the first key: the constraint's setup values.
+            const IkData& c = sk.ik[t.constraint];
+            state.mix = lerp(state.mix, c.mix, alpha);
+            state.softness = lerp(state.softness, c.softness, alpha);
+            if (hold) {
+                state.bend_positive = c.bend_positive;
+                state.compress = c.compress;
+                state.stretch = c.stretch;
+            }
+            continue;
+        }
         const IkKey& a = t.keys[pp - 1];
         const IkKey* b = pp < t.keys.size() ? &t.keys[pp] : 0;
         double frac = b && b->time > a.time ? (time - a.time) / (b->time - a.time) : 0.0;
@@ -657,17 +685,18 @@ void Pose::apply_constraint_timelines(const SkeletonData& sk, const Animation& a
         const ConstraintTimeline& t = anim.constraints[ti];
         const ConstraintData& c = sk.constraints[t.constraint];
         ConstraintState& state = constraint_state[t.constraint];
+        const ConstraintState setup = ConstraintState::setup(c); // the values before the first key
         switch (state.kind) {
             case ConstraintTransform:
                 if (t.transform.empty()) continue;
-                sample_raw(t.transform, time, v);
+                sample_raw(t.transform, time, setup.v, PROPS, v);
                 for (int j = 0; j < PROPS; j++) state.v[j] += (v[(size_t)j] - state.v[j]) * alpha;
                 break;
             case ConstraintSlider: {
                 const std::vector<RawKey>* lists[2] = {&t.slider_time, &t.slider_mix};
                 for (int k = 0; k < 2; k++) {
                     if (lists[k]->empty()) continue;
-                    sample_raw(*lists[k], time, v);
+                    sample_raw(*lists[k], time, setup.v + k, 1, v);
                     state.v[k] += (v[0] - state.v[k]) * alpha;
                 }
                 break;
@@ -678,7 +707,7 @@ void Pose::apply_constraint_timelines(const SkeletonData& sk, const Animation& a
                     const std::vector<RawKey>* lists = g == 0 ? t.physics : t.physics_global;
                     for (int k = 0; k < 7; k++) {
                         if (lists[k].empty() || (g == 1 && !c.physics.globals[k])) continue;
-                        sample_raw(lists[k], time, v);
+                        sample_raw(lists[k], time, setup.v + k, 1, v);
                         state.v[k] += (v[0] - state.v[k]) * alpha;
                     }
                 }
@@ -687,15 +716,16 @@ void Pose::apply_constraint_timelines(const SkeletonData& sk, const Animation& a
             case ConstraintPath: {
                 PathState& s = state.path;
                 if (!t.position.empty()) {
-                    sample_raw(t.position, time, v);
+                    sample_raw(t.position, time, &setup.path.position, 1, v);
                     s.position += (v[0] - s.position) * alpha;
                 }
                 if (!t.spacing.empty()) {
-                    sample_raw(t.spacing, time, v);
+                    sample_raw(t.spacing, time, &setup.path.spacing, 1, v);
                     s.spacing += (v[0] - s.spacing) * alpha;
                 }
                 if (!t.path_mix.empty()) {
-                    sample_raw(t.path_mix, time, v);
+                    const double mix[3] = {setup.path.mix_rotate, setup.path.mix_x, setup.path.mix_y};
+                    sample_raw(t.path_mix, time, mix, 3, v);
                     s.mix_rotate += (v[0] - s.mix_rotate) * alpha;
                     s.mix_x += (v[1] - s.mix_x) * alpha;
                     s.mix_y += (v[2] - s.mix_y) * alpha;
