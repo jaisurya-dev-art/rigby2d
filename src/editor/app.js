@@ -10,6 +10,7 @@ import * as edit from './edit.js';
 import { Images } from './images.js';
 import * as io from './io.js';
 import * as platform from './platform.js';
+import { freeVersion, saveAsName, splitPath } from './savename.js';
 import { askChoice, askOption, askText, showResult } from './resultui.js';
 import { defoldFolderOf, defoldModelFiles } from './defold.js';
 import { addSound, sounds, stopAudio } from './audio.js';
@@ -983,11 +984,14 @@ export class App {
     return '4.3';
   }
 
-  /** Saves the `.rigby` work file (the complete document and its images in one file). */
-  async save(saveAs) {
-    let target = saveAs ? null : this.saveTarget;
+  /**
+   * Saves the `.rigby` work file (the complete document and its images in one file). Save as
+   * suggests the open work file's own name and folder. `to`: write there without asking.
+   */
+  async save(saveAs, to = null) {
+    let target = to ?? (saveAs ? null : this.saveTarget);
     if (!target) {
-      const name = `${this.doc.name || 'untitled'}.${io.WORKFILE_EXT}`;
+      const name = saveAsName(this.saveTarget ? this.path : null, this.doc.name, io.WORKFILE_EXT);
       target = await this.guard(() => platform.pickSaveTarget(name, t('Rigby2D work file'), io.WORKFILE_EXT, { single: true }));
       if (!target) return;
     }
@@ -1005,6 +1009,24 @@ export class App {
     } catch (e) {
       this.setStatus(statusMessage('Save failed: {error}', { error: errorText(e) }));
     }
+  }
+
+  /**
+   * Saves the next version of the work file beside it (walk_v005.rigby -> walk_v006.rigby, skipping
+   * versions already there) and goes on working in it. A project not saved yet asks where, as Save.
+   */
+  async saveIncremental() {
+    const current = this.saveTarget;
+    if (!current) return this.save(true);
+    const { dir } = splitPath(current.path);
+    const names = new Set((await current.fs.list(dir.replace(/[\\/]$/, '') || dir)).map((n) => n.toLowerCase()));
+    const fileName = (p) => {
+      const f = splitPath(p);
+      return (f.stem + f.ext).toLowerCase();
+    };
+    const path = await freeVersion(current.path, (p) => names.has(fileName(p)));
+    if (!path) return this.save(true);
+    return this.save(false, { path, fs: current.fs });
   }
 
   /**

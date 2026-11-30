@@ -122,6 +122,7 @@ function menus() {
       'separator',
       { label: t('Save'), shortcut: t('Ctrl+S'), action: () => app.save(false) },
       { label: t('Save as…'), shortcut: t('Ctrl+Shift+S'), action: () => app.save(true) },
+      { label: t('Save incremental'), shortcut: t('Ctrl+Alt+S'), title: t('Save the next version beside this file (walk_v005 to walk_v006) and keep working in it'), action: () => app.saveIncremental() },
       'separator',
       submenuItem(t('Import'), [
         { label: t('PSD…'), action: () => app.importPsd() },
