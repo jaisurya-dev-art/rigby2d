@@ -709,71 +709,77 @@ export class Dopesheet {
     const timeToX = (t) => trackLeft + ((t - t0) / viewSpan) * trackW;
     this.layout = { trackLeft, trackW, duration, t0, span: viewSpan };
 
-    // Ruler with frame ticks. Zoomed, everything right of the labels is clipped to the track area.
-    const rulerBg = canvasColor('--tl-ruler', 'rgb(45,45,45)');
-    ctx.fillStyle = rulerBg;
-    ctx.fillRect(0, 0, width, RULER);
-    ctx.save();
-    if (view) {
-      ctx.beginPath();
-      ctx.rect(trackLeft - 7, 0, width - trackLeft + 7, height);
-      ctx.clip();
-    }
+    // Ruler with frame ticks, drawn last and pinned to the top of the view, so it stays visible while
+    // the rows scroll (rows scrolled under it are hidden). Zoomed, everything right of the labels is
+    // clipped to the track area. `marks` draw what sits on the ruler, over it.
     const frames = Math.round(duration * FPS);
     const pxPerFrame = trackW / (viewSpan * FPS);
-    const labelEvery = [1, 2, 5, 10, 15, 30, 60].find((n) => n * pxPerFrame >= 34) ?? 120;
-    ctx.strokeStyle = canvasColor('--tl-tick', 'rgb(120,120,120)');
-    ctx.lineWidth = 1;
-    ctx.font = '10px ui-monospace, Consolas, monospace';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = canvasColor('--tl-label', 'rgb(170,170,170)');
-    ctx.beginPath();
-    for (let f = Math.max(0, Math.floor(t0 * FPS)); f <= Math.min(frames, Math.ceil((t0 + viewSpan) * FPS)); f++) {
-      const x = Math.round(timeToX(f / FPS)) + 0.5;
-      const major = f % labelEvery === 0;
-      if (major || pxPerFrame >= 5) {
-        ctx.moveTo(x, RULER - (major ? 10 : 5));
-        ctx.lineTo(x, RULER);
+    const drawRuler = (marks) => {
+      const rulerBg = canvasColor('--tl-ruler', 'rgb(45,45,45)');
+      ctx.fillStyle = rulerBg;
+      ctx.fillRect(0, 0, width, RULER);
+      ctx.save();
+      if (view) {
+        ctx.beginPath();
+        ctx.rect(trackLeft - 7, 0, width - trackLeft + 7, height);
+        ctx.clip();
       }
-      if (major) ctx.fillText(String(f), x + 2, 2);
-    }
-    ctx.stroke();
-    // Summary: a small mark on the ruler at every frame with a key in the rows shown, so the timing
-    // of the whole animation reads at a glance (right-click the ruler to select those keys).
-    const keyed = new Set();
-    for (const { track } of rows) for (const k of trackKeys(anim, track) ?? []) keyed.add(Math.round((k.time ?? 0) * FPS));
-    ctx.fillStyle = canvasColor('--tl-label', 'gray');
-    for (const f of keyed) {
-      const x = timeToX(f / FPS);
+      const labelEvery = [1, 2, 5, 10, 15, 30, 60].find((n) => n * pxPerFrame >= 34) ?? 120;
+      ctx.strokeStyle = canvasColor('--tl-tick', 'rgb(120,120,120)');
+      ctx.lineWidth = 1;
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = canvasColor('--tl-label', 'rgb(170,170,170)');
       ctx.beginPath();
-      ctx.moveTo(x, RULER - 7);
-      ctx.lineTo(x + 3, RULER - 4);
-      ctx.lineTo(x, RULER - 1);
-      ctx.lineTo(x - 3, RULER - 4);
-      ctx.fill();
-    }
-    // Markers: a small flag and the name, at the top of the ruler.
-    ctx.font = '10px system-ui, "Segoe UI", sans-serif';
-    ctx.textBaseline = 'top';
-    for (const m of anim.markers ?? []) {
-      const x = timeToX(m.time);
-      ctx.fillStyle = MARKER;
-      ctx.fillRect(x - 0.5, 0, 1.5, RULER);
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x + 7, 3.5);
-      ctx.lineTo(x, 7);
-      ctx.fill();
-      if (m.name) {
-        // On the ruler's own colour, so the frame numbers behind the name don't show through it.
-        const w = ctx.measureText(m.name).width;
-        ctx.fillStyle = rulerBg;
-        ctx.fillRect(x + 8, 0, w + 4, 12);
+      for (let f = Math.max(0, Math.floor(t0 * FPS)); f <= Math.min(frames, Math.ceil((t0 + viewSpan) * FPS)); f++) {
+        const x = Math.round(timeToX(f / FPS)) + 0.5;
+        const major = f % labelEvery === 0;
+        if (major || pxPerFrame >= 5) {
+          ctx.moveTo(x, RULER - (major ? 10 : 5));
+          ctx.lineTo(x, RULER);
+        }
+        if (major) ctx.fillText(String(f), x + 2, 2);
+      }
+      ctx.stroke();
+      // Summary: a small mark on the ruler at every frame with a key in the rows shown, so the timing
+      // of the whole animation reads at a glance (right-click the ruler to select those keys).
+      const keyed = new Set();
+      for (const { track } of rows) for (const k of trackKeys(anim, track) ?? []) keyed.add(Math.round((k.time ?? 0) * FPS));
+      ctx.fillStyle = canvasColor('--tl-label', 'gray');
+      for (const f of keyed) {
+        const x = timeToX(f / FPS);
+        ctx.beginPath();
+        ctx.moveTo(x, RULER - 7);
+        ctx.lineTo(x + 3, RULER - 4);
+        ctx.lineTo(x, RULER - 1);
+        ctx.lineTo(x - 3, RULER - 4);
+        ctx.fill();
+      }
+      // Markers: a small flag and the name, at the top of the ruler.
+      ctx.font = '10px system-ui, "Segoe UI", sans-serif';
+      ctx.textBaseline = 'top';
+      for (const m of anim.markers ?? []) {
+        const x = timeToX(m.time);
         ctx.fillStyle = MARKER;
-        ctx.fillText(m.name, x + 10, 1);
+        ctx.fillRect(x - 0.5, 0, 1.5, RULER);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 7, 3.5);
+        ctx.lineTo(x, 7);
+        ctx.fill();
+        if (m.name) {
+          // On the ruler's own colour, so the frame numbers behind the name don't show through it.
+          const w = ctx.measureText(m.name).width;
+          ctx.fillStyle = rulerBg;
+          ctx.fillRect(x + 8, 0, w + 4, 12);
+          ctx.fillStyle = MARKER;
+          ctx.fillText(m.name, x + 10, 1);
+        }
       }
-    }
-    ctx.restore();
+      for (const mark of marks) mark(); // the selection bars, retiming handles and the time cursor on it
+      ctx.restore();
+    };
+    const rulerMarks = [];
 
     // Rows.
     const selectedBone = selBone(app.sel);
@@ -881,10 +887,12 @@ export class Dopesheet {
     if (span && span.max - span.min > 1e-6) {
       const x0 = timeToX(span.min);
       const x1 = timeToX(span.max);
-      ctx.fillStyle = 'rgba(255,190,60,0.18)';
-      ctx.fillRect(x0, RULER - 8, x1 - x0, 8);
-      ctx.fillStyle = 'rgb(255,190,60)';
-      for (const x of [x0, x1]) ctx.fillRect(x - 3, RULER - 12, 6, 12);
+      rulerMarks.push(() => {
+        ctx.fillStyle = 'rgba(255,190,60,0.18)';
+        ctx.fillRect(x0, RULER - 8, x1 - x0, 8);
+        ctx.fillStyle = 'rgb(255,190,60)';
+        for (const x of [x0, x1]) ctx.fillRect(x - 3, RULER - 12, 6, 12);
+      });
       this.handles = { x0, x1, min: span.min, max: span.max };
     }
 
@@ -947,8 +955,10 @@ export class Dopesheet {
         const bx1 = timeToX(reg.f1 / FPS) + half;
         ctx.fillStyle = 'rgba(255,170,40,0.10)';
         ctx.fillRect(bx0, rTop, Math.max(2, bx1 - bx0), rBot - rTop);
-        ctx.fillStyle = 'rgba(255,170,40,0.85)';
-        ctx.fillRect(bx0, RULER - 4, Math.max(2, bx1 - bx0), 4);
+        rulerMarks.push(() => {
+          ctx.fillStyle = 'rgba(255,170,40,0.85)';
+          ctx.fillRect(bx0, RULER - 4, Math.max(2, bx1 - bx0), 4);
+        });
         emptyCells(reg, 0, EMPTY_SEL, occCurrent);
       }
     }
@@ -985,8 +995,10 @@ export class Dopesheet {
         const x1 = timeToX(f1 / FPS) + half;
         ctx.fillStyle = fill;
         ctx.fillRect(x0, rTop, Math.max(2, x1 - x0), rBot - rTop);
-        ctx.fillStyle = barFill;
-        ctx.fillRect(x0, RULER - 4, Math.max(2, x1 - x0), 4);
+        rulerMarks.push(() => {
+          ctx.fillStyle = barFill;
+          ctx.fillRect(x0, RULER - 4, Math.max(2, x1 - x0), 4);
+        });
       };
       // A reversed paste mirrors each section within the copied span.
       const reversed = reversedPreview();
@@ -1039,13 +1051,24 @@ export class Dopesheet {
 
     // Time cursor.
     const cx = timeToX(Math.min(app.time, duration));
-    ctx.strokeStyle = 'rgb(255,90,70)';
+    const cursorColor = 'rgb(255,90,70)';
+    ctx.strokeStyle = cursorColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx, 0);
     ctx.lineTo(cx, height);
     ctx.stroke();
     ctx.restore();
+    rulerMarks.push(() => {
+      ctx.strokeStyle = cursorColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, 0);
+      ctx.lineTo(cx, RULER);
+      ctx.stroke();
+    });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // view coordinates: the ruler stays at the top
+    drawRuler(rulerMarks);
   }
 
   /** `view` kept inside the animation and at least 4 frames wide; null when it shows all of it. */
@@ -1136,7 +1159,11 @@ export class Dopesheet {
 
   pos(e) {
     const r = this.canvas.getBoundingClientRect(); // the sticky canvas shows the rows from scrollTop down
-    return [e.clientX - r.left, e.clientY - r.top + this.scroller.scrollTop];
+    const y = e.clientY - r.top;
+    // The ruler is pinned at the top, so a point on it keeps its ruler y (it is not over the rows
+    // scrolled under it). A drag that began on the rows keeps row coordinates as it crosses the ruler.
+    if (y <= RULER && !(this.press && !this.press.inRuler)) return [e.clientX - r.left, y];
+    return [e.clientX - r.left, y + this.scroller.scrollTop];
   }
 
   hit(p) {
