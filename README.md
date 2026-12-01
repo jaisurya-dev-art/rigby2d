@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="branding/rigby2d-lockup-dark.svg" alt="Rigby2D" width="460">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logos/rigby2d-logo.svg">
+    <img src="branding/logos/rigby2d-logo-light.svg" alt="Rigby2D" width="400">
+  </picture>
 </p>
 
 <p align="center">
