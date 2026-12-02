@@ -8,6 +8,7 @@
 // (machinepreview.js) runs the machine on the document; App.pose shows its pose while it runs.
 
 import { ANY, formatProblems, validateStateMachines } from '../core/machinedata.js';
+import { BlendPad } from './blendpad.js';
 import { t, tn } from './i18n.js';
 import {
   addGroup,
@@ -15,6 +16,7 @@ import {
   addLayer,
   addMachine,
   addState,
+  addMaskBones,
   addTransition,
   conditionFor,
   layoutStates,
@@ -36,6 +38,8 @@ import {
   setEntry,
   setGroup,
   setInputType,
+  setMask,
+  setMaskWeight,
   transitionsFrom,
 } from './machineedit.js';
 import { MachineGraph, arrowText, typeLabel } from './machinegraph.js';
@@ -57,6 +61,9 @@ let lastApp = null;
 let lastEl = null;
 /** The live parts of the side column, updated every frame while previewing (no rebuild). */
 let live = null;
+/** The 2D blend pad of the selected blend2d state, with its state and probe (kept across rebuilds). */
+let pad = null;
+const probes = new Map();
 
 const INPUT_TYPES = [
   ['bool', tn('Bool')],
@@ -232,6 +239,11 @@ function addStateItems(app, m, layer, x, y) {
         : [{ label: t('No animations yet'), disabled: true, action: () => {} }],
     ),
     { label: t('Blend 1D'), title: t('Blends animations by a number input, such as speed'), action: () => newState(app, layer, { type: 'blend1d', animation: anims[0]?.name ?? null, input: number, x, y }) },
+    {
+      label: t('Blend 2D'),
+      title: t('Blends animations by a 2D input, such as a movement direction'),
+      action: () => newState(app, layer, { type: 'blend2d', animation: anims[0]?.name ?? null, input: inputsOf(m, 'vector2')[0]?.name ?? null, x, y }),
+    },
     { label: t('Direct blend'), title: t('Each animation weighted by its own number input'), action: () => newState(app, layer, { type: 'direct', x, y }) },
     { label: t('Empty'), title: t('Shows the layers below unchanged'), action: () => newState(app, layer, { type: 'empty', x, y }) },
   ];
@@ -549,7 +561,7 @@ function stateProps(app, m, layer, state) {
     fieldRow(
       t('Type'),
       select(
-        ['animation', 'blend1d', 'direct', 'empty'].map((v) => [v, typeLabel(v)]),
+        ['animation', 'blend1d', 'blend2d', 'direct', 'empty'].map((v) => [v, typeLabel(v)]),
         state.type,
         (type) => edit(app, () => setStateType(app, m, state, type)),
       ),
@@ -560,6 +572,41 @@ function stateProps(app, m, layer, state) {
   }
   if (state.type === 'blend1d') {
     rows.push(fieldRow(t('Input'), select(numbers, state.input, (v) => edit(app, () => (state.input = v)), { placeholder: t('A number input') })));
+  }
+  if (state.type === 'blend2d') {
+    const vectors = inputsOf(m, 'vector2').map((i) => [i.name, i.name]);
+    rows.push(
+      fieldRow(t('Input'), select(vectors, state.input, (v) => edit(app, () => (state.input = v)), { placeholder: t('A 2D input') })),
+      fieldRow(
+        t('Mode'),
+        select(
+          [
+            ['freeform', t('Freeform')],
+            ['directional', t('Directional')],
+          ],
+          state.mode ?? 'freeform',
+          (v) => edit(app, () => (v === 'freeform' ? delete state.mode : (state.mode = v))),
+        ),
+      ),
+      hint(state.mode === 'directional' ? t('By angle; a point at 0, 0 is standing still.') : t('Blends the nearest points.')),
+    );
+  }
+  if (BLENDS.includes(state.type)) {
+    const fallback = state.type === 'direct' ? 'none' : 'normalized';
+    rows.push(
+      fieldRow(
+        t('Sync'),
+        select(
+          [
+            ['normalized', t('Same phase')],
+            ['markers', t('By markers')],
+            ['none', t('Own times')],
+          ],
+          state.sync ?? fallback,
+          (v) => edit(app, () => (v === fallback ? delete state.sync : (state.sync = v))),
+        ),
+      ),
+    );
   }
   if (state.type !== 'empty') {
     rows.push(
@@ -585,7 +632,7 @@ function stateProps(app, m, layer, state) {
     ),
   );
   const out = [
-    section(t('State'), [fields(...rows), state.type === 'blend1d' || state.type === 'direct' ? pointsList(app, m, state) : null], {
+    section(t('State'), [fields(...rows), state.type === 'blend2d' ? blendPad(app, m, state) : null, BLENDS.includes(state.type) ? pointsList(app, m, state) : null], {
       actions: iconButton('trash-2', { size: 'sm', title: t('Delete state'), disabled: layer.states.length <= 1, onclick: () => removeSelection(app, m, layer, ui.sel) }),
     }),
     transitionsOut(app, layer, state.name),
@@ -606,8 +653,15 @@ function setStateType(app, m, state, type) {
     if (n) state.input = n.name;
     state.points = first ? [{ animation: first, at: 0 }] : [];
   }
+  if (type === 'blend2d') {
+    const v = inputsOf(m, 'vector2')[0];
+    if (v) state.input = v.name;
+    state.points = first ? [{ animation: first, at: [0, 0] }] : [];
+  }
   if (type === 'direct') state.points = [];
 }
+
+const BLENDS = ['blend1d', 'blend2d', 'direct'];
 
 function pointsList(app, m, state) {
   const anims = animationOptions(app.doc);
@@ -619,7 +673,14 @@ function pointsList(app, m, state) {
       select(anims, p.animation, (a) => edit(app, () => (p.animation = a)), { placeholder: t('Animation') }),
       state.type === 'blend1d'
         ? dragValue(p.at ?? 0, (v) => edit(app, () => (p.at = v)), { decimals: 2, speed: 0.01 })
-        : select(numbers, p.input, (v) => edit(app, () => (p.input = v)), { placeholder: t('Input') }),
+        : state.type === 'blend2d'
+          ? h(
+              'span',
+              { class: 'sm-pair' },
+              dragValue(p.at?.[0] ?? 0, (v) => edit(app, () => (p.at = [v, p.at?.[1] ?? 0])), { decimals: 2, speed: 0.01 }),
+              dragValue(p.at?.[1] ?? 0, (v) => edit(app, () => (p.at = [p.at?.[0] ?? 0, v])), { decimals: 2, speed: 0.01 }),
+            )
+          : select(numbers, p.input, (v) => edit(app, () => (p.input = v)), { placeholder: t('Input') }),
       iconButton('x', { size: 'sm', title: t('Remove'), onclick: () => edit(app, () => state.points.splice(i, 1)) }),
     ),
   );
@@ -632,10 +693,46 @@ function pointsList(app, m, state) {
         const last = state.points.at(-1);
         const animation = app.doc.animations[0]?.name;
         if (state.type === 'blend1d') state.points.push({ animation, at: last ? (last.at ?? 0) + 1 : 0 });
+        else if (state.type === 'blend2d') state.points.push({ animation, at: nextPoint(state.points) });
         else state.points.push({ animation, input: inputsOf(m, 'number')[0]?.name });
       }),
   });
-  return h('div', { class: 'sm-points' }, h('div', { class: 'sm-subhead' }, state.type === 'blend1d' ? t('Animations, by input value') : t('Animations, by input')), rows, add);
+  const head = state.type === 'direct' ? t('Animations, by input') : state.type === 'blend2d' ? t('Animations, by position (x, y)') : t('Animations, by input value');
+  return h('div', { class: 'sm-points' }, h('div', { class: 'sm-subhead' }, head), rows, add);
+}
+
+/**
+ * The pad of a blend2d state: points to drag, and a probe that shows the weights (the preview's input
+ * while it runs this machine, so dragging it steers the character).
+ */
+function blendPad(app, m, state) {
+  const key = `${m.name}\u0000${state.name}`;
+  const running = () => preview.on && preview.machine === m.name && state.input;
+  const view = new BlendPad({
+    onMove: (i, at) => edit(app, () => (state.points[i].at = at)),
+    onProbe: (at) => {
+      probes.set(key, at);
+      if (running()) preview.set(state.input, at);
+    },
+  });
+  view.set(state.points ?? [], state.mode);
+  view.probe = (running() && preview.get(state.input)) || probes.get(key) || [0, 0];
+  pad = { view, state, running };
+  requestAnimationFrame(() => view.draw());
+  return h('div', { class: 'sm-pad-wrap', title: t('Drag a point to move it. Drag anywhere else to see the weights there; while previewing, this sets the input.') }, view.el);
+}
+
+/** Where a new 2D point goes: the first free spot of 0, 0 and the four directions around it. */
+function nextPoint(points) {
+  const spots = [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ];
+  const taken = (p) => points.some((q) => q.at?.[0] === p[0] && q.at?.[1] === p[1]);
+  return (spots.find((p) => !taken(p)) ?? [points.length, 0]).slice();
 }
 
 function transitionsOut(app, layer, from) {
@@ -729,6 +826,12 @@ function transitionProps(app, m, layer, tr) {
       ),
     ),
     fieldRow(t('Start at'), optionalNumber(tr.offset ?? 0, (v) => edit(app, () => (v ? (tr.offset = v) : delete tr.offset)))),
+    fieldRow(
+      '',
+      checkbox(t('Match markers'), !!tr.syncMarkers, (on) => edit(app, () => (on ? (tr.syncMarkers = true) : delete tr.syncMarkers)), {
+        title: t('Start the target at the same point between timeline markers as the source, so footfalls line up'),
+      }),
+    ),
     fieldRow(
       t('Curve'),
       select([['linear', t('Linear')], ['smooth', t('Smooth')]], typeof tr.curve === 'string' ? tr.curve : 'linear', (v) => edit(app, () => (v === 'linear' ? delete tr.curve : (tr.curve = v)))),
@@ -869,7 +972,6 @@ function groupProps(app, m, layer, group) {
 
 function layerProps(app, m, layer) {
   const numbers = inputsOf(m, 'number').map((i) => [i.name, i.name]);
-  const maskCount = layer.mask ? Object.keys(layer.mask.bones ?? {}).length + Object.keys(layer.mask.slots ?? {}).length : 0;
   return [
     section(
       t('Layer'),
@@ -881,7 +983,6 @@ function layerProps(app, m, layer) {
         ),
         fieldRow(t('Weight'), dragValue(layer.weight ?? 1, (v) => edit(app, () => (v === 1 ? delete layer.weight : (layer.weight = v))), { decimals: 2, speed: 0.01, min: 0, max: 1 })),
         fieldRow(t('Weight input'), select([['', t('None')], ...numbers], layer.weightInput ?? '', (v) => edit(app, () => (v ? (layer.weightInput = v) : delete layer.weightInput)))),
-        fieldRow(t('Mask'), h('span', { class: 'sm-dim' }, maskCount ? t('{count} bones and slots', { count: maskCount }) : t('Whole skeleton'))),
         fieldRow(
           t('Order'),
           h(
@@ -904,6 +1005,7 @@ function layerProps(app, m, layer) {
         }),
       },
     ),
+    maskSection(app, layer),
     section(
       t('State machine'),
       fields(
@@ -931,6 +1033,67 @@ function layerProps(app, m, layer) {
     ),
     hint(t('Select a state or a transition to edit it. Drag from the dot on a state’s right edge to another state to connect them.')),
   ];
+}
+
+/**
+ * The layer's mask: off (the whole skeleton), or a default weight plus bones and slots with their
+ * own. Bones are added from the viewport selection or a list, optionally with their children.
+ */
+function maskSection(app, layer) {
+  const mask = layer.mask;
+  const toggle = checkbox(t('Only some bones'), !!mask, (on) => edit(app, () => setMask(layer, on)), { title: t('A mask limits the layer to the bones and slots listed') });
+  if (!mask) return section(t('Mask'), [fields(fieldRow('', toggle)), hint(t('The layer affects the whole skeleton.'))]);
+  const doc = app.doc;
+  const entries = (kind) =>
+    Object.entries(mask[kind] ?? {}).map(([name, w]) =>
+      h(
+        'div',
+        { class: 'sm-point' },
+        h('span', { class: 'sm-mask-name' }, uiIcon(kind === 'bones' ? 'bone' : 'layers', 12), name),
+        dragValue(w, (v) => edit(app, () => setMaskWeight(layer, kind, name, v)), { decimals: 2, speed: 0.01, min: 0, max: 1 }),
+        iconButton('x', { size: 'sm', title: t('Remove'), onclick: () => edit(app, () => setMaskWeight(layer, kind, name, null)) }),
+      ),
+    );
+  const pick = (kind, names) => (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const free = names.filter((n) => !(n in (mask[kind] ?? {})));
+    const items = free.length ? free.map((name) => ({ label: name, action: () => edit(app, () => setMaskWeight(layer, kind, name, 1)) })) : [{ label: t('All added'), disabled: true, action: () => {} }];
+    if (kind === 'bones' && free.length) {
+      items.unshift(
+        submenuItem(t('With children'), () => free.map((name) => ({ label: name, action: () => edit(app, () => addMaskBones(layer, doc, [name], { children: true })) }))),
+      );
+    }
+    popupMenu(r.left, r.bottom + 2, items);
+  };
+  const selected = app.selectedBones().map((i) => doc.bones[i].name);
+  const children = !!ui.maskChildren;
+  return section(t('Mask'), [
+    fields(
+      fieldRow('', toggle),
+      fieldRow(t('Others'), dragValue(mask.default ?? 1, (v) => edit(app, () => (mask.default = Math.min(1, Math.max(0, v)))), { decimals: 2, speed: 0.01, min: 0, max: 1 })),
+    ),
+    h('div', { class: 'sm-subhead' }, t('Bones')),
+    entries('bones'),
+    h(
+      'div',
+      { class: 'sm-pair' },
+      button(t('Add bone'), { size: 'sm', kind: 'ghost', icon: 'plus', onclick: pick('bones', doc.bones.map((b) => b.name)) }),
+      button(t('Add selected'), {
+        size: 'sm',
+        kind: 'ghost',
+        disabled: !selected.length,
+        title: t('Add the bones selected in the viewport'),
+        onclick: () => edit(app, () => addMaskBones(layer, doc, selected, { children })),
+      }),
+      checkbox(t('With children'), children, (on) => {
+        ui.maskChildren = on;
+        refresh();
+      }),
+    ),
+    h('div', { class: 'sm-subhead' }, t('Slots')),
+    entries('slots'),
+    button(t('Add slot'), { size: 'sm', kind: 'ghost', icon: 'plus', onclick: pick('slots', doc.slots.map((sl) => sl.name)) }),
+  ]);
 }
 
 function problemsSection(app, m) {
@@ -1014,6 +1177,7 @@ export function render(app, el) {
   if (preview.on && !list.some((x) => x.name === preview.machine)) preview.stop();
   toolbar(app, list, m, layer);
   live = null;
+  pad = null;
   const scrolled = sideEl.scrollTop;
   root.classList.toggle('sm-none', !m || !layer);
   if (!m || !layer) {
@@ -1072,12 +1236,20 @@ export function tick(app, dt, visible) {
     // Input values changed by the machine's own actions (and triggers resetting) show at once.
     const values = (m.inputs ?? []).map((i) => JSON.stringify(preview.get(i.name))).join('|');
     if (live && values !== live.values) {
-      if (live.values && !widgetState.dragging && !sideEl.contains(document.activeElement)) refresh();
+      if (live.values && !widgetState.dragging && !pad?.view.drag && !sideEl.contains(document.activeElement)) refresh();
       else live.values = values;
     }
   } else if (graph.live) {
     graph.live = null;
     graph.dirty = true;
+  }
+  // The pad follows the input while previewing (actions and the game may change it too).
+  if (pad && pad.running() && !pad.view.drag) {
+    const v = preview.get(pad.state.input);
+    if (Array.isArray(v) && (v[0] !== pad.view.probe[0] || v[1] !== pad.view.probe[1])) {
+      pad.view.probe = v.slice();
+      pad.view.draw();
+    }
   }
   graph.draw();
 }

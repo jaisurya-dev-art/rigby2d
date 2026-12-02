@@ -251,3 +251,140 @@ function mixState(d, b, r, k) {
     else d[key] = k >= 0.5 ? r[key] : b[key];
   }
 }
+
+/**
+ * Inertialization (docs/state-machines-format.md, "Blending a transition"): only the target plays,
+ * and the gap to the pose the layer had shown fades out over the transition. `begin` records, for each
+ * continuous value, the offset x₀ = previous result − target and its velocity v₀ (from the two
+ * results before), and the quintic that takes it to rest; `apply` adds that offset at time t.
+ */
+export class Inertia {
+  /**
+   * `target`: the layer's result from the target alone, at the start. `prev`, `prev2`: the layer's
+   * last two results (null when there are none), `dt` the seconds between them, `t1` the duration.
+   */
+  begin(target, prev, prev2, dt, t1) {
+    this.layout = layoutOf(target, prev);
+    const n = this.layout.count;
+    const T = flatten(target, this.layout);
+    const P = prev ? flatten(prev, this.layout) : null;
+    const Q = prev2 && dt > 0 ? flatten(prev2, this.layout) : null;
+    // Per value: x₀, v₀, a₀, A, B, C, t₁ and the sign, packed.
+    const c = (this.coef = new Float64Array(n * 8));
+    for (let i = 0; i < n; i++) {
+      const angle = this.layout.angles.has(i);
+      let x0 = P ? gap(P[i] - T[i], angle) : 0;
+      let v0 = Q ? gap(P[i] - Q[i], angle) / dt : 0;
+      if (!Number.isFinite(x0)) x0 = 0;
+      if (!Number.isFinite(v0)) v0 = 0;
+      let sign = 1;
+      if (x0 < 0) {
+        x0 = -x0;
+        v0 = -v0;
+        sign = -1;
+      }
+      if (v0 > 0) v0 = 0;
+      let t = t1;
+      if (v0 < 0) t = Math.min(t, (-5 * x0) / v0);
+      const o = i * 8;
+      if (!(t > 0) || (x0 === 0 && v0 === 0)) {
+        c[o + 6] = 0;
+        continue;
+      }
+      const a0 = (-8 * v0 * t - 20 * x0) / (t * t);
+      c[o] = x0;
+      c[o + 1] = v0;
+      c[o + 2] = a0;
+      c[o + 3] = -(a0 * t * t + 6 * v0 * t + 12 * x0) / (2 * t ** 5);
+      c[o + 4] = (3 * a0 * t * t + 16 * v0 * t + 30 * x0) / (2 * t ** 4);
+      c[o + 5] = -(3 * a0 * t * t + 12 * v0 * t + 20 * x0) / (2 * t ** 3);
+      c[o + 6] = t;
+      c[o + 7] = sign;
+    }
+    return this;
+  }
+
+  /** The offset of value `i` at time `t`. */
+  offset(i, t) {
+    const c = this.coef;
+    const o = i * 8;
+    const t1 = c[o + 6];
+    if (!(t < t1)) return 0;
+    const x = c[o + 3] * t ** 5 + c[o + 4] * t ** 4 + c[o + 5] * t ** 3 + (c[o + 2] / 2) * t * t + c[o + 1] * t + c[o];
+    return c[o + 7] * x;
+  }
+
+  /** Adds the offsets at time `t` to `frame` (the target's result now). */
+  apply(frame, t) {
+    walk(frame, this.layout, (i, v) => (Number.isNaN(v) ? undefined : v + this.offset(i, t)), true);
+  }
+}
+
+/** A difference; for an angle, the shortest way round (−180..180). */
+function gap(d, angle) {
+  return angle ? d - 360 * Math.round(d / 360) : d;
+}
+
+/** The values of a frame that inertialize, in a fixed order: what `target` and `prev` both have. */
+function layoutOf(target, prev) {
+  const layout = { bones: target.local.length, slots: target.color.length, dark: [], deform: [], ik: target.ik.length, constraints: target.constraintState.length, count: 0 };
+  for (let i = 0; i < layout.slots; i++) layout.dark.push(!!target.dark[i] && (!prev || !!prev.dark[i]));
+  for (const [key, v] of target.deform) layout.deform.push([key, v.length]);
+  if (prev) for (const [key, v] of prev.deform) if (!target.deform.has(key)) layout.deform.push([key, v.length]);
+  // Bone rotations differ the shortest way round.
+  layout.angles = new Set();
+  for (let b = 0; b < layout.bones; b++) layout.angles.add(b * BONE_FIELDS.length + 2);
+  let count = 0;
+  walk(target, layout, () => {
+    count++;
+  });
+  layout.count = count;
+  return layout;
+}
+
+function flatten(frame, layout) {
+  const out = new Float64Array(layout.count);
+  walk(frame, layout, (i, v) => {
+    out[i] = v;
+  });
+  return out;
+}
+
+/**
+ * Visits each value of `layout` in `frame`: fn(index, value) may return a new value. A value the
+ * frame lacks is visited as NaN (and not written), so indices always line up. A missing deform entry
+ * is zeros; with `create` it is added to the frame so it can be written.
+ */
+function walk(frame, layout, fn, create = false) {
+  let i = 0;
+  const visit = (obj, key) => {
+    const has = obj && typeof obj[key] === 'number';
+    const r = fn(i++, has ? obj[key] : NaN);
+    if (has && r !== undefined) obj[key] = r;
+  };
+  for (let b = 0; b < layout.bones; b++) for (const f of BONE_FIELDS) visit(frame.local[b], f);
+  for (let s = 0; s < layout.slots; s++) {
+    for (let k = 0; k < 4; k++) visit(frame.color[s], k);
+    if (layout.dark[s]) for (let k = 0; k < 3; k++) visit(frame.dark[s], k);
+  }
+  for (const [key, length] of layout.deform) {
+    let v = frame.deform.get(key);
+    // A missing entry is no deformation: zeros.
+    if (!v && create) frame.deform.set(key, (v = new Array(length).fill(0)));
+    for (let k = 0; k < length; k++) {
+      if (v && v.length === length) visit(v, k);
+      else fn(i++, v ? NaN : 0);
+    }
+  }
+  for (let k = 0; k < layout.ik; k++) {
+    visit(frame.ik[k], 'mix');
+    visit(frame.ik[k], 'softness');
+  }
+  const numbers = (obj) => {
+    for (const key in obj) {
+      if (isObj(obj[key])) numbers(obj[key]);
+      else if (typeof obj[key] === 'number') visit(obj, key);
+    }
+  };
+  for (let k = 0; k < layout.constraints; k++) numbers(frame.constraintState[k]);
+}

@@ -31,6 +31,9 @@ right; please open an issue so this page can be fixed.
 - Names are case-sensitive. References use names in the file; runtimes resolve them to indices when
   they load.
 - Keys named `editor` (graph positions, colors, notes) are for the editor only. Runtimes ignore them.
+- `markers` (optional) carries the animations' timeline markers, which skeleton JSON has no place for:
+  `{ "walk": [{ "time": 0.1, "name": "L" }, { "time": 0.6, "name": "R" }] }`. Writers fill it from
+  the animations, and readers give the markers back to them (see [Sync markers](#sync-markers)).
 
 ## Machine
 
@@ -256,18 +259,38 @@ transition's actions, the state being left).
 
 - **1D:** the input is clamped to the first and last `at`. Between two neighbouring points the weights
   are linear; exactly on a point it gets weight 1.
-- **2D freeform:** the points are triangulated (Delaunay, computed once when loading, ties broken by
-  point order). An input inside a triangle uses its barycentric weights; outside the hull it is moved
-  to the nearest point on the hull first. One point: weight 1. Two points: as 1D along the segment.
-- **2D directional:** points are sorted by angle around the origin. The input's angle picks the two
-  neighbouring directions (linear in angle), and its length blends between the origin point (a point
-  at `[0, 0]`, if any) and those two (linear in length up to their radius).
+- **2D freeform:** the points are triangulated once, when loading, so that every runtime gets the
+  same triangles:
+  1. With `s` the largest `|x|` or `|y|` distance of any point from point 0, a triangle counts as
+     degenerate when twice its area is at most `1e-12·s²`.
+  2. Visit every triple `i < j < k` in lexicographic order. Take it when it is not degenerate, no other
+     point lies inside its circumcircle by more than `1e-9·s⁴` (the in-circle determinant, signed so
+     that inside is positive), and it does not overlap a triangle already taken (two edges cross
+     properly, or one triangle's centroid lies strictly inside the other). Points on one circle, such
+     as a square's corners, so get the diagonal from the lowest index.
+  3. The hull edges are the edges (`[a, b]`, `[b, c]`, `[a, c]` of each triangle, `a < b < c`) used
+     by exactly one triangle, in the order first met.
+  4. No triangle (fewer than three points, or all on one line): sort the points by their projection
+     on the line from point 0 to the point farthest from it (ties by index); the edges join each
+     neighbouring pair whose projections differ.
+
+  An input inside a triangle (barycentric weights all ≥ `−1e-9`; the first such triangle) uses its
+  barycentric weights, clamped to 0 and divided by their sum. Outside, it is projected onto every hull
+  edge (clamped to the edge) and the nearest projection wins, the first edge on a tie; the weights are
+  linear along that edge. One point: weight 1.
+- **2D directional:** the origin is the first point at exactly `[0, 0]` (there may be none). The other
+  points are sorted by angle `atan2(y, x)` in `[0, 2π)`, ties by index. The input's angle picks the
+  last direction at or below it and the next one (wrapping round); the weight between them is linear
+  in angle. Its length `len` then blends from the origin to them: with `r` the radius interpolated the
+  same way, the two directions get `min(1, len / r)` of the weight and the origin the rest. Without an
+  origin the length does not matter (`[0, 0]` counts as angle 0); with one, `[0, 0]` gives it weight 1.
 - **Direct:** each point's weight is its input. If the weights sum to more than 1 they are divided by
   the sum.
 - **Length of a blend state:** the weighted average of the durations of points with weight > 0.
 
 `sync: "normalized"`: the state keeps one phase `p` that advances by `dt × speed / length`; each point
-plays at `p × its duration`. `sync: "none"`: each point keeps its own time. `sync: "markers"`: see below.
+plays at `p × its duration`. `sync: "none"`: each point keeps its own time. `sync: "markers"`: each
+point keeps its own time like `none`, then is aligned by markers (see [Sync markers](#sync-markers)).
 
 ### Applying the pose
 
@@ -312,16 +335,34 @@ After the layers come constraints and physics, as for `AnimationState`.
     `B = (3·a₀·t₁² + 16·v₀·t₁ + 30·x₀) / (2·t₁⁴)`,
     `C = −(3·a₀·t₁² + 12·v₀·t₁ + 20·x₀) / (2·t₁³)`;
   - `x(t) = A·t⁵ + B·t⁴ + C·t³ + a₀/2·t² + v₀·t + x₀` for `t < t₁`, then 0.
+
+  "Results" are the layer's `R` (step 3), before its weight and mask. The offset is measured on the
+  first `apply` after the transition starts: `x₀` from the last `R` (the pose shown) and the target's
+  `R` now, `v₀` from the last two `R` and the time between those two applies (0 when there are not two,
+  or no time passed). `t` is the transition's elapsed time. Bone rotations take the short way round:
+  differences are wrapped to −180..180. A deform entry missing on one side counts as zeros; a value
+  only one side has otherwise gets no offset. The source state does not play, advance or fire events
+  during the blend, and discrete values come from the target at once.
 - **Interrupted transition:** the current layer result is frozen and becomes the source of the new
   transition (crossfade), or its offset (inertialize).
 
 ### Sync markers
 
-Animations can have named markers (the editor's timeline markers). With `syncMarkers`, a transition
-finds the last marker the source passed and how far it is toward the next one (0..1), then starts the
-target at the same fraction between its first marker of that name and the marker after it. A blend
-state with `sync: "markers"` does the same every frame, following the point with the highest weight.
-If the names don't match, `offset` (or normalised sync) is used.
+Animations can have named markers (the editor's timeline markers, stored in `markers`; see
+[Where it is stored](#where-it-is-stored)), sorted by time, equal times keeping file order.
+
+A **marker phase** is a marker name and a fraction `f`. At time `t` (wrapped or clamped as the state
+plays it) an animation is at the last marker with `time ≤ t`, `f` of the way to the next marker. After
+the last marker the next is the first one plus the duration when looping, else the end. Before the
+first marker a looping animation is in the last marker's stretch (that marker's time minus the
+duration, to the first); a once-playing one has no phase. The time of a phase in another animation
+uses its first marker of that name and the marker after it, the same way.
+
+- **Transition with `syncMarkers`:** the source's leader (its animation, or a blend's heaviest point,
+  the first on a tie) gives a phase; the target starts with its leader at the time of that phase. When
+  either has no phase or the name is missing, `offset` applies.
+- **Blend state with `sync: "markers"`:** after every advance, the heaviest point leads; each other
+  point is put at the leader's phase, or at the leader's normalised time when it has none.
 
 ### Travel
 

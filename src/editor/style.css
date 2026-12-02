@@ -5944,6 +5944,30 @@ input[type='range'] {
   color: var(--fg-muted);
   font-size: var(--text-xs);
 }
+.sm-pad-wrap {
+  margin: 6px 0;
+}
+
+.sm-pad {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sm-mask-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sm-points,
 .sm-props .ui-section-body > .ui-btn {
   margin-top: 4px;

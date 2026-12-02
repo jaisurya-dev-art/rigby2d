@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import { readSkeletonJson } from '../src/core/interop.js';
 import { Pose } from '../src/core/pose.js';
-import { PoseFrame, PoseMix } from '../src/core/posemix.js';
+import { Inertia, PoseFrame, PoseMix } from '../src/core/posemix.js';
 import { StateMachine } from '../src/core/statemachine.js';
 import { heroMachines, machineRigJson } from './fixtures/machine-rig.js';
 
@@ -246,4 +246,104 @@ test('PoseMix: deform entries missing on one side count as zeros; constraint val
   mix.write(masked, { ik: [] }, 1, { bones: [1], slots: [0], constraints: new Map([['c', 0]]), default: 1 }, ['c']);
   assert.deepEqual(masked.deform.get('0/a'), [2, 2]);
   assert.deepEqual(masked.constraintState[0], { mix: { rotate: 1 }, time: 0, mode: 'x' });
+});
+
+/** x(t) from docs/state-machines-format.md, "Blending a transition". */
+function inertiaOffset(x0, v0, t1, t) {
+  let sign = 1;
+  if (x0 < 0) {
+    x0 = -x0;
+    v0 = -v0;
+    sign = -1;
+  }
+  if (v0 > 0) v0 = 0;
+  if (v0 < 0) t1 = Math.min(t1, (-5 * x0) / v0);
+  if (t >= t1) return 0;
+  const a0 = (-8 * v0 * t1 - 20 * x0) / t1 ** 2;
+  const A = -(a0 * t1 ** 2 + 6 * v0 * t1 + 12 * x0) / (2 * t1 ** 5);
+  const B = (3 * a0 * t1 ** 2 + 16 * v0 * t1 + 30 * x0) / (2 * t1 ** 4);
+  const C = -(3 * a0 * t1 ** 2 + 12 * v0 * t1 + 20 * x0) / (2 * t1 ** 3);
+  return sign * (A * t ** 5 + B * t ** 4 + C * t ** 3 + (a0 / 2) * t ** 2 + v0 * t + x0);
+}
+
+test('inertialize: only the target plays; the gap from the last pose fades out over the duration', () => {
+  const { m, pose } = setup(); // locomotion → jump inertializes over 0.1 s
+  m.update(0.1);
+  m.apply(pose);
+  m.update(0.1);
+  m.apply(pose);
+  near(rot(pose, SPINE), 90); // idle
+  m.fire('jump');
+  m.update(0.05);
+  assert.equal(m.currentState(0), 'jump');
+  m.apply(pose);
+  near(rot(pose, SPINE), 90, 'no jump at the start');
+  m.update(0.05); // halfway, at rest before: x₀ = 10, v₀ = 0
+  m.apply(pose);
+  near(rot(pose, SPINE), 80 + inertiaOffset(10, 0, 0.1, 0.05));
+  assert.ok(rot(pose, SPINE) > 80 && rot(pose, SPINE) < 90);
+  m.update(0.05);
+  m.apply(pose);
+  near(rot(pose, SPINE), 80);
+  assert.equal(m.layers[0].transition, null);
+});
+
+test('inertialize: the motion before carries on (velocity from the last two poses)', () => {
+  const { m, pose } = setup(states(['walk', 'fall'], [{ from: 'walk', to: 'fall', conditions: [{ input: 'jump' }], duration: 0.2, mode: 'inertialize' }]));
+  const legs = [];
+  for (let i = 0; i < 3; i++) {
+    m.update(0.05);
+    m.apply(pose);
+    legs.push(rot(pose, LEG));
+  }
+  // Walk: the leg turns at 80°/s.
+  near(legs[2] - legs[1], 4);
+  m.fire('jump');
+  m.update(0.05);
+  m.apply(pose);
+  near(rot(pose, LEG), legs[2], 'no jump at the start');
+  // Fall has no leg key: the target is the setup -90.
+  const x0 = legs[2] + 90;
+  const v0 = (legs[2] - legs[1]) / 0.05;
+  for (const t of [0.05, 0.1, 0.15]) {
+    m.update(0.05);
+    m.apply(pose);
+    near(rot(pose, LEG), -90 + inertiaOffset(x0, v0, 0.2, t), `at ${t}`);
+  }
+  // Then the target alone.
+  m.update(0.05);
+  m.apply(pose);
+  near(rot(pose, LEG), -90);
+});
+
+test('inertialize: an interrupting transition blends on from the pose reached', () => {
+  const { m, pose } = setup();
+  m.update(0.1);
+  m.apply(pose);
+  m.fire('jump');
+  m.update(0.01);
+  m.apply(pose);
+  m.update(0.04);
+  m.apply(pose);
+  const before = rot(pose, SPINE);
+  assert.ok(before > 80 && before < 90);
+  m.setState(0, 'fall', 0.1);
+  m.apply(pose);
+  near(rot(pose, SPINE), before);
+  m.update(0.1);
+  m.apply(pose);
+  near(rot(pose, SPINE), 85);
+});
+
+test('Inertia: rotations take the short way round; missing values are left alone', () => {
+  const frame = (rotation, deform) => ({ local: [{ x: 0, y: 0, rotation, scale_x: 1, scale_y: 1, shear_x: 0, shear_y: 0 }], color: [], dark: [], deform: new Map(deform ?? []), ik: [], constraintState: [] });
+  const target = frame(-170);
+  const inertia = new Inertia().begin(target, frame(170, [['a', [2, 4]]]), null, 0, 1);
+  const now = frame(-170);
+  inertia.apply(now, 0);
+  near(now.local[0].rotation, -190); // 170 is −190, 20° away, not 340°
+  assert.deepEqual(now.deform.get('a'), [2, 4]); // a deform only before: from zeros
+  const later = frame(-170);
+  inertia.apply(later, 1);
+  near(later.local[0].rotation, -170);
 });

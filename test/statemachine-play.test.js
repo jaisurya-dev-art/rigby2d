@@ -463,11 +463,34 @@ test('an action fires a trigger for the next update', () => {
   assert.equal(m.get('landed'), false);
 });
 
-test('2D blend states are not played yet', () => {
-  assert.throws(
-    () => play((mm) => mm.layers[0].states.push({ name: 'strafe', type: 'blend2d', input: 'move', points: [{ animation: 'walk', at: [0, 1] }] })),
-    /2D blending is not supported yet/,
-  );
+test('2D blend states weigh their points from a vector2 input, freeform or directional', () => {
+  const strafe = (mode) => (mm) => {
+    const points = [
+      { animation: 'idle', at: [0, 0] },
+      { animation: 'walk', at: [1, 0] },
+      { animation: 'run', at: [0, 1] },
+      { animation: 'aim', at: [-1, 0] },
+    ];
+    mm.layers[0].states.push({ name: 'strafe', type: 'blend2d', input: 'move', points, ...(mode ? { mode } : {}) });
+    mm.layers[0].entry = 'strafe';
+    mm.layers[0].transitions = [];
+  };
+  const { m } = play(strafe());
+  m.set('move', [0.5, 0.25]);
+  m.update(0.1);
+  const w = [...m.layers[0].current.weights];
+  assert.deepEqual(w.map((v) => Math.round(v * 1e9) / 1e9), [0.25, 0.5, 0.25, 0]);
+  m.set('move', [0, -3]); // below the hull: clamped onto the edge from left to right
+  m.update(0.1);
+  assert.deepEqual([...m.layers[0].current.weights], [1, 0, 0, 0]);
+
+  const d = play(strafe('directional')).m;
+  d.set('move', [0, 0.5]); // straight up, half way out
+  d.update(0.1);
+  assert.deepEqual([...d.layers[0].current.weights], [0.5, 0, 0.5, 0]);
+  d.set('move', [-2, 0]);
+  d.update(0.1);
+  assert.deepEqual([...d.layers[0].current.weights], [0, 0, 0, 1]);
 });
 
 test('travel walks the shortest path, ignoring conditions and waiting for exit times and blends', () => {
@@ -545,4 +568,85 @@ test('setState before the first update starts the layer there', () => {
   assert.equal(m.currentState(), 'fall');
   m.update(0.1);
   assert.deepEqual(noEvents(take()), ['start base fall->locomotion', 'enter base/locomotion']);
+});
+
+/** Markers on walk (1 s) and run (0.5 s): left and right steps. */
+function markRig(sk) {
+  sk.animations.find((a) => a.name === 'walk').markers = [
+    { time: 0.6, name: 'R' },
+    { time: 0.1, name: 'L' },
+  ];
+  sk.animations.find((a) => a.name === 'run').markers = [
+    { time: 0.05, name: 'L' },
+    { time: 0.3, name: 'R' },
+  ];
+}
+
+test('a transition with syncMarkers starts the target at the source marker phase', () => {
+  const machines = heroMachines();
+  machines.machines[0].layers[0] = {
+    name: 'base',
+    entry: 'walking',
+    states: [
+      { name: 'walking', type: 'animation', animation: 'walk' },
+      { name: 'running', type: 'animation', animation: 'run' },
+      { name: 'idling', type: 'animation', animation: 'idle', editor: { x: 0, y: 0 } },
+    ],
+    transitions: [
+      { from: 'walking', to: 'running', conditions: [{ input: 'jump' }], syncMarkers: true },
+      { from: 'running', to: 'idling', conditions: [{ input: 'jump' }], syncMarkers: true, offset: 0.25 },
+    ],
+  };
+  machines.machines[0].layers.length = 1;
+  const sk = readSkeletonJson({ ...machineRigJson(), stateMachines: machines }, 'rig').skeleton;
+  markRig(sk);
+  const m = new StateMachine(sk);
+  m.update(0.35); // walk at 0.35: half way from L (0.1) to R (0.6)
+  m.fire('jump');
+  m.update(0);
+  assert.equal(m.currentState(), 'running');
+  assert.ok(Math.abs(m.layers[0].current.time - 0.175) < 1e-12); // half way from L (0.05) to R (0.3)
+  // No markers on idle: the transition's offset is used.
+  m.fire('jump');
+  m.update(0);
+  assert.equal(m.currentState(), 'idling');
+  assert.equal(m.layers[0].current.time, 0.25);
+});
+
+test('a blend with sync "markers" keeps every point at the heaviest point marker phase', () => {
+  const { m, sk } = play((mm) => {
+    Object.assign(mm.layers[0].states[0], { sync: 'markers' });
+    mm.layers[0].transitions = [];
+  });
+  markRig(sk);
+  const machine = new StateMachine(sk);
+  machine.set('speed', 0.6); // walk 0.8, run 0.2: walk leads
+  machine.update(0.35);
+  const track = machine.layers[0].current;
+  assert.deepEqual([...track.weights].map((w) => Math.round(w * 1e9) / 1e9), [0, 0.8, 0.2]);
+  assert.ok(Math.abs(track.pointTimes[1] - 0.35) < 1e-12);
+  assert.ok(Math.abs(track.pointTimes[2] - 0.175) < 1e-12); // half way from L to R, as walk
+  assert.ok(Math.abs(track.pointTimes[0] - 0.35) < 1e-12); // idle has no markers: normalised
+  // Before walk's first marker (looping): from the last marker of the loop before.
+  machine.reset();
+  machine.set('speed', 0.6);
+  machine.update(0.05);
+  // walk at 0.05: from R (0.6 − 1) to L (0.1), f = 0.45 / 0.5 = 0.9; run: R (0.3) to L (0.55)
+  assert.ok(Math.abs(machine.layers[0].current.pointTimes[2] - (0.3 + 0.9 * 0.25)) < 1e-12);
+  void m;
+});
+
+test('timeline markers travel in the state machine block of exported skeleton JSON', async () => {
+  const { writeSkeletonJson } = await import('../src/core/interop.js');
+  const { sk } = play();
+  markRig(sk);
+  const { json } = writeSkeletonJson(sk, { version: '4.2' });
+  assert.deepEqual(json.stateMachines.markers.run, [
+    { time: 0.05, name: 'L' },
+    { time: 0.3, name: 'R' },
+  ]);
+  const back = readSkeletonJson(json, 'rig').skeleton;
+  assert.deepEqual(back.animations.find((a) => a.name === 'walk').markers, sk.animations.find((a) => a.name === 'walk').markers);
+  assert.equal(back.stateMachines.markers, undefined);
+  assert.deepEqual(writeSkeletonJson(back, { version: '4.2' }).json.stateMachines, json.stateMachines);
 });

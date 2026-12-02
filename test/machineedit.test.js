@@ -13,6 +13,7 @@ import { Skeleton } from '../src/core/model.js';
 import { StateMachine } from '../src/core/statemachine.js';
 import {
   addInput,
+  addMaskBones,
   addLayer,
   addMachine,
   addState,
@@ -35,9 +36,12 @@ import {
   renameMachine,
   renameState,
   setInputType,
+  setMask,
+  setMaskWeight,
   transitionText,
   transitionsFrom,
   uniqueName,
+  withChildren,
 } from '../src/editor/machineedit.js';
 import { heroMachines, machineRigJson } from './fixtures/machine-rig.js';
 
@@ -284,4 +288,26 @@ test('groups: add, nest, rename with references, remove', async () => {
   assert.equal(base.groups, undefined);
   assert.ok(!base.transitions.some((t) => t.to === 'falling'));
   valid(doc);
+});
+
+test('masks: add bones with their children, set and clear weights', () => {
+  const doc = rig();
+  const layer = findMachine(doc, 'hero').layers[0];
+  assert.deepEqual(withChildren(doc, ['spine'], false), ['spine']);
+  assert.deepEqual(withChildren(doc, ['spine'], true), ['spine', 'arm']);
+  assert.deepEqual(withChildren(doc, ['hip'], true), ['hip', 'spine', 'arm', 'leg']);
+  addMaskBones(layer, doc, ['spine'], { children: true });
+  assert.deepEqual(layer.mask, { default: 0, bones: { spine: 1, arm: 1 }, slots: {} });
+  setMaskWeight(layer, 'bones', 'arm', 2);
+  setMaskWeight(layer, 'slots', 'gun', 0.5);
+  assert.deepEqual(layer.mask, { default: 0, bones: { spine: 1, arm: 1 }, slots: { gun: 0.5 } });
+  setMaskWeight(layer, 'bones', 'spine', null);
+  assert.deepEqual(layer.mask.bones, { arm: 1 });
+  assert.equal(validateStateMachines(doc.stateMachines, doc).length, 0);
+  // The runtime reads it: unlisted bones get the default.
+  const m = new StateMachine(doc, 'hero');
+  assert.equal(m.data.layers[0].mask.bones[doc.bones.findIndex((b) => b.name === 'arm')], 1);
+  assert.equal(m.data.layers[0].mask.bones[doc.bones.findIndex((b) => b.name === 'leg')], 0);
+  setMask(layer, false);
+  assert.equal(layer.mask, undefined);
 });

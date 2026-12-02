@@ -246,6 +246,7 @@ export function readSkeletonJson(obj, name = 'skeleton') {
   // Animations.
   const ctx = { v4, bone, slot, ikIndex, sk, warnings };
   sk.animations = entries(obj.animations).map(([animName, a]) => readAnimation(animName, a, ctx));
+  adoptMarkers(sk);
 
   const err = sk.validate();
   if (err) throw new Error(err);
@@ -815,8 +816,31 @@ function writeJson(sk, version) {
   json.animations = {};
   for (const anim of sk.animations) json.animations[anim.name] = writeAnimation(anim, sk, { v4, v42, boneName, slotName, warnings });
   for (const [k, v] of Object.entries(sk.extra)) if (!['transform', 'path', 'physics', 'constraints'].includes(k)) json[k] = clone(v);
-  if (hasStateMachines(sk.stateMachines)) json.stateMachines = clone(sk.stateMachines);
+  if (hasStateMachines(sk.stateMachines)) {
+    json.stateMachines = clone(sk.stateMachines);
+    // Timeline markers travel in the block, for sync markers (skeleton JSON animations have none).
+    const markers = {};
+    for (const anim of sk.animations) if (anim.markers?.length) markers[anim.name] = anim.markers.map((m) => ({ time: m.time, name: m.name }));
+    if (Object.keys(markers).length) json.stateMachines.markers = markers;
+    else delete json.stateMachines.markers;
+  }
   return { json, warnings };
+}
+
+/**
+ * Timeline markers stored in the state machine block (see writeSkeletonJson) become the animations'
+ * markers again; the block keeps none of its own, so they are written from the animations next time.
+ */
+function adoptMarkers(sk) {
+  const stored = sk.stateMachines?.markers;
+  if (!sk.stateMachines || stored === undefined) return;
+  delete sk.stateMachines.markers;
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return;
+  for (const anim of sk.animations) {
+    const list = stored[anim.name];
+    if (!Array.isArray(list) || anim.markers?.length) continue;
+    anim.markers = list.filter((m) => m && typeof m.time === 'number' && Number.isFinite(m.time)).map((m) => ({ time: m.time, name: typeof m.name === 'string' ? m.name : '' }));
+  }
 }
 
 function writeAttachment(a, slotName, v43) {

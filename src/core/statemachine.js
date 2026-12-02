@@ -4,9 +4,10 @@
 // data, so playback never looks anything up by name. The Rust, C++, C# and Python runtimes compile
 // the same way and must match this file frame by frame.
 
+import { directionalWeights, directions, freeformWeights, triangulate } from './blend2d.js';
 import { ease } from './curve.js';
 import { ANY, MACHINE_VERSION, formatProblems, validateStateMachines } from './machinedata.js';
-import { PoseFrame, PoseMix } from './posemix.js';
+import { Inertia, PoseFrame, PoseMix } from './posemix.js';
 import { eventData, remEuclid } from './state.js';
 
 // Codes shared by every runtime (the ports use the same numbers).
@@ -183,6 +184,9 @@ function compileState(s, index, { animationIndex, inputOf, groupIndex, actions }
   } else if (type === STATE.blend2d) {
     state.input = inputOf(s.input);
     state.points = s.points.map((p) => ({ animation: animationIndex.get(p.animation), at: p.at.slice() }));
+    // Triangles (freeform) or sorted directions, computed once (blend2d.js).
+    state.at = state.points.map((p) => p.at);
+    state.blend = state.directional ? directions(state.at) : triangulate(state.at);
   } else if (type === STATE.direct) {
     state.points = s.points.map((p) => ({ animation: animationIndex.get(p.animation), input: inputOf(p.input) }));
   }
@@ -330,9 +334,6 @@ export class StateMachine {
   constructor(sk, machine) {
     this.sk = sk;
     this.data = typeof machine === 'object' && machine !== null ? machine : compileMachine(sk, machine);
-    for (const l of this.data.layers) {
-      for (const st of l.states) if (st.type === STATE.blend2d) throw new MachineError(`state '${st.name}': 2D blending is not supported yet`);
-    }
     this.listeners = [];
     this.values = new Float64Array(this.data.slots);
     /** Per input slot: the update a trigger was fired for (-1 = not set); it resets after that update. */
@@ -342,6 +343,10 @@ export class StateMachine {
     /** Seconds since the last `apply`, simulated by physics constraints then. */
     this.physicsDelta = 0;
     this.mix = new PoseMix();
+    /** Whether a transition inertializes: then each layer keeps its last two results (for velocity). */
+    this.inertial = this.data.layers.some((l) => l.transitions.some((t) => t.inertialize));
+    /** Per animation: its markers sorted by time (equal times keep their order), for sync markers. */
+    this.markers = sk.animations.map((a) => (a.markers ?? []).map((m, i) => ({ time: m.time, name: m.name, i })).sort((x, y) => x.time - y.time || x.i - y.i));
     this.reset();
   }
 
@@ -354,7 +359,8 @@ export class StateMachine {
     // `result` is the layer's pose before its weight and mask, kept from the last `apply` (an
     // interrupted transition blends from it).
     // `travel` is the path of transition indices still to take (see `travel`).
-    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null, result: null, travel: null }));
+    // `prevResult` is the one before it and `resultDt` the seconds between them (inertialization only).
+    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null, result: null, prevResult: null, resultDt: 0, travel: null }));
     this.started = false;
   }
 
@@ -672,8 +678,12 @@ export class StateMachine {
     this.notify('transitionStart', name, from.state.name, to.name);
     this.runActions(tr.actions, name, from.state.name);
     const duration = tr.normalizedDuration ? tr.duration * trackLength(this.sk, from) : tr.duration;
-    this.enter(l, tr.to, tr.offset);
-    if (duration > 0) {
+    const track = this.enter(l, tr.to, tr.offset);
+    if (tr.syncMarkers) this.syncToMarkers(from, track);
+    if (duration > 0 && tr.inertialize) {
+      // Only the target plays; the offset from the last result is measured on the next apply.
+      l.transition = { tr, source: from, sourceState: from.state, elapsed: 0, duration, frozen: true, frame: null, inertia: null };
+    } else if (duration > 0) {
       // An interrupted transition's pose, as last applied, is the new source.
       const frame = old && l.result ? new PoseFrame().copy(l.result) : null;
       l.transition = { tr, source: from, sourceState: from.state, elapsed: 0, duration, frozen: old !== null, frame };
@@ -704,7 +714,8 @@ export class StateMachine {
   apply(pose) {
     const sk = this.sk;
     pose.reset(sk);
-    pose.physicsDelta = this.physicsDelta;
+    const dt = this.physicsDelta;
+    pose.physicsDelta = dt;
     this.physicsDelta = 0;
     const names = pose.constraintList.map((c) => c.name);
     const mix = this.mix;
@@ -713,13 +724,23 @@ export class StateMachine {
       const additive = l.data.additive;
       mix.begin(pose);
       const tr = l.transition;
-      if (tr) {
+      if (tr && tr.tr.inertialize) {
+        this.contribute(pose, l.current, 1, additive);
+        tr.inertia ??= new Inertia().begin(mix.result, l.result, l.prevResult, l.resultDt, tr.duration);
+        tr.inertia.apply(mix.result, tr.elapsed);
+      } else if (tr) {
         const w = transitionCurve(tr.tr, tr.elapsed / tr.duration);
         if (!tr.frozen) this.contribute(pose, tr.source, 1 - w, additive);
         else if (tr.frame) mix.add(tr.frame, 1 - w);
         this.contribute(pose, l.current, w, additive);
       } else {
         this.contribute(pose, l.current, 1, additive);
+      }
+      if (this.inertial) {
+        const older = l.prevResult;
+        l.prevResult = l.result;
+        l.result = older;
+        l.resultDt = dt;
       }
       (l.result ??= new PoseFrame()).copy(mix.result);
       mix.write(pose, sk, this.layerWeight(l), l.data.mask, names);
@@ -745,7 +766,7 @@ export class StateMachine {
       const w = track.weights[i];
       const anim = sk.animations[st.points[i].animation];
       if (!(w > 0) || !anim) continue;
-      const time = st.sync === SYNC.none ? track.pointTimes[i] : track.phase * anim.duration;
+      const time = st.sync === SYNC.normalized ? track.phase * anim.duration : track.pointTimes[i];
       mix.base.restore(pose);
       pose.apply(sk, anim, sampleTime(anim, time, st.loop), 1, additive);
       mix.add(pose, a * w);
@@ -757,7 +778,13 @@ export class StateMachine {
     const st = track.state;
     const w = track.weights;
     if (st.type === STATE.blend1d) blend1dWeights(st.points, this.values[this.data.inputs[st.input].slot], w);
-    else if (st.type === STATE.direct) {
+    else if (st.type === STATE.blend2d) {
+      const slot = this.data.inputs[st.input].slot;
+      const x = this.values[slot];
+      const y = this.values[slot + 1];
+      if (st.directional) directionalWeights(st.blend, x, y, w);
+      else freeformWeights(st.at, st.blend, x, y, w);
+    } else if (st.type === STATE.direct) {
       let sum = 0;
       for (let i = 0; i < w.length; i++) {
         const v = this.values[this.data.inputs[st.points[i].input].slot];
@@ -773,8 +800,9 @@ export class StateMachine {
     const length = trackLength(this.sk, track);
     track.phase = track.lastPhase = n;
     track.time = track.lastTime = n * length;
-    if (st.points.length && st.sync === SYNC.none) {
+    if (st.points.length && st.sync !== SYNC.normalized) {
       track.pointTimes = st.points.map((p) => n * this.duration(p.animation));
+      if (st.sync === SYNC.markers) this.alignPoints(track);
       track.lastPointTimes = track.pointTimes.slice();
     }
     track.n0 = track.n1 = n;
@@ -798,7 +826,7 @@ export class StateMachine {
     track.lastPhase = track.phase;
     track.time += step;
     const length = trackLength(this.sk, track);
-    if (st.points.length && st.sync !== SYNC.none) {
+    if (st.points.length && st.sync === SYNC.normalized) {
       if (length > 0) track.phase += step / length;
       track.n1 = length > 0 ? track.phase : 1;
       return;
@@ -808,8 +836,85 @@ export class StateMachine {
         track.lastPointTimes[i] = track.pointTimes[i];
         track.pointTimes[i] += step;
       }
+      // Markers: the heaviest point plays on; the others take its marker phase.
+      if (st.sync === SYNC.markers) this.alignPoints(track);
     }
     track.n1 = length > 0 ? track.time / length : 1;
+  }
+
+  /** The animation a track follows and its clock: its own, or its heaviest point's. Null for none. */
+  leaderOf(track) {
+    const st = track.state;
+    if (st.type === STATE.animation) return st.animation >= 0 ? { animation: st.animation, time: track.time, point: -1 } : null;
+    const i = heaviest(track.weights);
+    if (i < 0) return null;
+    const animation = st.points[i].animation;
+    const time = st.sync === SYNC.normalized ? track.phase * this.duration(animation) : track.pointTimes[i];
+    return { animation, time, point: i };
+  }
+
+  /**
+   * Where animation `animation` is between its markers at `time`: the last marker passed (by name)
+   * and how far it is towards the next (0..1). Null without markers, or before the first marker of a
+   * once-playing animation.
+   */
+  markerPhase(animation, time, loop) {
+    const list = this.markers[animation];
+    if (!list?.length) return null;
+    const d = this.duration(animation);
+    const t = sampleTime(this.sk.animations[animation], time, loop);
+    let k = -1;
+    for (let i = 0; i < list.length; i++) if (list[i].time <= t) k = i;
+    let from;
+    let to;
+    if (k < 0) {
+      if (!loop) return null;
+      k = list.length - 1;
+      from = list[k].time - d;
+      to = list[0].time;
+    } else {
+      from = list[k].time;
+      to = k + 1 < list.length ? list[k + 1].time : loop ? list[0].time + d : d;
+    }
+    return { name: list[k].name, f: to > from ? (t - from) / (to - from) : 0 };
+  }
+
+  /** The time in `animation` at marker phase `phase` (its first marker of that name), or null. */
+  markerTime(animation, phase, loop) {
+    const list = this.markers[animation];
+    const q = list ? list.findIndex((m) => m.name === phase.name) : -1;
+    if (q < 0) return null;
+    const d = this.duration(animation);
+    const from = list[q].time;
+    const to = q + 1 < list.length ? list[q + 1].time : loop ? list[0].time + d : d;
+    return from + phase.f * (to - from);
+  }
+
+  /** Starts `track` at the marker phase `from` is at (a transition with syncMarkers). */
+  syncToMarkers(from, track) {
+    const src = this.leaderOf(from);
+    const dst = this.leaderOf(track);
+    if (!src || !dst) return;
+    const phase = this.markerPhase(src.animation, src.time, from.state.loop);
+    const time = phase && this.markerTime(dst.animation, phase, track.state.loop);
+    const d = this.duration(dst.animation);
+    if (time === null || time === undefined || !(d > 0)) return;
+    this.seek(track, time / d);
+  }
+
+  /** A blend with sync "markers": every point takes the heaviest point's marker phase (else its normalised time). */
+  alignPoints(track) {
+    const lead = this.leaderOf(track);
+    if (!lead) return;
+    const st = track.state;
+    const d = this.duration(lead.animation);
+    const phase = this.markerPhase(lead.animation, lead.time, st.loop);
+    for (let i = 0; i < st.points.length; i++) {
+      if (i === lead.point) continue;
+      const animation = st.points[i].animation;
+      const time = phase && this.markerTime(animation, phase, st.loop);
+      track.pointTimes[i] = time !== null && time !== undefined ? time : d > 0 ? (lead.time / d) * this.duration(animation) : 0;
+    }
   }
 
   /** Fires a track's event keys passed in the last update. Blend states fire from their heaviest point. */
@@ -828,7 +933,7 @@ export class StateMachine {
       const i = heaviest(track.weights);
       if (i < 0) return;
       animation = st.points[i].animation;
-      if (st.sync === SYNC.none) {
+      if (st.sync !== SYNC.normalized) {
         from = track.lastPointTimes[i];
         to = track.pointTimes[i];
       } else {

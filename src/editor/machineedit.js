@@ -199,6 +199,9 @@ export function addState(layer, { type = 'animation', animation = null, input = 
   else if (type === 'blend1d') {
     if (input) state.input = input;
     state.points = animation ? [{ animation, at: 0 }] : [];
+  } else if (type === 'blend2d') {
+    if (input) state.input = input;
+    state.points = animation ? [{ animation, at: [0, 0] }] : [];
   } else if (type === 'direct') state.points = animation && input ? [{ animation, input }] : [];
   state.editor = { x, y };
   layer.states.push(state);
@@ -419,4 +422,38 @@ export function removeGroup(layer, group) {
   if (layer.entry === name) layer.entry = group.entry;
   layer.transitions = (layer.transitions ?? []).filter((t) => t.from !== name && t.to !== name);
   if (!layer.groups.length) delete layer.groups;
+}
+
+/** Gives a layer a mask (nothing listed, default 0: the layer touches nothing yet), or removes it. */
+export function setMask(layer, on) {
+  if (on) layer.mask ??= { default: 0, bones: {}, slots: {} };
+  else delete layer.mask;
+}
+
+/**
+ * Sets the mask weight of bone or slot `name` (`kind` "bones" or "slots"); null removes it, so the
+ * mask default applies.
+ */
+export function setMaskWeight(layer, kind, name, weight) {
+  if (!layer.mask) return;
+  const list = (layer.mask[kind] ??= {});
+  if (weight === null) delete list[name];
+  else list[name] = Math.min(1, Math.max(0, weight));
+}
+
+/** Bone `names` with, when `children` is set, every bone below them (in skeleton order). */
+export function withChildren(doc, names, children) {
+  const want = new Set(names);
+  if (!children) return doc.bones.filter((b) => want.has(b.name)).map((b) => b.name);
+  const inside = new Set();
+  doc.bones.forEach((b, i) => {
+    if (want.has(b.name) || (b.parent !== null && b.parent !== undefined && inside.has(b.parent))) inside.add(i);
+  });
+  return [...inside].map((i) => doc.bones[i].name);
+}
+
+/** Adds bones to a layer's mask at `weight` (and their children with `children`). */
+export function addMaskBones(layer, doc, names, { weight = 1, children = false } = {}) {
+  setMask(layer, true);
+  for (const name of withChildren(doc, names, children)) setMaskWeight(layer, 'bones', name, weight);
 }
