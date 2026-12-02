@@ -9,6 +9,11 @@ tooltip when you hover them, in the keys of the active preset.
   R, F), as in common 2D animation tools.
 - **Blender-like**: G, R, S for translate, rotate and scale, I to key, the arrow keys for time.
 
+Actions named *State machine panel: …* work only while the pointer is over that panel, as
+Blender's <kbd>T</kbd> and <kbd>N</kbd> open a region's sidebars. Over the panel, <kbd>T</kbd>
+shows or hides the Inputs column and <kbd>N</kbd> the Inspector; everywhere else those keys keep
+their editor-wide action (<kbd>N</kbd> is the create bone tool in the Spine-like preset).
+
 ## Your own shortcuts
 
 **Customize…** next to *Keyboard shortcuts* in *Edit ▸ Preferences ▸ Interface* (or in *Help ▸
@@ -75,6 +80,8 @@ This table is generated from the editor's keymap, so it always matches the curre
 | Zoom to 100% | <kbd>Ctrl</kbd>+<kbd>F</kbd> | <kbd>Ctrl</kbd>+<kbd>F</kbd> |
 | Hide or show overlays | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd> |
 | Show or hide bones | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> |
+| State machine panel: show or hide the inputs | <kbd>T</kbd> | <kbd>T</kbd> |
+| State machine panel: show or hide the Inspector | <kbd>N</kbd> | <kbd>N</kbd> |
 | Cut selected keys | <kbd>Ctrl</kbd>+<kbd>X</kbd> | <kbd>Ctrl</kbd>+<kbd>X</kbd> |
 | Copy selected keys | <kbd>Ctrl</kbd>+<kbd>C</kbd> | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Paste keys at the playhead | <kbd>Ctrl</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
@@ -85,6 +92,7 @@ This table is generated from the editor's keymap, so it always matches the curre
 | Open | <kbd>Ctrl</kbd>+<kbd>O</kbd> | <kbd>Ctrl</kbd>+<kbd>O</kbd> |
 | Save | <kbd>Ctrl</kbd>+<kbd>S</kbd> | <kbd>Ctrl</kbd>+<kbd>S</kbd> |
 | Save as | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> |
+| Save incremental | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> |
 | Export | <kbd>Ctrl</kbd>+<kbd>E</kbd> | <kbd>Ctrl</kbd>+<kbd>E</kbd> |
 | Close menus | <kbd>Esc</kbd> | <kbd>Esc</kbd> |
 | Preferences | <kbd>Ctrl</kbd>+<kbd>,</kbd> | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
@@ -119,4 +127,5 @@ This table is generated from the editor's keymap, so it always matches the curre
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | Load a saved layout (*View ▸ Panels*). |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Run the script in the script editor. |
+| <kbd>F</kbd> or <kbd>Home</kbd> | Frame every state (State machine graph, when it has the focus). |
 | <kbd>/</kbd> | Search these docs. |

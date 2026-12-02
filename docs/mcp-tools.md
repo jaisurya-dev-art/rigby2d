@@ -9,7 +9,7 @@ root folders. Editing tools save the file in its own format, or a copy when `out
 
 <!-- generated:mcp-tools -->
 
-The server has **61 tools**. Parameters marked **required** must be given; the others are optional.
+The server has **62 tools**. Parameters marked **required** must be given; the others are optional.
 
 ### `inspect_project`
 

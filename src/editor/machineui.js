@@ -57,6 +57,7 @@ import { MachinePreview } from './machinepreview.js';
 import * as platform from './platform.js';
 import { button, checkbox, fieldRow, fields, hint, iconButton, section, toggleButton, uiIcon } from './ui.js';
 import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './widgets.js';
+import { actionFor, comboOf, shortcutLabel } from './keymap.js';
 
 /** The preview; App.pose shows its pose while it runs (main.js sets app.machinePreview to it). */
 export const preview = new MachinePreview();
@@ -274,15 +275,17 @@ function toggleColumn(which) {
   refresh();
 }
 
+/** The panel's own shortcuts (keymap scope 'machine'), while the pointer is over it. */
 function onColumnKey(e) {
-  if (!ui.hover || !root?.isConnected || root.classList.contains('sm-none') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (!ui.hover || !lastApp || !root?.isConnected || root.classList.contains('sm-none') || e.repeat) return;
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
-  const key = e.key.toLowerCase();
-  if (key !== 't' && key !== 'n') return;
+  const combo = comboOf(e);
+  const action = combo ? actionFor(lastApp.keymap, combo, 'machine') : null;
+  if (!action) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  toggleColumn(key === 't' ? 'inputs' : 'inspector');
+  toggleColumn(action === 'machine.inputs' ? 'inputs' : 'inspector');
 }
 
 function sideWidth() {
@@ -489,7 +492,7 @@ function toolbar(app, list, m, layer, report) {
         size: 'sm',
         active: ui.inputsOpen,
         title: ui.inputsOpen ? t('Hide the inputs') : t('Show the inputs ({count})', { count: (m.inputs ?? []).length }),
-        shortcut: 'T',
+        shortcut: shortcutLabel(app.keymap, 'machine.inputs') || undefined,
         onclick: () => toggleColumn('inputs'),
       }),
     );
@@ -597,7 +600,7 @@ function toolbar(app, list, m, layer, report) {
         size: 'sm',
         active: ui.inspectorOpen,
         title: ui.inspectorOpen ? t('Hide the Inspector') : t('Show the Inspector'),
-        shortcut: 'N',
+        shortcut: shortcutLabel(app.keymap, 'machine.inspector') || undefined,
         onclick: () => toggleColumn('inspector'),
       }),
     );

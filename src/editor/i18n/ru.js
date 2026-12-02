@@ -2346,4 +2346,7 @@ export default {
   "Page size, image scale, padding, trimming and premultiplied alpha for the JSON and .skel atlas": "Размер страницы, масштаб изображений, отступы, обрезка и премультиплицированная альфа для атласа JSON и .skel",
   "Hide the Inspector": "Скрыть инспектор",
   "Show the Inspector": "Показать инспектор",
+  "State machine panel: show or hide the inputs": "Панель машины состояний: показать или скрыть входы",
+  "State machine panel: show or hide the Inspector": "Панель машины состояний: показать или скрыть инспектор",
+  "State machine panel (pointer over it)": "Панель машины состояний (указатель над ней)",
 };

@@ -72,6 +72,7 @@ const GROUPS = [
   [tn('Selection and editing'), (id) => /^(select|edit)\./.test(id) || id === 'delete'],
   [tn('View'), (id) => id.startsWith('view.')],
   [tn('File'), (id) => id.startsWith('file.')],
+  [tn('State machine panel (pointer over it)'), (id) => id.startsWith('machine.')],
 ];
 
 const MOUSE = [

@@ -46,6 +46,8 @@ export const ACTIONS = [
   ['view.actual', tn('Zoom to 100%')],
   ['view.overlays', tn('Hide or show overlays')],
   ['view.bones', tn('Show or hide bones')],
+  ['machine.inputs', tn('State machine panel: show or hide the inputs')],
+  ['machine.inspector', tn('State machine panel: show or hide the Inspector')],
   ['edit.cutKeys', tn('Cut selected keys')],
   ['edit.copyKeys', tn('Copy selected keys')],
   ['edit.pasteKeys', tn('Paste keys at the playhead')],
@@ -62,6 +64,15 @@ export const ACTIONS = [
   ['app.preferences', tn('Preferences')],
   ['app.commands', tn('Find a command')],
 ];
+
+/**
+ * Actions that work only while the pointer is over their panel (as in Blender, where N and T open a
+ * region's sidebars). Their keys may also be used by an editor-wide action, which runs everywhere else.
+ */
+export const PANEL_ACTIONS = { 'machine.inputs': 'machine', 'machine.inspector': 'machine' };
+
+/** The panel an action belongs to, or null for the editor-wide actions. */
+export const scopeOf = (action) => PANEL_ACTIONS[action] ?? null;
 
 const COMMON = {
   'edit.undo': ['ctrl+z'],
@@ -84,6 +95,8 @@ const COMMON = {
   'pose.paste': ['ctrl+alt+v'],
   'pose.pasteFlipped': ['ctrl+shift+alt+v'],
   'view.bones': ['ctrl+shift+b'],
+  'machine.inputs': ['t'],
+  'machine.inspector': ['n'],
 };
 
 /** Keymap presets: action id -> list of bindings. */
@@ -215,18 +228,18 @@ export function comboOf(e) {
   return parts.join('+');
 }
 
-/** The action bound to `combo` in `preset`, or null. */
-export function actionFor(presetId, combo) {
+/** The action bound to `combo` in `preset`, or null: an editor-wide one, or one of panel `scope`. */
+export function actionFor(presetId, combo, scope = null) {
   const bindings = (PRESETS[presetId] ?? PRESETS.reference).bindings;
-  for (const [action, combos] of Object.entries(bindings)) if (combos.includes(combo)) return action;
+  for (const [action, combos] of Object.entries(bindings)) if (scopeOf(action) === scope && combos.includes(combo)) return action;
   return null;
 }
 
-/** Every action bound to `combo` in `preset`. */
-export function actionsFor(presetId, combo) {
+/** Every action bound to `combo` in `preset` (editor-wide, or of panel `scope`). */
+export function actionsFor(presetId, combo, scope = null) {
   const bindings = (PRESETS[presetId] ?? PRESETS.reference).bindings;
   return Object.entries(bindings)
-    .filter(([, combos]) => combos.includes(combo))
+    .filter(([action, combos]) => scopeOf(action) === scope && combos.includes(combo))
     .map(([action]) => action);
 }
 
@@ -277,11 +290,12 @@ export function newCustom(base) {
 
 /**
  * Actions other than `action` that `combo` is bound to in `bindings`. "Close menus" shares Escape
- * with deselecting by design, so it never conflicts.
+ * with deselecting by design, so it never conflicts; nor do a panel's actions with the editor-wide
+ * ones (the panel's key wins only while the pointer is over it).
  */
 export function conflictsFor(bindings, combo, action) {
   return Object.entries(bindings)
-    .filter(([a, combos]) => a !== action && a !== 'menu.close' && action !== 'menu.close' && combos.includes(combo))
+    .filter(([a, combos]) => a !== action && a !== 'menu.close' && action !== 'menu.close' && scopeOf(a) === scopeOf(action) && combos.includes(combo))
     .map(([a]) => a);
 }
 

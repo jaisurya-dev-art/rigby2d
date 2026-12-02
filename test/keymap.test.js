@@ -121,3 +121,18 @@ test('shortcuts follow the key position on non-Latin layouts, and the letter on 
   assert.equal(comboOf(ev(' ', 'Space')), 'space');
   assert.equal(comboOf(ev('Control', 'ControlLeft', { ctrlKey: true })), '');
 });
+
+test('panel shortcuts live in their own scope: no conflict with editor-wide keys', async () => {
+  const { actionFor, scopeOf } = await import('../src/editor/keymap.js');
+  for (const id of ['reference', 'blender']) {
+    const b = PRESETS[id].bindings;
+    assert.equal(scopeOf('machine.inputs'), 'machine');
+    assert.equal(actionFor(id, 't', 'machine'), 'machine.inputs');
+    assert.equal(actionFor(id, 'n', 'machine'), 'machine.inspector');
+    assert.notEqual(actionFor(id, 'n'), 'machine.inspector');
+    assert.deepEqual(conflictsFor(b, 'n', 'machine.inspector'), []);
+  }
+  // In the Spine-like preset N is also the create bone tool, everywhere but over the panel.
+  assert.equal(actionFor('reference', 'n'), 'tool.create');
+  assert.deepEqual(conflictsFor(PRESETS.reference.bindings, 'n', 'tool.create'), []);
+});
