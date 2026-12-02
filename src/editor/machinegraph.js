@@ -195,6 +195,37 @@ export class MachineGraph {
     return out;
   }
 
+  /**
+   * Where the title of state or group `name` is drawn, on screen (px from the canvas's corner), for
+   * renaming it in place: { x, y (middle), w, align, font }, or null.
+   */
+  titleBox(kind, name) {
+    const b = this.boxes().find((x) => x.kind === kind && x.name === name);
+    if (!b) return null;
+    const v = this.view;
+    const sx = (x) => x * v.zoom + v.x;
+    const sy = (y) => y * v.zoom + v.y;
+    if (kind === 'group') {
+      const size = this.textSize(11) * v.zoom;
+      return { x: sx(b.x - b.w / 2 + 10), y: sy(b.y - b.h / 2 + 12), w: (b.w - 20) * v.zoom, align: 'left', font: `600 ${size}px ${FONT}`, size };
+    }
+    const s = b.state;
+    const sub = s.type === 'animation' ? (s.animation ?? '') : typeLabel(s.type);
+    const size = this.textSize(12, 11) * v.zoom;
+    const w = (b.w - 22) * v.zoom;
+    return { x: sx(b.x) - w / 2, y: sy(sub && sub !== s.name ? b.y - 7 : b.y), w, align: 'center', font: `600 ${size}px ${FONT}`, size };
+  }
+
+  /** Hides the title of the box being renamed ({ kind, name }, or null). */
+  setEditing(sel) {
+    this.editing = sel;
+    this.dirty = true;
+  }
+
+  isEditing(kind, name) {
+    return this.editing?.kind === kind && this.editing.name === name;
+  }
+
   toWorld(sx, sy) {
     const v = this.view;
     return { x: (sx - v.x) / v.zoom, y: (sy - v.y) / v.zoom };
@@ -462,7 +493,7 @@ export class MachineGraph {
     ctx.font = `600 ${this.textSize(11)}px ${FONT}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText(fit(ctx, b.name, b.w - 20), b.x - b.w / 2 + 10, b.y - b.h / 2 + 12);
+    if (!this.isEditing('group', b.name)) ctx.fillText(fit(ctx, b.name, b.w - 20), b.x - b.w / 2 + 10, b.y - b.h / 2 + 12);
   }
 
   drawNode(ctx, c, b) {
@@ -513,7 +544,7 @@ export class MachineGraph {
       const sub = s.type === 'animation' ? (s.animation ?? '') : typeLabel(s.type);
       ctx.fillStyle = c.text;
       ctx.font = `600 ${this.textSize(12, 11)}px ${FONT}`;
-      ctx.fillText(fit(ctx, s.name, b.w - 22), b.x, sub && sub !== s.name ? b.y - 7 : b.y);
+      if (!this.isEditing('state', s.name)) ctx.fillText(fit(ctx, s.name, b.w - 22), b.x, sub && sub !== s.name ? b.y - 7 : b.y);
       if (sub && sub !== s.name) {
         ctx.fillStyle = c.dim;
         ctx.font = `${this.textSize(10, 9)}px ${FONT}`;

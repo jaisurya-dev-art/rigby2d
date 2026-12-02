@@ -75,6 +75,8 @@ let root = null;
 let graph = null;
 let toolbarEl = null;
 let sideEl = null;
+/** The graph's box (canvas and what floats over it, like the rename field). */
+let graphWrap = null;
 /** The Inspector column around `sideEl` (its header and the splitter's width). */
 let sideCol = null;
 let splitEl = null;
@@ -185,6 +187,51 @@ function selected(m, layer) {
 const animationOptions = (doc) => doc.animations.map((a) => [a.name, a.name]);
 const inputsOf = (m, type) => (m.inputs ?? []).filter((i) => !type || i.type === type);
 
+/** A name field over a state or group in the graph: Enter or a click away renames, Escape cancels. */
+function renameOnGraph(app, m, layer, sel) {
+  const box = graph.titleBox(sel.kind, sel.name);
+  if (!box || !graphWrap) return;
+  graphWrap.querySelector('.sm-rename')?.remove();
+  const group = sel.kind === 'group';
+  // The title itself becomes editable: same font, size and place; the graph stops drawing it.
+  const height = Math.round(box.size * 1.5);
+  const input = h('input', { type: 'text', class: `sm-rename${group ? ' sm-rename-group' : ''}`, value: sel.name, spellcheck: false, 'aria-label': t('Name') });
+  Object.assign(input.style, {
+    left: `${box.x}px`,
+    top: `${box.y - height / 2}px`,
+    width: `${box.w}px`,
+    height: `${height}px`,
+    font: box.font,
+    textAlign: box.align,
+  });
+  graph.setEditing({ kind: sel.kind, name: sel.name });
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    const v = input.value.trim();
+    input.remove();
+    graph.setEditing(null);
+    if (!keep || !v || v === sel.name) return refresh();
+    const target = group ? layer.groups?.find((x) => x.name === sel.name) : layer.states?.find((x) => x.name === sel.name);
+    if (!target) return refresh();
+    if (edit(app, () => (group ? renameGroup(layer, target, v) : renameState(layer, target, v)))) setSel({ kind: sel.kind, name: target.name });
+    else app.setStatus(t('“{name}” is already a state or group in this layer.', { name: v }));
+    refresh();
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+  // Panning or zooming moves the title away from the field: the name is kept as typed.
+  graph.canvas.addEventListener('wheel', () => input.blur(), { once: true, passive: true });
+  graphWrap.append(input);
+  input.focus();
+  input.select();
+}
+
 /** A text field that commits on Enter or blur (renames: a name is not changed letter by letter). */
 function nameField(value, onCommit, { placeholder } = {}) {
   const input = h('input', { type: 'text', value, placeholder, spellcheck: false });
@@ -217,6 +264,7 @@ function ensureRoot(app, el) {
   const canvas = h('canvas', { class: 'sm-canvas', 'aria-label': t('State machine graph') });
   graphHint = h('div', { class: 'sm-graph-hint' });
   const wrap = h('div', { class: 'sm-graph' }, canvas, graphHint);
+  graphWrap = wrap;
   logEl = h('div', { class: 'sm-log-pop scroll', hidden: true });
   wrap.append(logEl);
   sideEl = h('div', { class: 'sm-props scroll' });
@@ -363,8 +411,13 @@ function graphHandlers() {
         preview.travel(layer.name, sel.name);
         return;
       }
-      ui.focusName = true;
       selectItem(sel);
+      // States and groups are renamed right on the graph; the rest in the Inspector.
+      if (sel.kind === 'state' || sel.kind === 'group') renameOnGraph(app, m, layer, sel);
+      else {
+        ui.focusName = true;
+        refresh();
+      }
     },
     menu: (sel, x, y, cx, cy) => {
       const { app, m, layer } = ctx();

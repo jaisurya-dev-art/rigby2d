@@ -2350,4 +2350,5 @@ export default {
   "State machine panel: show or hide the inputs": "状态机面板：显示或隐藏输入",
   "State machine panel: show or hide the Inspector": "状态机面板：显示或隐藏检查器",
   "State machine panel (pointer over it)": "状态机面板（指针在面板上时）",
+  "“{name}” is already a state or group in this layer.": "“{name}”已是该层中的状态或组。",
 };

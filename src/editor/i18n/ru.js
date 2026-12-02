@@ -2349,4 +2349,5 @@ export default {
   "State machine panel: show or hide the inputs": "Панель машины состояний: показать или скрыть входы",
   "State machine panel: show or hide the Inspector": "Панель машины состояний: показать или скрыть инспектор",
   "State machine panel (pointer over it)": "Панель машины состояний (указатель над ней)",
+  "“{name}” is already a state or group in this layer.": "«{name}» уже есть среди состояний или групп этого слоя.",
 };
