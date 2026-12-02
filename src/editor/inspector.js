@@ -344,7 +344,7 @@ function slotUi(app, s) {
       att.type === 'mesh' && !(app.meshEdit?.slot === s && app.meshEdit?.name === visible)
         ? h('div', { class: 'buttons' }, button(setupMode ? t('Edit mesh') : t('Deform mesh'), { icon: 'pencil', onclick: () => startMeshEdit(app, s, visible) }))
         : att.type === 'linkedmesh'
-          ? h('div', { class: 'small weak' }, t('Linked meshes share their parent mesh; edit the parent.'))
+          ? h('div', { class: 'small weak' }, t('Linked meshes share their parent mesh: edit the parent.'))
           : null,
     );
   }
@@ -527,7 +527,7 @@ function audioUi(app) {
       h('button', { disabled: !anim, onclick: () => app.importAudio() }, t('Import audio…')),
       h('button', { disabled: !tracks.length, 'data-tut': 'lipsync', title: t('Key mouth shapes (visemes) from the speech in a track'), onclick: () => openLipSync(app) }, t('Lip-sync…')),
     ),
-    h('div', { class: 'small weak' }, t('Tracks play with the timeline. Lip-sync keys a mouth slot shape by shape from the speech; face controls can also follow loudness.')),
+    h('div', { class: 'small weak' }, t('Tracks play with the timeline. Lip-sync keys a mouth slot shape by shape from the speech, and face controls can also follow loudness.')),
   ];
 }
 
@@ -673,11 +673,11 @@ function generateUi(app, e, att) {
       row(t('Shapes'), select([['largest', t('Largest only')], ['merge', t('All, one mesh')], ['split', t('All, one mesh each')]], o.islands, live('islands'))),
       row('', h('label', { class: 'check', title: t('Trace inner contours and leave transparent holes out of the mesh') }, h('input', { type: 'checkbox', checked: !!o.holes, onchange: (ev) => live('holes')(ev.target.checked) }), ' ' + t('Detect holes'))),
     ),
-    h('div', { class: 'small weak' }, t('Min. angle 0 is off; above 0, points are added until no triangle is thinner. Locked vertices (squares) and vertices you moved stay put.')),
+    h('div', { class: 'small weak' }, t('Min. angle 0 is off. Above 0, points are added until no triangle is thinner. Locked vertices (squares) and vertices you moved stay put.')),
     h(
       'div',
       { class: 'buttons' },
-      button(t('Generate mesh'), { kind: 'primary', icon: 'sparkles', title: t('Trace the image outline, simplify it to the number of points, fill the inside and triangulate. Replaces this mesh; weights are kept.'), onclick: () => ((e.generated = true), run()) }),
+      button(t('Generate mesh'), { kind: 'primary', icon: 'sparkles', title: t('Trace the image outline, simplify it to the number of points, fill the inside and triangulate. Replaces this mesh and keeps its weights.'), onclick: () => ((e.generated = true), run()) }),
       h('button', { title: t('Back to the default settings'), onclick: () => (Object.assign(o, MESH_DEFAULTS), app.changed()) }, t('Reset')),
     ),
   ];
@@ -697,7 +697,7 @@ function meshUi(app) {
   if (app.mode === Mode.Animate) {
     return [
       h('h2', null, t('Deform mesh: {name}', { name: e.name })),
-      h('div', { class: 'small weak' }, t('Drag vertices to key them at this frame; drag a box to move several together. The keys show in the dopesheet as the deform row.')),
+      h('div', { class: 'small weak' }, t('Drag vertices to key them at this frame, or drag a box to move several together. The keys show in the dopesheet as the deform row.')),
       h('div', { class: 'buttons' }, button(t('Finish editing'), { kind: 'primary', icon: 'check', onclick: () => ((app.meshEdit = null), app.changed()) })),
       h('hr'),
     ];
@@ -716,7 +716,7 @@ function meshUi(app) {
     h('div', { class: 'buttons' }, h('span', { class: 'segmented' }, mode('vertices', t('Vertices')), mode('weights', t('Weights'))), button(t('Finish editing'), { kind: 'primary', icon: 'check', onclick: () => ((app.meshEdit = null), app.changed()) })),
   ];
   if (e.mode === 'vertices') {
-    out.push(h('div', { class: 'small weak' }, t('Click inside to add a vertex, or on the outline to extend it. Drag to move vertices; Ctrl+drag a box to select several; Delete removes them.')));
+    out.push(h('div', { class: 'small weak' }, t('Click inside to add a vertex, or on the outline to extend it. Drag moves vertices, Ctrl+drag a box selects several, Delete removes them.')));
     const locks = meshLocks(doc, e.slot, e.name);
     const picked = [...(e.selection ?? [])];
     const allLocked = picked.length > 0 && picked.every((i) => locks.has(i));

@@ -2,7 +2,8 @@
 // Interface consistency (Rigby2D Interface 1): a ratchet on the old ways of building the editor's
 // interface. Each count may only go down: emoji and symbols used as icons in interface text,
 // hand-built modal dialogs (use ui.js dialog()), color literals in interface code and in the
-// stylesheet outside the design tokens, and font sizes outside the type scale. When a migration
+// stylesheet outside the design tokens, font sizes outside the type scale, and em-dashes or
+// semicolons in interface text. When a migration
 // lowers a count, record it: UPDATE_UI_BASELINE=1 node --test test/ui-lint.test.js
 
 import assert from 'node:assert/strict';
@@ -36,23 +37,26 @@ const SYMBOL = /(?![©®])\p{Extended_Pictographic}|[＋✓✕✦◉◍▾⧉↻
 const LONG_TEXT = 140;
 
 function measure() {
-  const m = { symbols: {}, handBuiltDialogs: {}, colorsInCode: {}, longText: {}, dashes: {}, css: {} };
+  const m = { symbols: {}, handBuiltDialogs: {}, colorsInCode: {}, longText: {}, dashes: {}, semicolons: {}, css: {} };
   for (const file of editorFiles()) {
     const name = rel(file);
     const src = fs.readFileSync(file, 'utf8');
     let symbols = 0;
     let long = 0;
     let dashes = 0;
+    let semicolons = 0;
     for (const s of src.matchAll(/\b(?:t|tn)\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)) {
       symbols += (s[2].match(SYMBOL) ?? []).length;
       // Wording: one line in panels and dialogs (lessons and demo descriptions may run longer),
-      // and colons or commas, not em-dashes.
+      // and colons, commas or full stops, not em-dashes or semicolons.
       if (s[2].length > LONG_TEXT && !name.startsWith('tutorials/') && name !== 'demos.js') long++;
       if (/—/.test(s[2])) dashes++;
+      if (/;/.test(s[2])) semicolons++;
     }
     if (symbols) m.symbols[name] = symbols;
     if (long) m.longText[name] = long;
     if (dashes) m.dashes[name] = dashes;
+    if (semicolons) m.semicolons[name] = semicolons;
     if (name !== 'ui.js') {
       const dialogs = (src.match(/class: ['"`]modal-backdrop/g) ?? []).length;
       if (dialogs) m.handBuiltDialogs[name] = dialogs;
@@ -78,9 +82,9 @@ test('interface consistency only improves (ratchet)', () => {
   }
   const base = JSON.parse(fs.readFileSync(baselineFile, 'utf8'));
   const worse = [];
-  for (const group of ['symbols', 'handBuiltDialogs', 'colorsInCode', 'longText', 'dashes']) {
+  for (const group of ['symbols', 'handBuiltDialogs', 'colorsInCode', 'longText', 'dashes', 'semicolons']) {
     for (const [file, n] of Object.entries(now[group])) {
-      const allowed = base[group][file] ?? 0;
+      const allowed = base[group]?.[file] ?? 0;
       if (n > allowed) worse.push(`${group}: ${file} has ${n} (baseline ${allowed})`);
     }
   }
@@ -90,6 +94,6 @@ test('interface consistency only improves (ratchet)', () => {
     [],
     'Use the design tokens (style.css), ui.js components and uiIcon() instead: ' +
       'no emoji or symbols in interface text, no hand-built modal-backdrop, no color literals outside the tokens, ' +
-      'interface text short (details in the docs) and without em-dashes.',
+      'interface text short (details in the docs) and without em-dashes or semicolons.',
   );
 });

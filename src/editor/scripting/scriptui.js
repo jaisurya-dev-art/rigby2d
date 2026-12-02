@@ -381,7 +381,7 @@ function scriptEditor(scripts) {
       }
       if (r.ok && !save) scripts.app.setStatus(joinStatus(
         statusMessage('Ran {name}', { name: n }),
-        r.value.length ? statusMessage('; tools: {tools}', { tools: r.value.join(', ') }) : '',
+        r.value.length ? statusMessage(' · tools: {tools}', { tools: r.value.join(', ') }) : '',
       ));
       state.textContent = r.ok ? t('Done') : t('Failed: {error}', { error: r.error });
       if (!r.ok) {

@@ -36,7 +36,7 @@ function startShaping(app, turn, side) {
   app.meshEdit = null;
   app.warpEdit = { name: r.warp.name, anim: r.anim, time: r.time, preview: true, side, turn: turn.name, picked: new Set() };
   bakeWarps(doc);
-  app.setStatus(statusMessage('Shaping {side}: drag the orange points until it looks right. Shift+click picks several; drag inside the grid to move them all.', { side: statusMessage(SIDE_LABELS[side]) }));
+  app.setStatus(statusMessage('Shaping {side}: drag the orange points until it looks right. Shift+click picks several. Drag inside the grid to move them all.', { side: statusMessage(SIDE_LABELS[side]) }));
   app.changed();
 }
 
@@ -56,7 +56,7 @@ function shapeUi(app, turn) {
       'div',
       { class: 'turn-shaping' },
       h('strong', null, t('Shaping {side}', { side: t(SIDE_LABELS[shaping]) })),
-      hint(t('Drag the orange points over the head until this side looks right; every angle in between blends to it.')),
+      hint(t('Drag the orange points over the head until this side looks right. Every angle in between blends to it.')),
       h(
         'div',
         { class: 'buttons' },
@@ -157,7 +157,7 @@ export function turnUi(app, b) {
       ),
       shapeUi(app, turn),
       h('div', { class: 'section-title' }, t('Depth of each part')),
-      hint(t('Nearer parts (higher) move more when the head turns; parts behind move the other way.')),
+      hint(t('Nearer parts (higher) move more when the head turns, and parts behind move the other way.')),
       h('div', { class: 'grid' }, parts),
       h(
         'div',
@@ -168,7 +168,7 @@ export function turnUi(app, b) {
           kind: 'danger',
           icon: 'trash-2',
           disabled: !setup,
-          title: t('Removes the control bone, the turn animation and its slider; the meshes stay'),
+          title: t('Removes the control bone, the turn animation and its slider. The meshes stay'),
           onclick: () => {
             if (app.warpEdit?.turn === turn.name) stopShaping(app);
             removeTurn(doc, turn.name);

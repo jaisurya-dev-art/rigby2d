@@ -238,7 +238,7 @@ export function filmProjectUi(app) {
           row(t('Aperture'), dragValue(film.dof.aperture * 1000, (v) => ((film.dof.aperture = Math.max(0, v) / 1000), app.changed()), { speed: 0.5, min: 0, decimals: 1 })),
         )
       : null,
-    hint(t('Motion blur shows in renders; the viewport previews everything else. Depth comes from each effect layer\'s Depth.')),
+    hint(t('Motion blur shows in renders, and the viewport previews everything else. Depth comes from each effect layer\'s Depth.')),
   ];
   return section(t('Film effects'), rows, { id: 'film-project', open: !!film });
 }

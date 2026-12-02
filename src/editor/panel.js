@@ -115,7 +115,7 @@ const $ = (sel) => document.querySelector(sel);
 function applyLanguage(code) {
   setLanguage(code);
   const panel = PANELS[panelId] ?? PANELS.timeline;
-  const title = `Rigby2D — ${t(panel.label)}`;
+  const title = `Rigby2D - ${t(panel.label)}`;
   document.title = title;
   $('#panel-dock').title = t('Dock this panel back into the editor');
   $('#panel-pin').title = t('Keep this window above other windows, other apps included');

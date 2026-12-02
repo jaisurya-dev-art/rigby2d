@@ -147,7 +147,7 @@ export function renderControls(app, el) {
     toggleButton(t('Boomerang'), app.boomerang, changed((on) => (app.boomerang = on)), {
       icon: 'arrow-left-right',
       disabled: !app.looping,
-      title: t('Boomerang: with Loop on, plays to the end and back (a preview; exports are unchanged)'),
+      title: t('Boomerang: with Loop on, plays to the end and back (only a preview: exports are unchanged)'),
     }),
     fpsSelect(app),
   );
@@ -486,7 +486,7 @@ export function frameSelectActive() {
 export function toggleFrameSelect(app) {
   frameSelect = !frameSelect;
   if (frameSelect) endCopyArming(); // re-arming a column selection drops any pending copy
-  app.setStatus(frameSelect ? statusMessage('Frame columns: drag (or Alt+drag) to select; Alt or Multi add more.') : statusMessage('Key select: drag a box over the keys.'));
+  app.setStatus(frameSelect ? statusMessage('Frame columns: drag (or Alt+drag) to select. Alt or Multi add more.') : statusMessage('Key select: drag a box over the keys.'));
 }
 
 /** Whether multi-region add is on (drives the Multi button). */
@@ -1623,7 +1623,7 @@ function rulerMenu(app, x, y, frame, framesPerPx = 1) {
     { label: t('Select the keys at frame {frame}', { frame }), action: () => selectKeysAt(app, frame) },
     { label: t('Select every key shown'), action: () => selectKeysAt(app, null) },
     'separator',
-    { label: t('Insert a frame after frame {frame}', { frame }), title: t('Every key after it moves one frame later; the animation grows'), action: () => insertFrames(app, frame, 1) },
+    { label: t('Insert a frame after frame {frame}', { frame }), title: t('Every key after it moves one frame later, and the animation grows'), action: () => insertFrames(app, frame, 1) },
     { label: t('Insert frames…'), action: async () => insertFrames(app, frame, await askFrames(t('Insert how many frames after frame {frame}?', { frame }))) },
     { label: t('Delete the frame after frame {frame}', { frame }), title: t('Keys on it are removed and later keys move one frame back'), action: () => deleteFrames(app, frame, 1) },
     { label: t('Delete frames…'), action: async () => deleteFrames(app, frame, await askFrames(t('Delete how many frames after frame {frame}?', { frame }))) },

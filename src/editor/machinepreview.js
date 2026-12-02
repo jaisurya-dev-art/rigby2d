@@ -16,6 +16,7 @@
 
 import { formatProblems, validateStateMachines } from '../core/machinedata.js';
 import { Pose } from '../core/pose.js';
+import { t } from './i18n.js';
 import { INPUT, StateMachine } from '../core/statemachine.js';
 
 /** Entries kept in the log. */
@@ -142,7 +143,7 @@ export class MachinePreview {
     this.time = 0;
     this.clearSession();
     this.log = [];
-    this.add('restart', '—');
+    this.add('restart', t('Restarted'));
     this.build(this.doc, this.version, false);
   }
 

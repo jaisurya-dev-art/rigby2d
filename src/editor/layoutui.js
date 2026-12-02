@@ -36,11 +36,11 @@ export function windowLayoutsSubmenu(ctx) {
           const active = l.id === activeId;
           const unsaved = active && dirty;
           return {
-            label: `${l.name}${unsaved ? ' — unsaved' : ''}`,
+            label: unsaved ? t('{name} (unsaved)', { name: l.name }) : l.name,
             checked: active,
             shortcut: hotkeyLabel(l.hotkey),
             class: active ? (unsaved ? 'active unsaved' : 'active') : null,
-            title: (active ? (unsaved ? t('Active layout; its windows moved since it was saved.') + ' ' : t('Active layout.') + ' ') : '') + t('Load: {panels}', { panels: summary(l.panels) }),
+            title: (active ? (unsaved ? t('Active layout. Its windows moved since it was saved.') + ' ' : t('Active layout.') + ' ') : '') + t('Load: {panels}', { panels: summary(l.panels) }),
             action: () => loadLayout(ctx, l),
           };
         })
@@ -148,5 +148,5 @@ function openManageLayouts(ctx) {
     );
   };
   render();
-  body.append(hint(t('A filled dot marks the active layout; "unsaved" means its windows moved since it was saved (Update saves them).')), list);
+  body.append(hint(t('A filled dot marks the active layout, and "unsaved" means its windows moved since it was saved (Update saves them).')), list);
 }

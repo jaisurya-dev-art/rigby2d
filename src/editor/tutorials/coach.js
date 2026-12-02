@@ -278,7 +278,7 @@ export class Coach {
             t(step.action.label),
           )
         : null,
-      step.done ? h('div', { class: 'coach-wait weak small' }, t('Do this in the editor; the lesson goes on by itself.')) : null,
+      step.done ? h('div', { class: 'coach-wait weak small' }, t('Do this in the editor. The lesson goes on by itself.')) : null,
       h(
         'div',
         { class: 'coach-buttons' },

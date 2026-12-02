@@ -83,7 +83,7 @@ export const LESSONS = [
         student: (ctx) => click(ctx, 'mode'),
       },
       {
-        text: tn('Two <b>workspaces</b> tailor the editor: <b>Game</b> for exporting to game engines, <b>Film</b> for rendering video. Switch whenever you like; it never changes your work.'),
+        text: tn('Two <b>workspaces</b> tailor the editor: <b>Game</b> for exporting to game engines, <b>Film</b> for rendering video. Switch whenever you like: it never changes your work.'),
         target: 'workspaces',
         next: true,
       },
@@ -120,7 +120,7 @@ export const LESSONS = [
         student: (ctx) => menu(ctx, 'File', 'AutoRig artwork…'),
       },
       {
-        text: tn('AutoRig read each layer\'s <b>name</b> to find the body part and its side; you could correct any of them in the list. These are right, so click <b>Generate rig</b>.'),
+        text: tn('AutoRig read each layer\'s <b>name</b> to find the body part and its side. You could correct any of them in the list. These are right, so click <b>Generate rig</b>.'),
         target: 'autorig:generate',
         done: ({ app }) => app.doc.bones.length > 1,
         student: (ctx) => click(ctx, 'autorig:generate'),
@@ -217,7 +217,7 @@ export const LESSONS = [
         student: (ctx) => click(ctx, 'slot:torso'),
       },
       {
-        text: tn('In the inspector, open the <b>Bone</b> list and pick your first bone (the spine; it is called <b>bone</b> unless you renamed it). The torso is now attached to it.'),
+        text: tn('In the inspector, open the <b>Bone</b> list and pick your first bone (the spine, called <b>bone</b> unless you renamed it). The torso is now attached to it.'),
         target: 'slot-bone',
         done: ({ app }) => slotOn(app, 'torso') !== 0,
         student: (ctx) => choose(ctx, 'slot-bone', drawn(ctx.app)[0]),
@@ -256,7 +256,7 @@ export const LESSONS = [
     summary: tn('Make the character nod: keys, frames, Auto key and playback.'),
     steps: [
       {
-        text: tn('Animation is <b>poses at moments in time</b>; Rigby2D fills in the movement between them. Click <b>Load the rigged practice character</b>.'),
+        text: tn('Animation is <b>poses at moments in time</b>. Rigby2D fills in the movement between them. Click <b>Load the rigged practice character</b>.'),
         action: { label: tn('Load the rigged practice character'), run: ({ app }) => openPractice(app, { rigged: true }) },
         target: 'coach:action',
         // The AutoRig-made practice rig (the lesson animates its head), not lesson 3's hand-drawn one.

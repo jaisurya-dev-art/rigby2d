@@ -140,7 +140,7 @@ function menus() {
       'separator',
       submenuItem(t('Import'), [
         { label: t('PSD…'), action: () => app.importPsd() },
-        { label: t('Aseprite…'), title: t('Each layer becomes a part; frames and tags become animations that swap its pictures'), action: () => app.importAseprite() },
+        { label: t('Aseprite…'), title: t('Each layer becomes a part, and frames and tags become animations that swap its pictures'), action: () => app.importAseprite() },
         { label: t('SVG…'), title: t('An Inkscape, Affinity or Illustrator drawing: each layer becomes a part, placed where it was drawn'), action: () => app.importSvg() },
         { label: t('PNG images…'), action: () => app.importImages() },
         ...(has(app, 'audio') ? [{ label: t('Audio…'), action: () => app.importAudio() }] : []),
@@ -314,7 +314,7 @@ function menus() {
               app.filmPreview = on;
               app.changed();
             },
-            { title: t('Shows layer effects, particles and depth of field in the viewport. Turn off if playback slows down; renders always include them.') },
+            { title: t('Shows layer effects, particles and depth of field in the viewport. Turn off if playback slows down. Renders always include them.') },
             ),
           ]
         : []),
@@ -346,7 +346,7 @@ function menus() {
           saveSetting('rigby.view.tweenLines', on ? '1' : '0');
           app.changed();
         },
-        { title: t('Draws a thin line in the dopesheet between keys that blend into each other; stepped keys and image switches get none') },
+        { title: t('Draws a thin line in the dopesheet between keys that blend into each other. Stepped keys and image switches get none') },
       ),
       'separator',
       menuHeading(t('Window')),

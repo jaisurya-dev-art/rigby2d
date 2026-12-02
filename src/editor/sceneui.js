@@ -154,7 +154,7 @@ export function actorUi(app, bone) {
   });
   return [
     h('h2', null, t('Actor: {name}', { name: actor.name })),
-    h('div', { class: 'small weak' }, (lib ? t('{bones} bones · {animations} animations', { bones: lib.doc.bones.length, animations: lib.doc.animations.length }) : t('character missing')) + (actor.source ? ' · ' + t('from {source}', { source: actor.source }) : '') + '. ' + t('Move, turn and scale it with the transform tools; key it like any bone.')),
+    h('div', { class: 'small weak' }, (lib ? t('{bones} bones · {animations} animations', { bones: lib.doc.bones.length, animations: lib.doc.animations.length }) : t('character missing')) + (actor.source ? ' · ' + t('from {source}', { source: actor.source }) : '') + '. ' + t('Move, turn and scale it with the transform tools, and key it like any bone.')),
     h(
       'div',
       { class: 'grid' },

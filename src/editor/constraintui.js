@@ -98,7 +98,7 @@ export function createConstraint(app, type) {
     return last;
   }
   if (type === 'slider') {
-    if (!doc.animations.length) return tn('!A slider plays an animation; create one first');
+    if (!doc.animations.length) return tn('!A slider plays an animation: create one first');
     const anim = doc.animations[0];
     const name = uniqueConstraintName(doc, `${anim.name}-slider`);
     const data = { type: 'slider', name, animation: anim.name, loop: true };

@@ -949,7 +949,7 @@ export class App {
       this.playDirection = 1;
       this.frameRequest = true;
       rememberProject({ kind: 'demo', id: demo.id, name: demo.name });
-      this.setStatus(statusMessage('{name} demo. Save keeps a copy; demo content is for learning only (license in File ▸ Open demo).', { name: demo.name, description: statusMessage(demo.description) }));
+      this.setStatus(statusMessage('{name} demo. Save keeps a copy. Demo content is for learning only (license in File ▸ Open demo).', { name: demo.name, description: statusMessage(demo.description) }));
     } catch (e) {
       const note = DEMOS_REMOTE ? joinStatus(' ', statusMessage('Demos download from the Rigby2D website: check the internet connection.')) : '';
       this.setStatus(joinStatus(statusMessage('Could not open the demo: {error}', { error: errorText(e) }), note));
@@ -1146,7 +1146,7 @@ export class App {
   pixelArtNote(hadImages, scale) {
     const grid = io.applyPixelArt(this.doc, hadImages, scale);
     if (!grid) return '';
-    return joinStatus('. ', statusMessage('Pixel art: the pixel grid is on ({units} unit(s) per pixel) to keep it sharp; change it in the Project panel', { units: grid }));
+    return joinStatus('. ', statusMessage('Pixel art: the pixel grid is on ({units} unit(s) per pixel) to keep it sharp. Change it in the Project panel', { units: grid }));
   }
 
   async importPsd() {

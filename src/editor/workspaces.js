@@ -14,14 +14,14 @@ export const WORKSPACES = {
   game: {
     id: 'game',
     label: tn('Game'),
-    description: tn('Rig and animate for game engines and apps; export skeleton JSON or .skel with a texture atlas.'),
+    description: tn('Rig and animate for game engines and apps. Export skeleton JSON or .skel with a texture atlas.'),
     fps: 30,
     features: new Set(['poses']),
   },
   film: {
     id: 'film',
     label: tn('Film'),
-    description: tn('Animate for film, video and motion graphics; render image sequences and video.'),
+    description: tn('Animate for film, video and motion graphics. Render image sequences and video.'),
     fps: 24,
     features: new Set(['poses', 'output', 'render', 'faceControls', 'timecode', 'outputFrame', 'audio', 'scene', 'filmFx']),
   },

@@ -111,7 +111,7 @@ export function openAutoRig(app) {
           null,
           select(
             [
-              ['', '—'],
+              ['', t('None')],
               ['l', t('left')],
               ['r', t('right')],
             ],

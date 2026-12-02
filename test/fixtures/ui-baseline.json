@@ -9,24 +9,23 @@
     "meshtool.js": 7,
     "sceneui.js": 12,
     "shapetool.js": 3,
-    "themes.js": 77,
+    "themes.js": 76,
     "timeline.js": 33,
     "viewport.js": 31
   },
   "longText": {
     "addonui.js": 1,
     "aiconnect.js": 2,
-    "app.js": 1,
     "demoui.js": 1,
     "helpui.js": 1,
     "inspector.js": 1,
     "lipsyncui.js": 1,
     "migration.js": 1,
     "prefsui.js": 1,
-    "sceneui.js": 1,
     "spritesheetui.js": 1
   },
   "dashes": {},
+  "semicolons": {},
   "css": {
     "colorLiterals": 280,
     "fontSizesOutsideScale": 8

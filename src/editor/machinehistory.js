@@ -155,7 +155,7 @@ export class MachineHistory {
     if (!p.frames) {
       g.fillStyle = c.dim;
       g.textAlign = 'center';
-      g.fillText(t('The session records from Start; click here later to look back.'), w / 2, RULER + (ht - RULER) / 2);
+      g.fillText(t('The session records from Start. Click here later to look back.'), w / 2, RULER + (ht - RULER) / 2);
       return;
     }
     // A lane per layer: runs of one state, a transition as the state left narrowing away.

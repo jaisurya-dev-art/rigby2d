@@ -117,10 +117,10 @@ const OPS = ['==', '!=', '<', '<=', '>', '>='];
 
 /** Lint findings' texts (machinelint.js LINT_TEXT), to translate. */
 const LINT_TEXT = {
-  unreachable: tn("No transition reaches '{state}'; only travel or setState can."),
+  unreachable: tn("No transition reaches '{state}': only travel or setState can."),
   contradiction: tn("Transition {transition} can never fire: no value of '{input}' meets all its conditions."),
   shadowed: tn('Transition {transition} can never fire: transition {by} is checked first and holds whenever it does.'),
-  overlap: tn('Transitions {first} and {second} can both hold ({when}); transition {winner} wins because it is checked first.'),
+  overlap: tn('Transitions {first} and {second} can both hold ({when}), and transition {winner} wins because it is checked first.'),
   immediate: tn('Transition {transition} has no condition and no exit time, so it fires as soon as it can.'),
   noExit: tn("'{state}' plays once and then holds its last frame: no transition leaves it."),
   masked: tn("Layer '{layer}' is masked away everywhere, so it changes nothing."),
@@ -689,7 +689,7 @@ function valueControl(app, m, input, { live: isLive }) {
     case 'bool':
       return h('input', { type: 'checkbox', checked: !!value, onchange: (e) => set(e.target.checked), title: isLive ? t('Value') : t('Default') });
     case 'trigger':
-      return isLive ? button(t('Fire'), { size: 'sm', icon: 'zap', onclick: () => preview.set(input.name, true) }) : h('span', { class: 'sm-dim' }, '—');
+      return isLive ? button(t('Fire'), { size: 'sm', icon: 'zap', onclick: () => preview.set(input.name, true) }) : h('span', { class: 'sm-dim' }, t('Fires in the preview'));
     case 'enum':
       return select(
         (input.values ?? []).map((v) => [v, v]),
@@ -846,7 +846,7 @@ function stateProps(app, m, layer, state) {
           (v) => edit(app, () => (v === 'freeform' ? delete state.mode : (state.mode = v))),
         ),
       ),
-      hint(state.mode === 'directional' ? t('By angle; a point at 0, 0 is standing still.') : t('Blends the nearest points.')),
+      hint(state.mode === 'directional' ? t('By angle: a point at 0, 0 is standing still.') : t('Blends the nearest points.')),
     );
   }
   if (BLENDS.includes(state.type)) {
@@ -977,7 +977,7 @@ function blendPad(app, m, state) {
   view.probe = (running() && preview.get(state.input)) || probes.get(key) || [0, 0];
   pad = { view, state, running };
   requestAnimationFrame(() => view.draw());
-  return h('div', { class: 'sm-pad-wrap', title: t('Drag a point to move it. Drag anywhere else to see the weights there; while previewing, this sets the input.') }, view.el);
+  return h('div', { class: 'sm-pad-wrap', title: t('Drag a point to move it. Drag anywhere else to see the weights there. While previewing, this sets the input.') }, view.el);
 }
 
 /** Where a new 2D point goes: the first free spot of 0, 0 and the four directions around it. */
@@ -1409,7 +1409,7 @@ function problemsSection(app, m, report) {
     );
   const body = [];
   if (list.length) body.push(...list.map((p) => h('div', { class: 'sm-problem sm-error' }, uiIcon('octagon-x', 'sm'), h('span', null, p))));
-  else body.push(h('div', { class: 'sm-dim sm-ok' }, uiIcon('check', 'sm'), findings.length ? t('Ready to export; worth a look:') : t('Ready to export')));
+  else body.push(h('div', { class: 'sm-dim sm-ok' }, uiIcon('check', 'sm'), findings.length ? t('Ready to export. Worth a look:') : t('Ready to export')));
   body.push(...findings.filter((f) => f.severity === 'warning').map(lintRow), ...findings.filter((f) => f.severity === 'info').map(lintRow));
   return [h('div', { class: 'sm-pop-title' }, report.title), ...body];
 }
@@ -1466,7 +1466,7 @@ async function loadSession(app) {
   }
   const r = preview.load(session);
   if (!r.ok) app.setStatus(t('Not a session this editor can read: {error}', { error: r.error }));
-  else if (r.failed) app.setStatus(t('Session loaded; {count} of its inputs or states are no longer in the machine', { count: r.failed }));
+  else if (r.failed) app.setStatus(t('Session loaded, but {count} of its inputs or states are no longer in the machine', { count: r.failed }));
   else app.setStatus(t('Session loaded: {count} updates', { count: preview.frames }));
   refresh();
 }

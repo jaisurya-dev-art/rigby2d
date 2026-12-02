@@ -160,7 +160,7 @@ export function dragonBonesToSkeleton(ske, tex, { armatureName = null, depth = 0
   };
   const arm = (armatureName ? ske.armature.find((a) => a.name === armatureName) : null) ?? mainArmature(ske);
   if (!arm) throw new Error('the DragonBones file has no armature');
-  if (ske.armature.length > 1 && depth === 0) warn(t("the file has {count} armatures; imported '{name}'", { count: ske.armature.length, name: arm.name }));
+  if (ske.armature.length > 1 && depth === 0) warn(t("the file has {count} armatures, imported '{name}'", { count: ske.armature.length, name: arm.name }));
   const fps = num(arm.frameRate, num(ske.frameRate, 24)) || 24;
   const version = String(ske.version ?? '5.5');
 
@@ -182,7 +182,7 @@ export function dragonBonesToSkeleton(ske, tex, { armatureName = null, depth = 0
     if (!inheritRotation && !inheritScale) out.transform = 'onlyTranslation';
     else if (!inheritRotation) out.transform = 'noRotationOrReflection';
     else if (!inheritScale) out.transform = 'noScale';
-    if (!flag(b.inheritTranslation, true)) warn(t("bone '{name}': not inheriting translation is not supported; it inherits it", { name: b.name }));
+    if (!flag(b.inheritTranslation, true)) warn(t("bone '{name}': not inheriting translation is not supported, so it inherits it", { name: b.name }));
     return out;
   });
 
@@ -541,7 +541,7 @@ function atlasText(tex, warn) {
     const oh = num(st.frameHeight, h);
     const left = -num(st.frameX);
     const top = -num(st.frameY);
-    if (st.rotated) warn(t("texture '{name}' is rotated in the atlas; check that it looks right", { name: st.name }));
+    if (st.rotated) warn(t("texture '{name}' is rotated in the atlas: check that it looks right", { name: st.name }));
     return { name: st.name, x: num(st.x), y: num(st.y), width: w, height: h, originalWidth: ow, originalHeight: oh, offsetX: left, offsetY: oh - h - top, ...(st.rotated ? { rotate: 90 } : {}) };
   });
   return writeAtlas([{ name: tex.imagePath ?? `${tex.name}_tex.png`, width, height, regions }]);

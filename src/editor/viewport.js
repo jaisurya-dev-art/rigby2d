@@ -1192,7 +1192,7 @@ export class Viewport {
     const next = all[(at + 1) % all.length];
     app.select(next);
     const name = next.bone !== undefined ? app.doc.bones[next.bone].name : app.doc.slots[next.slot].name;
-    app.setStatus(statusMessage('{name} ({n} of {count} under the cursor; Alt+click again for the next)', { name, n: ((at + 1) % all.length) + 1, count: all.length }));
+    app.setStatus(statusMessage('{name} ({n} of {count} under the cursor, Alt+click again for the next)', { name, n: ((at + 1) % all.length) + 1, count: all.length }));
   }
 
   /** Finds the bone or slot under a screen position (bones first, then topmost image). */
@@ -1876,7 +1876,7 @@ export class Viewport {
     const att = pose.slotAttachment(app.doc, s);
     if (!att) return;
     if (!att.offset) {
-      app.status = statusMessage('Only region images can be moved with the transform tools; meshes follow their bones');
+      app.status = statusMessage('Only region images can be moved with the transform tools. Meshes follow their bones');
       return;
     }
     const boneWorld = pose.world[app.doc.slots[s].bone];
@@ -1901,7 +1901,7 @@ export class Viewport {
         break;
     }
     if (app.mode === Mode.Animate) {
-      app.status = statusMessage('Image placement is part of the setup pose; animate bones to move images over time');
+      app.status = statusMessage('Image placement is part of the setup pose. Animate bones to move images over time');
     }
   }
 

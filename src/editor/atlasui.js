@@ -56,10 +56,10 @@ export function openAtlasOptions(app) {
     const checks = h(
       'div',
       { class: 'checks' },
-      check('trim', t('Trim empty space around each image'), t('Packs only the visible part of each image; the runtimes place it back where it was')),
+      check('trim', t('Trim empty space around each image'), t('Packs only the visible part of each image, and the runtimes place it back where it was')),
       check('pot', t('Power-of-two page sizes (for engines and GPUs that need them)')),
       check('square', t('Square pages')),
-      check('pma', t('Premultiplied alpha'), t('Writes premultiplied pages and marks them pma: true; turn on only when your engine expects it')),
+      check('pma', t('Premultiplied alpha'), t('Writes premultiplied pages and marks them pma: true. Turn on only when your engine expects it')),
     );
     const est = estimateAtlas(sizes, choice);
     const px = (w, hh) => `${w}×${hh} px`;

@@ -107,7 +107,7 @@ export function openShortcuts(app, { onClose } = {}) {
     }
     const { custom, moved } = bindCombo(app.customKeymap, recording.action, combo, recording.replace);
     const label = (id) => ACTIONS.find(([a]) => a === id)?.[1] ? t(ACTIONS.find(([a]) => a === id)[1]) : id;
-    flash = { action: recording.action, text: moved.length ? t('{key} was {old}; it now does {action}.', { key: comboLabel(combo), old: moved.map(label).join(', '), action: label(recording.action) }) : null };
+    flash = { action: recording.action, text: moved.length ? t('{key} was {old}. It now does {action}.', { key: comboLabel(combo), old: moved.map(label).join(', '), action: label(recording.action) }) : null };
     recording = null;
     app.setCustomKeymap(custom);
     render();

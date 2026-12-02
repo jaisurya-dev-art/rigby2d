@@ -10,7 +10,7 @@ import { t } from './i18n.js';
 export function openDemoPicker(app) {
   const { body, close } = dialog({
     title: t('Open demo'),
-    subtitle: t('Demo projects to explore and learn from. Opening one keeps your project file untouched; Save keeps a copy of the demo.') + (DEMOS_REMOTE ? ' ' + t('Demos download from the Rigby2D website when you open them.') : ''),
+    subtitle: t('Demo projects to explore and learn from. Opening one keeps your project file untouched, and Save keeps a copy of the demo.') + (DEMOS_REMOTE ? ' ' + t('Demos download from the Rigby2D website when you open them.') : ''),
     className: 'modal-wide demo-picker',
     footer: [button(t('Cancel'), { onclick: () => close() })],
   });

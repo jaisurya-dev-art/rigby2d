@@ -71,7 +71,7 @@ function warpRow(app, w) {
       }),
       iconButton('trash-2', {
         size: 'sm',
-        title: t('Delete this warp (its keys too; the meshes keep their own)'),
+        title: t('Delete this warp and its keys (the meshes keep their own)'),
         disabled: !setup,
         onclick: () => {
           removeWarp(doc, w.name);
