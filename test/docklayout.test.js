@@ -116,3 +116,14 @@ test('the Rig panel is optional: closed by default, opened at the left, closed a
 test('the "Rig on the left" preset keeps the default and adds the Rig panel at the left', () => {
   assert.deepEqual(tabs(rigLeftDock()), { left: [['rig']], right: [['tree'], ['inspector']], bottom: [['timeline']] });
 });
+
+test('the State machine panel is optional and opens as a tab beside the timeline', () => {
+  assert.equal(findPanel(defaultDock(), 'machine'), null);
+  const open = openPanel(defaultDock(), 'machine');
+  assert.deepEqual(tabs(open).bottom, [['timeline', 'machine']]);
+  assert.equal(open.bottom.groups[0].active, 'machine');
+  assert.ok(isDefaultDock(closePanel(open, 'machine')));
+  // With the timeline moved to the right, it follows it there.
+  const moved = movePanel(defaultDock(), 'timeline', { region: 'right', where: 'new' });
+  assert.deepEqual(tabs(openPanel(moved, 'machine')).right.at(-1), ['timeline', 'machine']);
+});

@@ -465,6 +465,9 @@ export class App {
   }
 
   pose() {
+    // A state machine previewed in its panel (machinepreview.js) poses the skeleton instead.
+    const machine = this.machinePreview;
+    if (machine?.pose && machine.doc === this.doc) return machine.pose;
     const pose = new Pose(this.doc);
     if (this.testPose.size || this.wiggle.on) {
       // Kept while painting weights, or while shaping one side of a 2.5D turn (warpEdit.preview).

@@ -90,7 +90,9 @@ import {
   Undo2,
   Users,
   Waves,
+  Workflow,
   X,
+  Zap,
 } from 'lucide';
 import { onion } from '@lucide/lab';
 
@@ -180,7 +182,9 @@ const LUCIDE = {
   'undo-2': Undo2,
   'users': Users,
   'waves': Waves,
+  'workflow': Workflow,
   'x': X,
+  'zap': Zap,
   'onion': onion,
   // The editor's own, drawn in Lucide's style (Lucide has no shear tool): a slanted square.
   shear: [['path', { d: 'M8 5h13l-5 14H3z' }]],

@@ -11,9 +11,9 @@
 // `weight` is a group's share of its region (the groups of a region split its length in proportion).
 
 export const REGIONS = ['left', 'right', 'bottom'];
-export const DOCK_PANELS = ['tree', 'inspector', 'timeline', 'rig'];
-/** Panels that can be closed (View ▸ Panels): the Rig panel. The others are always placed. */
-export const OPTIONAL = ['rig'];
+export const DOCK_PANELS = ['tree', 'inspector', 'timeline', 'rig', 'machine'];
+/** Panels that can be closed (View ▸ Panels): the Rig and State machine panels. The others are always placed. */
+export const OPTIONAL = ['rig', 'machine'];
 
 const STORE = 'rigby.layout.dock';
 
@@ -148,6 +148,12 @@ export function closePanel(layout, id) {
  *  left), or does nothing when it is already open. Returns a new layout. */
 export function openPanel(layout, id) {
   if (!OPTIONAL.includes(id) || findPanel(layout, id)) return layout;
+  // The State machine panel wants width: it opens as a tab beside the timeline.
+  if (id === 'machine') {
+    const at = findPanel(layout, 'timeline');
+    if (at) return movePanel(layout, id, { region: at.region, group: at.group, where: 'tab' });
+    return movePanel(layout, id, { region: 'bottom', where: 'new' });
+  }
   return movePanel(layout, id, { region: 'left', where: 'new' });
 }
 

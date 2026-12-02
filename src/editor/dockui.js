@@ -13,7 +13,7 @@ import { iconButton } from './ui.js';
 import { h } from './widgets.js';
 
 /** The element of each panel. */
-const PANEL_EL = { tree: '#tree', inspector: '#properties', timeline: '#timeline', rig: '#rig' };
+const PANEL_EL = { tree: '#tree', inspector: '#properties', timeline: '#timeline', rig: '#rig', machine: '#machine' };
 
 /** How close to the viewport's edge (px) a dragged tab docks into that region. */
 const EDGE = 72;
@@ -104,7 +104,7 @@ export function installDock({ appEl, onPopOut = null, onChange = null }) {
         ),
       ),
       h('span', { class: 'dock-tabs-fill' }),
-      onPopOut
+      onPopOut && !PANELS[g.active].dockedOnly
         ? iconButton('external-link', { size: 'sm', title: t('Pop out {name} into its own window', { name: t(PANELS[g.active].label) }), onclick: () => onPopOut(g.active) })
         : null,
     );

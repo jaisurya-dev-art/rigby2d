@@ -4943,7 +4943,8 @@ textarea:focus-visible,
   min-width: 0;
   min-height: 0;
 }
-.dock-body > .dock-inactive {
+/* With the id: panels styled by id (#timeline sets its own display) hide too when not shown. */
+#app .dock-body > .dock-inactive {
   display: none;
 }
 /* While a tab is dragged: the panel name follows the pointer and the drop spot is outlined. */
@@ -5797,4 +5798,258 @@ input[type='range'] {
 .row.view-hidden .row-name,
 .row.view-hidden .row-icon {
   opacity: 0.45;
+}
+
+/* The State machine panel (machineui.js): a toolbar over the graph, with a column of inputs,
+   properties and problems on the right. */
+#machine {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sm-root {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.sm-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.sm-toolbar select {
+  max-width: 160px;
+}
+.sm-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.sm-fill {
+  flex: 1;
+}
+.sm-layers {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sm-layer {
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sm-layer:hover {
+  background: var(--surface-hover);
+}
+.sm-layer.active {
+  border-color: var(--line);
+  background: var(--surface-3);
+  color: var(--fg);
+}
+.sm-body {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.sm-graph {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sm-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+.sm-side {
+  flex: none;
+  width: 300px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--surface-1);
+  font-size: var(--text-sm);
+}
+.sm-side input[type='text'] {
+  min-width: 0;
+}
+.sm-dim {
+  color: var(--fg-faint);
+}
+.sm-pair {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.sm-pair .drag {
+  width: 64px;
+}
+.sm-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.sm-input:hover {
+  background: var(--surface-hover);
+}
+.sm-input.selected {
+  background: var(--ui-selected);
+}
+.sm-input-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sm-input-value {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.sm-input-value .drag,
+.sm-input-value select {
+  width: 100%;
+  max-width: 110px;
+}
+.sm-badge {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+.sm-subhead {
+  margin: 6px 0 2px;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+.sm-points,
+.sm-props .ui-section-body > .ui-btn {
+  margin-top: 4px;
+}
+.sm-point,
+.sm-cond {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 2px 0;
+  min-width: 0;
+}
+.sm-point select,
+.sm-cond select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sm-point .drag,
+.sm-cond .drag {
+  flex: 0 0 56px;
+  width: 56px;
+}
+.sm-trow {
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.sm-trow:hover {
+  background: var(--surface-hover);
+}
+.sm-trow-prio {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+.sm-trow-cond {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sm-problem {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 2px 0;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+.sm-problem .icon {
+  flex: none;
+  margin-top: 1px;
+}
+.sm-ok {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sm-preview-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.sm-live {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-0);
+  font-family: var(--font-mono, ui-monospace, Consolas, monospace);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+}
+.sm-log {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: var(--text-xs);
+  line-height: 17px;
+}
+.sm-log-transition {
+  color: var(--fg);
+}
+.sm-log-event {
+  color: var(--success);
+}
+.sm-log-enter,
+.sm-log-restart {
+  color: var(--fg-muted);
+}
+.sm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 18px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+.sm-none .sm-graph {
+  display: none;
+}
+.sm-none .sm-side {
+  flex: 1 1 0;
+  width: auto;
+  border-left: none;
 }

@@ -27,6 +27,7 @@ import * as tree from './tree.js';
 import { clearViewState, hasViewState } from './visibility.js';
 import * as inspector from './inspector.js';
 import * as rigPanel from './rigpanel.js';
+import * as machineUi from './machineui.js';
 import { findPanel } from './docklayout.js';
 import { GraphEditor } from './graph.js';
 import { Dopesheet, copySelectedKeys, cutSelectedKeys, deleteSelectedKeys, exitSelectModes, pasteKeys, renderControls, setPastePreviewReversed } from './timeline.js';
@@ -67,6 +68,8 @@ blockNativeContextMenu({ dev: import.meta.env.DEV });
 startAnalytics();
 
 const app = new App();
+// While the State machine panel previews a machine, the viewport shows its pose (App.pose).
+app.machinePreview = machineUi.preview;
 // Errors anywhere in the editor, and status messages, go to the log (View ▸ Log).
 log.installCapture(app);
 // The interface language: the preference, or the system's.
@@ -339,6 +342,8 @@ function menus() {
       submenuItem(t('Panels'), () => [
         checkItem(t('Rig panel'), dock.has('rig'), (on) => (on ? dock.open('rig') : dock.close('rig'))),
         menuNote(t('Skins, constraints, meshes and events in a panel of their own, left of the viewport, out of the tree')),
+        checkItem(t('State machine'), dock.has('machine'), (on) => (on ? dock.open('machine') : dock.close('machine'))),
+        menuNote(t('Build what decides which animation plays in the game, and try it in the viewport')),
         // Save and recall where the panels sit and their sizes (on the desktop, the popped-out windows too).
         ...(sync ? ['separator', menuHeading(t('Saved layouts')), ...windowLayoutsSubmenu({ app, sync })] : []),
         'separator',
@@ -767,6 +772,7 @@ window.addEventListener('blur', () => (pointersDown = 0));
 const panels = [
   { el: $('#tree'), render: tree.render, built: -1, structural: true },
   { el: $('#rig'), render: rigPanel.render, built: -1 },
+  { el: $('#machine'), render: machineUi.render, built: -1 },
   { el: $('#properties .content'), render: inspector.render, built: -1, every: 200, poseEvery: 66 },
   { el: $('#viewbar'), render: toolbar.render, built: -1 },
   { el: $('#controls'), render: renderControls, built: -1, every: 66 },
@@ -809,6 +815,8 @@ function frame(now) {
   lastFrame = now;
   app.advancePlayback(dt);
   app.sanitize();
+  // The State machine panel: its preview runs and its graph redraws (only while it is on screen).
+  machineUi.tick(app, dt, $('#machine').offsetParent !== null);
   // Audio tracks (Film) start with playback, and restart when the time jumps or loops.
   const jumped = app.playing && (!audioPlaying || app.anim !== lastAnim || app.time < lastTime || app.time - lastTime > 0.25);
   if (jumped && has(app, 'audio') && app.playDirection > 0) startAudio(app.doc, app.currentAnimation()?.name, app.time, clipTracks(app.doc, app.currentAnimation()?.name));
@@ -973,7 +981,7 @@ if (!isDesktop) {
 }
 
 // Development builds expose the editor for debugging from the console.
-if (import.meta.env.DEV) window.rigby = { app, dock, memoryFs, dopesheet, graph, viewport, scripts, log, tutorials, recovery, addons };
+if (import.meta.env.DEV) window.rigby = { app, dock, memoryFs, dopesheet, graph, viewport, scripts, log, tutorials, recovery, addons, machineUi };
 
 // Scripts in the library load in the background, adding their tools to the Scripts menu.
 // Enabled add-ons too (Edit ▸ Preferences ▸ Add-ons).

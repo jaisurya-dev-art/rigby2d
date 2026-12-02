@@ -176,11 +176,12 @@ test('graph positions: the any-state node and placing loose states', () => {
   const doc = rig();
   const base = findMachine(doc, 'hero').layers[0];
   assert.equal(layoutStates(base), 3);
-  assert.deepEqual(base.states.map((s) => [s.editor.x, s.editor.y]), [[0, 0], [210, 0], [420, 0]]);
-  assert.deepEqual(anyPosition(base), { x: -220, y: -90 });
+  // Around an ellipse, so no line runs through another state.
+  assert.deepEqual(base.states.map((s) => [s.editor.x, s.editor.y]), [[0, 90], [315, 12], [315, 168]]);
+  assert.deepEqual(anyPosition(base), { x: -220, y: -78 });
   addState(base, { type: 'empty' }).editor = undefined;
   assert.equal(layoutStates(base), 1);
-  assert.deepEqual(base.states[3].editor, { x: 0, y: 110 });
+  assert.deepEqual(base.states[3].editor, { x: 0, y: 278 });
 });
 
 test('renames elsewhere follow into state machines', () => {
@@ -215,4 +216,72 @@ test('renaming an animation also renames slider constraints and audio tracks tha
   renameAnimation(doc, doc.animations.find((a) => a.name === 'walk'), 'stroll');
   assert.equal(doc.extra.constraints[0].data.animation, 'stroll');
   assert.equal(doc.audio[0].animation, 'stroll');
+});
+
+test('the preview runs the machine, keeps inputs and states across edits, and logs', async () => {
+  const { MachinePreview } = await import('../src/editor/machinepreview.js');
+  const doc = rig();
+  const p = new MachinePreview();
+  p.start(doc, 'hero', 1);
+  assert.ok(p.sm && p.pose && !p.error);
+  p.step(doc, 1, 0.05);
+  assert.deepEqual(p.layers().map((l) => [l.name, l.state]), [['base', 'locomotion'], ['aim', 'aiming']]);
+  assert.equal(p.set('speed', 0.8), true);
+  assert.equal(p.set('jump', true), true);
+  p.step(doc, 1, 0.05);
+  assert.equal(p.layers()[0].state, 'jump');
+  assert.ok(p.log.some((e) => e.kind === 'transition' && e.text === 'base › locomotion → jump'));
+  p.step(doc, 1, 0.01);
+  assert.ok(p.log.some((e) => e.kind === 'event' && e.text === 'jump › shout'));
+  // An edit rebuilds it: the input value and the state carry over, quietly.
+  const before = p.logCount;
+  findMachine(doc, 'hero').layers[0].transitions[0].duration = 0.3;
+  p.step(doc, 2, 0.01);
+  assert.equal(p.get('speed'), 0.8);
+  assert.equal(p.layers()[0].state, 'jump');
+  assert.equal(p.logCount, before);
+  // A broken machine says why, and runs again once fixed.
+  findMachine(doc, 'hero').layers[0].entry = 'nowhere';
+  p.step(doc, 3, 0.01);
+  assert.equal(p.sm, null);
+  assert.match(p.error.join('\n'), /'entry' must name a state/);
+  findMachine(doc, 'hero').layers[0].entry = 'locomotion';
+  p.step(doc, 4, 0.01);
+  assert.ok(p.sm);
+  p.restart();
+  assert.equal(p.get('speed'), 0);
+  p.stop();
+  assert.equal(p.on, false);
+});
+
+test('groups: add, nest, rename with references, remove', async () => {
+  const { addGroup, groupMembers, removeGroup, renameGroup, setGroup } = await import('../src/editor/machineedit.js');
+  const doc = rig();
+  const base = findMachine(doc, 'hero').layers[0];
+  const [loco, jump, fall] = base.states;
+  const air = addGroup(base, jump, 'air');
+  setGroup(base, fall, 'air');
+  assert.deepEqual(air, { name: 'air', entry: 'jump' });
+  const inner = addGroup(base, fall, 'falling');
+  assert.equal(inner.parent, 'air');
+  assert.deepEqual(groupMembers(base, 'air').map((s) => s.name), ['jump', 'fall']);
+  addTransition(base, 'air', 'locomotion');
+  addTransition(base, 'locomotion', 'falling');
+  valid(doc);
+  assert.equal(renameGroup(base, air, 'locomotion'), false);
+  assert.equal(renameGroup(base, air, 'airborne'), true);
+  assert.equal(inner.parent, 'airborne');
+  assert.equal(base.transitions.at(-2).from, 'airborne');
+  valid(doc);
+  removeGroup(base, base.groups[0]);
+  assert.equal(fall.group, 'falling');
+  assert.equal(inner.parent, undefined);
+  assert.equal(jump.group, undefined);
+  assert.equal(loco.group, undefined);
+  assert.ok(!base.transitions.some((t) => t.from === 'airborne'));
+  valid(doc);
+  removeGroup(base, inner);
+  assert.equal(base.groups, undefined);
+  assert.ok(!base.transitions.some((t) => t.to === 'falling'));
+  valid(doc);
 });

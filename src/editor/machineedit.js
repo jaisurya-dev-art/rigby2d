@@ -245,8 +245,9 @@ export function placeState(state, x, y) {
 export function anyPosition(layer) {
   const p = layer.editor?.any;
   if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return p;
-  const xs = (layer.states ?? []).map((s) => s.editor?.x ?? 0);
-  const ys = (layer.states ?? []).map((s) => s.editor?.y ?? 0);
+  const at = [...statePositions(layer).values()];
+  const xs = at.map((p) => p.x);
+  const ys = at.map((p) => p.y);
   return { x: (xs.length ? Math.min(...xs) : 0) - 220, y: (ys.length ? Math.min(...ys) : 0) - 90 };
 }
 
@@ -254,13 +255,44 @@ export function placeAny(layer, x, y) {
   layer.editor = { ...(layer.editor ?? {}), any: { x: Math.round(x), y: Math.round(y) } };
 }
 
-/** Gives states without a position one on a grid below the placed ones. Returns how many it placed. */
-export function layoutStates(layer) {
-  const placed = layer.states.filter((s) => Number.isFinite(s.editor?.x) && Number.isFinite(s.editor?.y));
-  const loose = layer.states.filter((s) => !placed.includes(s));
+const isPlaced = (s) => Number.isFinite(s?.editor?.x) && Number.isFinite(s?.editor?.y);
+
+/**
+ * Where each state of a layer sits in the graph: its own position, or for states without one (as
+ * in files written by other tools), a place on a grid below the placed ones. Map state → { x, y }.
+ */
+export function statePositions(layer) {
+  const states = Array.isArray(layer.states) ? layer.states : [];
+  const placed = states.filter(isPlaced);
   const top = placed.length ? Math.max(...placed.map((s) => s.editor.y)) + 110 : 0;
-  loose.forEach((s, i) => placeState(s, (i % 4) * 210, top + Math.floor(i / 4) * 110));
-  return loose.length;
+  const out = new Map();
+  const loose = states.filter((s) => !isPlaced(s));
+  // Around an ellipse (in file order, the first on the left), so that no transition line runs
+  // through another state; one or two side by side.
+  const n = loose.length;
+  const rx = Math.max(210, n * 52);
+  const ry = Math.max(90, rx * 0.42);
+  loose.forEach((s, i) => {
+    if (n <= 2) out.set(s, { x: i * 260, y: top });
+    else {
+      const a = Math.PI + (i / n) * Math.PI * 2;
+      out.set(s, { x: Math.round(rx + Math.cos(a) * rx), y: Math.round(top + ry + Math.sin(a) * ry) });
+    }
+  });
+  for (const s of states) if (isPlaced(s)) out.set(s, { x: s.editor.x, y: s.editor.y });
+  return new Map(states.map((s) => [s, out.get(s)]));
+}
+
+/** Stores those positions for states without one. Returns how many it placed. */
+export function layoutStates(layer) {
+  const at = statePositions(layer);
+  let n = 0;
+  for (const s of layer.states) {
+    if (isPlaced(s)) continue;
+    placeState(s, at.get(s).x, at.get(s).y);
+    n++;
+  }
+  return n;
 }
 
 /** Makes `state` the layer's entry. */
@@ -321,4 +353,70 @@ export function transitionText(t) {
   const parts = (t.conditions ?? []).map(conditionText);
   if (t.exitTime !== undefined) parts.push(`@${t.exitTime}`);
   return parts.join(' & ');
+}
+
+// ---- Groups ----
+
+/** Puts `state` in a new group (inside the group it was in) and makes it the group's entry. Returns the group. */
+export function addGroup(layer, state, base = 'group') {
+  const group = { name: uniqueName(layerNames(layer), base), entry: state.name };
+  if (state.group) group.parent = state.group;
+  (layer.groups ??= []).push(group);
+  state.group = group.name;
+  return group;
+}
+
+/** Moves `state` into group `name`, or out of every group with null. */
+export function setGroup(layer, state, name) {
+  if (name) state.group = name;
+  else delete state.group;
+}
+
+/** The states inside group `name`, directly or through groups inside it. */
+export function groupMembers(layer, name) {
+  const groups = new Map((layer.groups ?? []).map((g) => [g.name, g]));
+  const inside = (g) => {
+    for (let n = g, depth = 0; n && depth < 64; n = groups.get(n)?.parent, depth++) if (n === name) return true;
+    return false;
+  };
+  return (layer.states ?? []).filter((s) => s.group && inside(s.group));
+}
+
+export function renameGroup(layer, group, name) {
+  name = name.trim();
+  if (!name || layerNames(layer).some((n) => n === name && n !== group.name)) return false;
+  const from = group.name;
+  if (from === name) return true;
+  for (const s of layer.states ?? []) if (s.group === from) s.group = name;
+  for (const g of layer.groups ?? []) {
+    if (g.parent === from) g.parent = name;
+    if (g.entry === from) g.entry = name;
+  }
+  if (layer.entry === from) layer.entry = name;
+  for (const t of layer.transitions ?? []) {
+    if (t.from === from) t.from = name;
+    if (t.to === from) t.to = name;
+  }
+  group.name = name;
+  return true;
+}
+
+/**
+ * Removes a group: its states and groups move to its parent, and transitions to and from it go
+ * (an entry that named it moves to the group's own entry).
+ */
+export function removeGroup(layer, group) {
+  const name = group.name;
+  layer.groups.splice(layer.groups.indexOf(group), 1);
+  for (const s of layer.states ?? []) if (s.group === name) setGroup(layer, s, group.parent ?? null);
+  for (const g of layer.groups) {
+    if (g.parent === name) {
+      if (group.parent) g.parent = group.parent;
+      else delete g.parent;
+    }
+    if (g.entry === name) g.entry = group.entry;
+  }
+  if (layer.entry === name) layer.entry = group.entry;
+  layer.transitions = (layer.transitions ?? []).filter((t) => t.from !== name && t.to !== name);
+  if (!layer.groups.length) delete layer.groups;
 }
