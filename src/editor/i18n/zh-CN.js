@@ -2318,4 +2318,9 @@ export default {
   "Ready to export; worth a look:": "可以导出；值得看一下：",
   "Notes ({count})": "提示（{count}）",
   "Warnings ({count})": "警告（{count}）",
+  "Hide the inputs": "隐藏输入",
+  "Show the inputs ({count})": "显示输入（{count}）",
+  "While previewing, these drive the machine.": "预览时，由这些输入驱动状态机。",
+  "Double-click or right-click the graph to add a state.": "双击或右键点击图表来添加状态。",
+  "Drag from the dot on a state’s right edge to another state to connect them.": "从状态右边缘的圆点拖到另一个状态，即可连接它们。",
 };

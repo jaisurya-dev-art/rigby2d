@@ -2317,4 +2317,9 @@ export default {
   "Ready to export; worth a look:": "Можно экспортировать; стоит взглянуть:",
   "Notes ({count})": "Заметки ({count})",
   "Warnings ({count})": "Предупреждения ({count})",
+  "Hide the inputs": "Скрыть входы",
+  "Show the inputs ({count})": "Показать входы ({count})",
+  "While previewing, these drive the machine.": "Во время предпросмотра машиной управляют эти входы.",
+  "Double-click or right-click the graph to add a state.": "Дважды щёлкните или щёлкните правой кнопкой по графу, чтобы добавить состояние.",
+  "Drag from the dot on a state’s right edge to another state to connect them.": "Перетащите от точки на правом краю состояния к другому состоянию, чтобы соединить их.",
 };

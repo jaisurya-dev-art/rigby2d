@@ -56,12 +56,16 @@ import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './wid
 export const preview = new MachinePreview();
 
 /** What the panel shows: machine (name), layer (index) and the selection in the graph. */
-const ui = { machine: null, layer: 0, sel: null, input: null };
+const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null };
 
 let root = null;
 let graph = null;
 let toolbarEl = null;
 let sideEl = null;
+/** The Inputs column, left of the graph (what the game sets; live controls while previewing). */
+let inputsEl = null;
+/** How to start, over an empty graph. */
+let graphHint = null;
 /** The debugger's timeline under the graph (shown while previewing). */
 let history = null;
 let lastApp = null;
@@ -71,6 +75,11 @@ let live = null;
 /** The 2D blend pad of the selected blend2d state, with its state and probe (kept across rebuilds). */
 let pad = null;
 const probes = new Map();
+
+/** Each input type's icon. */
+const INPUT_ICONS = { bool: 'toggle-left', number: 'hash', trigger: 'zap', enum: 'list', vector2: 'move' };
+/** Below this panel width the Inputs column starts closed (the graph needs the room). */
+const INPUTS_MIN_WIDTH = 900;
 
 const INPUT_TYPES = [
   ['bool', tn('Bool')],
@@ -175,10 +184,12 @@ function ensureRoot(app, el) {
   if (root && el.contains(root)) return;
   toolbarEl = h('div', { class: 'sm-toolbar' });
   const canvas = h('canvas', { class: 'sm-canvas', 'aria-label': t('State machine graph') });
-  const wrap = h('div', { class: 'sm-graph' }, canvas);
+  graphHint = h('div', { class: 'sm-graph-hint' });
+  const wrap = h('div', { class: 'sm-graph' }, canvas, graphHint);
   sideEl = h('div', { class: 'sm-side scroll' });
+  inputsEl = h('div', { class: 'sm-inputs-col scroll' });
   history = new MachineHistory({ onSeek: (f) => seek(f) });
-  root = h('div', { class: 'sm-root' }, toolbarEl, h('div', { class: 'sm-body' }, h('div', { class: 'sm-main' }, wrap, history.el), sideEl));
+  root = h('div', { class: 'sm-root' }, toolbarEl, h('div', { class: 'sm-body' }, inputsEl, h('div', { class: 'sm-main' }, wrap, history.el), sideEl));
   el.replaceChildren(root);
   graph = new MachineGraph(canvas, graphHandlers(app));
 }
@@ -346,6 +357,19 @@ function removeSelection(app, m, layer, sel) {
 
 function toolbar(app, list, m, layer) {
   const items = [];
+  if (list.length && m) {
+    items.push(
+      iconButton(ui.inputsOpen ? 'panel-left-close' : 'panel-left-open', {
+        size: 'sm',
+        active: ui.inputsOpen,
+        title: ui.inputsOpen ? t('Hide the inputs') : t('Show the inputs ({count})', { count: (m.inputs ?? []).length }),
+        onclick: () => {
+          ui.inputsOpen = !ui.inputsOpen;
+          refresh();
+        },
+      }),
+    );
+  }
   if (list.length) {
     items.push(
       select(
@@ -431,6 +455,8 @@ function toolbar(app, list, m, layer) {
 }
 
 function startPreview(app, m) {
+  // The inputs are the preview's controls.
+  ui.inputsOpen = true;
   app.changed();
   preview.start(app.doc, m.name, app.version);
 }
@@ -490,8 +516,8 @@ function inputsSection(app, m) {
           selectItem({ kind: 'input', name: input.name });
         },
       },
+      h('span', { class: 'sm-input-type', title: t(INPUT_TYPES.find(([v]) => v === input.type)?.[1] ?? input.type) }, uiIcon(INPUT_ICONS[input.type] ?? 'circle', 'sm')),
       h('span', { class: 'sm-input-name', title: input.description ?? input.name }, input.name),
-      h('span', { class: 'sm-badge' }, t(INPUT_TYPES.find(([v]) => v === input.type)?.[1] ?? input.type)),
       h('span', { class: 'sm-input-value' }, valueControl(app, m, input, { live: isLive })),
     ),
   );
@@ -513,7 +539,19 @@ function inputsSection(app, m) {
       );
     },
   });
-  return section(t('Inputs'), rows.length ? rows : hint(t('Inputs are what the game sets: speed, grounded, jump…')), { id: 'sm-inputs', actions: add });
+  const close = iconButton('panel-left-close', {
+    size: 'sm',
+    title: t('Hide the inputs'),
+    onclick: () => {
+      ui.inputsOpen = false;
+      refresh();
+    },
+  });
+  return [
+    h('div', { class: 'sm-col-head' }, h('span', { class: 'sm-col-title' }, t('Inputs')), add, close),
+    rows.length ? h('div', { class: 'sm-input-list' }, rows) : hint(t('Inputs are what the game sets: speed, grounded, jump…')),
+    isLive ? hint(t('While previewing, these drive the machine.')) : null,
+  ].filter(Boolean);
 }
 
 function inputProps(app, m, input) {
@@ -1311,7 +1349,10 @@ export function render(app, el) {
   live = null;
   pad = null;
   const scrolled = sideEl.scrollTop;
+  const inputsScrolled = inputsEl.scrollTop;
   root.classList.toggle('sm-none', !m || !layer);
+  if (ui.inputsOpen === null && root.clientWidth) ui.inputsOpen = root.clientWidth >= INPUTS_MIN_WIDTH;
+  inputsEl.hidden = !m || !layer || !ui.inputsOpen;
   if (!m || !layer) {
     graph.show(null, '', null);
     sideEl.replaceChildren(
@@ -1336,6 +1377,14 @@ export function render(app, el) {
   if (ui.sel && !sel) ui.sel = null;
   const findings = lintStateMachines(app.doc.stateMachines, app.doc).filter((f) => f.machine === m.name);
   graph.lint = graphLint(findings, layer);
+  // Until the layer has a transition, the graph says how to build one.
+  const start = !(layer.transitions?.length)
+    ? (layer.states?.length ?? 0) < 2
+      ? t('Double-click or right-click the graph to add a state.')
+      : t('Drag from the dot on a state’s right edge to another state to connect them.')
+    : '';
+  graphHint.textContent = start;
+  graphHint.hidden = !start;
   graph.show(layer, `${m.name}\u0000${layer.name}`, ui.sel);
   let props;
   if (ui.sel?.kind === 'state') props = stateProps(app, m, layer, sel);
@@ -1344,7 +1393,11 @@ export function render(app, el) {
   else if (ui.sel?.kind === 'input') props = [inputProps(app, m, sel), layerProps(app, m, layer)[0]];
   else if (ui.sel?.kind === 'any') props = [hint(t('Transitions from Any state can fire whatever state the layer is in.')), transitionsOut(app, layer, ANY)];
   else props = layerProps(app, m, layer);
-  sideEl.replaceChildren(...[previewSection(app, m), inputsSection(app, m), h('div', { class: 'sm-props' }, props), problemsSection(app, m, findings)].filter(Boolean));
+  if (ui.inputsOpen) {
+    inputsEl.replaceChildren(...inputsSection(app, m));
+    inputsEl.scrollTop = inputsScrolled;
+  }
+  sideEl.replaceChildren(...[previewSection(app, m), h('div', { class: 'sm-props' }, props), problemsSection(app, m, findings)].filter(Boolean));
   sideEl.scrollTop = scrolled;
 }
 
@@ -1378,7 +1431,7 @@ export function tick(app, dt, visible) {
     // Input values changed by the machine's own actions (and triggers resetting) show at once.
     const values = inputValues(m);
     if (live && values !== live.values) {
-      if (live.values && !widgetState.dragging && !pad?.view.drag && !sideEl.contains(document.activeElement)) refresh();
+      if (live.values && !widgetState.dragging && !pad?.view.drag && !sideEl.contains(document.activeElement) && !inputsEl.contains(document.activeElement)) refresh();
       else live.values = values;
     }
   } else if (graph.live) {

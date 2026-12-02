@@ -5863,6 +5863,48 @@ input[type='range'] {
   flex: 1 1 0;
   min-height: 0;
 }
+/* The Inputs column, left of the graph. */
+.sm-inputs-col {
+  flex: none;
+  width: 236px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--surface-1);
+  font-size: var(--text-sm);
+}
+.sm-inputs-col[hidden] {
+  display: none;
+}
+.sm-inputs-col > .hint,
+.sm-inputs-col > p {
+  margin: 6px 10px;
+}
+.sm-col-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--line-soft, var(--line));
+}
+.sm-col-title {
+  flex: 1 1 auto;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sm-input-list {
+  padding: 4px;
+}
+.sm-input-type {
+  display: flex;
+  color: var(--fg-muted);
+}
+.sm-input.selected .sm-input-type {
+  color: var(--fg);
+}
 .sm-main {
   display: flex;
   flex: 1 1 0;
@@ -5874,6 +5916,24 @@ input[type='range'] {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+}
+.sm-graph-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  text-align: center;
+}
+.sm-graph-hint[hidden] {
+  display: none;
 }
 .sm-history {
   position: relative;
@@ -5925,7 +5985,7 @@ input[type='range'] {
 }
 .sm-input {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.1fr);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr);
   align-items: center;
   gap: 6px;
   min-height: 26px;

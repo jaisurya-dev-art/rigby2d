@@ -66,6 +66,9 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+/** Text never drawn smaller than this on screen (px), however far the graph is zoomed out. */
+const MIN_TEXT = 10;
+
 /** Text cut to fit `max` px, with an ellipsis. */
 function fit(ctx, text, max) {
   if (ctx.measureText(text).width <= max) return text;
@@ -456,7 +459,7 @@ export class MachineGraph {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = c.dim;
-    ctx.font = `600 11px ${FONT}`;
+    ctx.font = `600 ${this.textSize(11)}px ${FONT}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillText(fit(ctx, b.name, b.w - 20), b.x - b.w / 2 + 10, b.y - b.h / 2 + 12);
@@ -503,17 +506,17 @@ export class MachineGraph {
     ctx.textAlign = 'center';
     if (b.kind === 'any') {
       ctx.fillStyle = c.dim;
-      ctx.font = `italic 12px ${FONT}`;
+      ctx.font = `italic ${this.textSize(12, 11)}px ${FONT}`;
       ctx.fillText(t('Any state'), b.x, b.y);
     } else {
       const s = b.state;
       const sub = s.type === 'animation' ? (s.animation ?? '') : typeLabel(s.type);
       ctx.fillStyle = c.text;
-      ctx.font = `600 12px ${FONT}`;
+      ctx.font = `600 ${this.textSize(12, 11)}px ${FONT}`;
       ctx.fillText(fit(ctx, s.name, b.w - 22), b.x, sub && sub !== s.name ? b.y - 7 : b.y);
       if (sub && sub !== s.name) {
         ctx.fillStyle = c.dim;
-        ctx.font = `10px ${FONT}`;
+        ctx.font = `${this.textSize(10, 9)}px ${FONT}`;
         ctx.fillText(fit(ctx, sub, b.w - 22), b.x, b.y + 8);
       }
       // How far the state has played (normalised time, looping states wrap).
@@ -594,11 +597,18 @@ export class MachineGraph {
     if (this.view.zoom >= 0.55 || selected) this.label(ctx, c, label, (a.a.x + a.b.x) / 2, (a.a.y + a.b.y) / 2, selected, !text);
   }
 
+  /** A font size in graph units that is `size` at 100% and never under `min` px on screen. */
+  textSize(size, min = MIN_TEXT) {
+    return Math.max(size, min / (this.view.zoom || 1));
+  }
+
   label(ctx, c, text, x, y, selected, warn) {
-    ctx.font = `10px ${FONT}`;
-    const s = fit(ctx, text, 140);
-    const w = ctx.measureText(s).width + 10;
-    roundRect(ctx, x - w / 2, y - 8, w, 16, 8);
+    const size = this.textSize(10);
+    const k = size / 10;
+    ctx.font = `${size}px ${FONT}`;
+    const s = fit(ctx, text, 140 * k);
+    const w = ctx.measureText(s).width + 10 * k;
+    roundRect(ctx, x - w / 2, y - 8 * k, w, 16 * k, 8 * k);
     ctx.fillStyle = c.bg;
     ctx.fill();
     ctx.strokeStyle = selected ? c.accent : c.line;
