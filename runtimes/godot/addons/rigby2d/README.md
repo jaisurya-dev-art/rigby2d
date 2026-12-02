@@ -70,6 +70,7 @@ func _process(_delta: float) -> void:
 | `speed` | Playback speed multiplier. |
 | `skin` | Skin to show (empty: default skin). |
 | `show_bones` | Draw the bones over the skeleton. |
+| `state_machine` | A state machine of the skeleton that plays it instead of `animation` (empty: none). |
 
 The node's own `modulate`, `visible`, `z_index` and transform apply as usual.
 
@@ -89,6 +90,10 @@ The node's own `modulate`, `visible`, `z_index` and transform apply as usual.
 | `get_bone_transform(bone)`, `get_bone_position(bone)` | A bone's current transform in node space. |
 | `reset_physics()` | Restarts physics simulation from the current pose. |
 | `get_load_error()`, `get_draw_batch_count()` | Diagnostics. |
+| `use_state_machine(name)`, `stop_state_machine()`, `has_state_machine()` | Play a state machine (the first when `name` is empty) instead of the tracks; `play` also goes back to them. |
+| `set_input(name, value)`, `get_input(name)`, `fire(trigger)` | Drive it: a bool, a number, an enum value's name (String) or a `Vector2`. Returns false for an unknown input or a value of the wrong kind. |
+| `travel(layer, state)`, `set_state(layer, state, duration)` | Walk a layer to a state along its transitions, or switch it now with a crossfade. |
+| `get_current_state(layer)`, `get_transition_progress(layer)`, `get_state_machine_names()` | Where a layer (by index) is. |
 
 ### Signals
 
@@ -98,6 +103,20 @@ The node's own `modulate`, `visible`, `z_index` and transform apply as usual.
 | `animation_started(track, animation_name)` | An animation starts on a track. |
 | `animation_completed(track, animation_name)` | An animation reaches its end (every loop when looping). |
 | `animation_ended(track, animation_name)` | An animation stops affecting the pose. |
+| `state_entered(layer, state)`, `state_exited(layer, state)` | The state machine enters or leaves a state. Its event keys come as `animation_event`, with the layer's index as the track. |
+| `transition_started(layer, from, to)`, `transition_ended(layer, from, to)` | A transition starts blending, or finishes. |
+
+```gdscript
+func _ready():
+    $Hero.use_state_machine("hero")
+    $Hero.state_entered.connect(func(layer, state): print(layer, " ", state))
+
+func _physics_process(_delta):
+    $Hero.set_input("speed", abs(velocity.x) / 200.0)
+    $Hero.set_input("grounded", is_on_floor())
+    if Input.is_action_just_pressed("jump"):
+        $Hero.fire("jump")
+```
 
 ## Scenes
 

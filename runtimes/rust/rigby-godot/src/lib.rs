@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Rigby2D runtime for Godot 4: the `RigbySkeleton2D` node plays skeleton JSON / binary `.skel`
 //! exports with their `.atlas`, and `RigbyScene2D` plays scenes exported from the editor
-//! (`.scene.json`: a stage, several characters, clips, camera and parallax). Both use the Rust
+//! (`.scene.json`: a stage, several characters, clips, camera and parallax). A node can also be
+//! played by one of the skeleton's state machines (`state_machine`), driven by its inputs. Both use the Rust
 //! runtime (`rigby-runtime`) for animation and the RenderingServer for drawing (one mesh per atlas
 //! page and blend mode run, two-color tint and premultiplied-alpha pages handled by a small shader).
 
@@ -10,7 +11,8 @@ use godot::classes::{FileAccess, INode2D, Node2D, RenderingServer, Texture2D};
 use godot::prelude::*;
 use rigby_runtime::model::Blend;
 use rigby_runtime::scene::{load_scene, read_scene_manifest, ScenePlayer};
-use rigby_runtime::{load_skeleton, Atlas, AnimationState, Pose, RegionLookup, RenderOutput, SkeletonData, StateEventKind};
+use rigby_runtime::machine::{machine_names, Value};
+use rigby_runtime::{load_skeleton, Atlas, AnimationState, MachineEvent, Pose, RegionLookup, RenderOutput, SkeletonData, StateEventKind, StateMachine};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -171,10 +173,16 @@ pub struct RigbySkeleton2D {
     #[var(set = set_show_bones)]
     #[export]
     show_bones: bool,
+    /// State machine that plays the skeleton instead of `animation` (empty = none). Drive it with
+    /// `set_input` and `fire`.
+    #[var(set = set_state_machine)]
+    #[export]
+    state_machine: GString,
 
     loaded: Option<Rc<Loaded>>,
     pose: Option<Pose>,
     state: AnimationState,
+    machine: Option<StateMachine>,
     out: RenderOutput,
     canvas: Canvas,
     load_error: Option<String>,
@@ -195,9 +203,11 @@ impl INode2D for RigbySkeleton2D {
             speed: 1.0,
             skin: GString::new(),
             show_bones: false,
+            state_machine: GString::new(),
             loaded: None,
             pose: None,
             state: AnimationState::new(),
+            machine: None,
             out: RenderOutput::default(),
             canvas: Canvas::default(),
             load_error: None,
@@ -262,6 +272,19 @@ impl RigbySkeleton2D {
     /// An animation stopped affecting the pose (replaced, faded out or cleared).
     #[signal]
     fn animation_ended(track: i64, animation_name: GString);
+    /// The state machine entered a state on a layer. Its keyed events come as `animation_event`
+    /// with the layer's index as the track.
+    #[signal]
+    fn state_entered(layer: GString, state: GString);
+    /// The state machine left a state on a layer.
+    #[signal]
+    fn state_exited(layer: GString, state: GString);
+    /// A transition began blending on a layer.
+    #[signal]
+    fn transition_started(layer: GString, from: GString, to: GString);
+    /// A transition finished (or was interrupted) on a layer.
+    #[signal]
+    fn transition_ended(layer: GString, from: GString, to: GString);
 
     #[func]
     fn set_skeleton_file(&mut self, path: GString) {
@@ -301,6 +324,106 @@ impl RigbySkeleton2D {
     }
 
     #[func]
+    fn set_state_machine(&mut self, name: GString) {
+        self.state_machine = name;
+        self.start_default_animation();
+    }
+
+    /// Lets state machine `name` play the skeleton (the first one when empty). False if the
+    /// skeleton has no such machine or it is not valid.
+    #[func]
+    fn use_state_machine(&mut self, name: GString) -> bool {
+        self.state_machine = if name.is_empty() {
+            self.loaded.as_ref().and_then(|l| machine_names(&l.data).into_iter().next()).map_or_else(GString::new, |n| GString::from(n.as_str()))
+        } else {
+            name
+        };
+        self.start_default_animation();
+        self.machine.is_some()
+    }
+
+    /// Back to animation tracks (`animation`, `play`, ...).
+    #[func]
+    fn stop_state_machine(&mut self) {
+        self.state_machine = GString::new();
+        self.start_default_animation();
+    }
+
+    /// Whether a state machine plays the skeleton.
+    #[func]
+    fn has_state_machine(&self) -> bool {
+        self.machine.is_some()
+    }
+
+    #[func]
+    fn get_state_machine_names(&self) -> PackedStringArray {
+        self.loaded.as_ref().map_or_else(PackedStringArray::new, |l| machine_names(&l.data).iter().map(|n| GString::from(n.as_str())).collect())
+    }
+
+    /// Sets a state machine input: a bool, a number, an enum value's name (String) or a Vector2
+    /// (true fires a trigger). False for an unknown input or a value of the wrong kind.
+    #[func]
+    fn set_input(&mut self, name: GString, value: Variant) -> bool {
+        let Some(m) = self.machine.as_mut() else { return false };
+        let v = match value.get_type() {
+            VariantType::BOOL => Value::Bool(value.to::<bool>()),
+            VariantType::INT => Value::Number(value.to::<i64>() as f64),
+            VariantType::FLOAT => Value::Number(value.to::<f64>()),
+            VariantType::STRING | VariantType::STRING_NAME => Value::Enum(value.to::<GString>().to_string()),
+            VariantType::VECTOR2 => {
+                let p = value.to::<Vector2>();
+                Value::Vector([p.x as f64, p.y as f64])
+            }
+            _ => return false,
+        };
+        m.set(&name.to_string(), v)
+    }
+
+    /// A state machine input's value (a trigger: whether it is set), or null if unknown.
+    #[func]
+    fn get_input(&self, name: GString) -> Variant {
+        match self.machine.as_ref().and_then(|m| m.get(&name.to_string())) {
+            Some(Value::Bool(b)) => b.to_variant(),
+            Some(Value::Number(n)) => n.to_variant(),
+            Some(Value::Enum(e)) => GString::from(e.as_str()).to_variant(),
+            Some(Value::Vector([x, y])) => Vector2::new(x as f32, y as f32).to_variant(),
+            None => Variant::nil(),
+        }
+    }
+
+    /// Fires a state machine trigger: it stays set until the end of the next update.
+    #[func]
+    fn fire(&mut self, name: GString) -> bool {
+        self.machine.as_mut().is_some_and(|m| m.fire(&name.to_string()))
+    }
+
+    /// Walks the shortest path of transitions on `layer` to `state`, taking each as soon as its
+    /// conditions allow. False if no path leads there.
+    #[func]
+    fn travel(&mut self, layer: GString, state: GString) -> bool {
+        self.machine.as_mut().is_some_and(|m| m.travel(&layer.to_string(), &state.to_string()))
+    }
+
+    /// Jumps to `state` on `layer`, crossfading over `duration` seconds.
+    #[func]
+    fn set_state(&mut self, layer: GString, state: GString, duration: f64) -> bool {
+        let (Some(loaded), Some(m)) = (self.loaded.clone(), self.machine.as_mut()) else { return false };
+        m.set_state(&loaded.data, &layer.to_string(), &state.to_string(), duration)
+    }
+
+    /// The current state on layer `layer` (its index; the target while a transition blends).
+    #[func]
+    fn get_current_state(&self, layer: i64) -> GString {
+        self.machine.as_ref().and_then(|m| m.current_state(layer.max(0) as usize)).map_or_else(GString::new, GString::from)
+    }
+
+    /// Progress (0 to 1) of the transition blending on layer `layer`, or -1 without one.
+    #[func]
+    fn get_transition_progress(&self, layer: i64) -> f64 {
+        self.machine.as_ref().and_then(|m| m.transition_of(layer.max(0) as usize)).map_or(-1.0, |t| t.2)
+    }
+
+    #[func]
     fn set_show_bones(&mut self, show: bool) {
         self.show_bones = show;
         self.base_mut().queue_redraw();
@@ -316,6 +439,8 @@ impl RigbySkeleton2D {
     #[func]
     fn set_animation_on(&mut self, track: i64, name: GString, looping: bool, mix: f64) -> bool {
         let Some(loaded) = self.loaded.clone() else { return false };
+        self.machine = None;
+        self.state_machine = GString::new();
         let ok = self.state.set_animation(&loaded.data, track.max(0) as usize, &name.to_string(), looping, mix).is_some();
         if !ok {
             godot_warn!("Rigby2D: no animation '{name}'");
@@ -380,7 +505,10 @@ impl RigbySkeleton2D {
     #[func]
     fn advance(&mut self, seconds: f64) {
         let Some(loaded) = self.loaded.clone() else { return };
-        self.state.update(&loaded.data, seconds);
+        match self.machine.as_mut() {
+            Some(m) => m.update(&loaded.data, seconds),
+            None => self.state.update(&loaded.data, seconds),
+        }
         self.refresh();
     }
 
@@ -461,6 +589,7 @@ impl RigbySkeleton2D {
         self.loaded = None;
         self.pose = None;
         self.state = AnimationState::new();
+        self.machine = None;
         self.load_error = None;
         self.attempted = (self.skeleton_file.clone(), self.atlas_file.clone());
         let (skel, atlas) = (self.skeleton_file.to_string(), self.atlas_file.to_string());
@@ -486,6 +615,21 @@ impl RigbySkeleton2D {
 
     fn start_default_animation(&mut self) {
         let Some(loaded) = self.loaded.clone() else { return };
+        self.machine = None;
+        let machine = self.state_machine.to_string();
+        if !machine.is_empty() {
+            match StateMachine::new(&loaded.data, Some(&machine)) {
+                Ok(m) => {
+                    self.state.stop();
+                    self.machine = Some(m);
+                    self.refresh();
+                    return;
+                }
+                Err(e) => {
+                    godot_warn!("Rigby2D: state machine '{machine}': {e}");
+                }
+            }
+        }
         let name = self.animation.to_string();
         if name.is_empty() {
             self.state.clear_track(0);
@@ -501,7 +645,10 @@ impl RigbySkeleton2D {
             self.canvas.clear_items(0);
             return;
         };
-        self.state.apply(&loaded.data, &mut pose);
+        match self.machine.as_mut() {
+            Some(m) => m.apply(&loaded.data, &mut pose),
+            None => self.state.apply(&loaded.data, &mut pose),
+        }
         self.out.build(&loaded.data, &pose, &loaded.pages.lookup, [1.0; 4]);
         self.pose = Some(pose);
         let parent = self.base().get_canvas_item();
@@ -520,6 +667,32 @@ impl RigbySkeleton2D {
                     "animation_event",
                     &[
                         track.to_variant(),
+                        GString::from(ev.name.as_str()).to_variant(),
+                        ev.int.to_variant(),
+                        ev.float.to_variant(),
+                        GString::from(ev.string.as_deref().unwrap_or("")).to_variant(),
+                        GString::from(ev.audio.as_deref().unwrap_or("")).to_variant(),
+                    ],
+                ),
+            };
+        }
+        let events = self.machine.as_mut().map(|m| m.drain_events()).unwrap_or_default();
+        if events.is_empty() {
+            return;
+        }
+        let data = self.machine.as_ref().map(|m| m.data.clone()).expect("events come from a machine");
+        let layer = |l: usize| GString::from(data.layers[l].name.as_str()).to_variant();
+        let state = |l: usize, s: usize| GString::from(data.layers[l].states[s].name.as_str()).to_variant();
+        for e in events {
+            match e {
+                MachineEvent::StateEnter { layer: l, state: s } => self.base_mut().emit_signal("state_entered", &[layer(l), state(l, s)]),
+                MachineEvent::StateExit { layer: l, state: s } => self.base_mut().emit_signal("state_exited", &[layer(l), state(l, s)]),
+                MachineEvent::TransitionStart { layer: l, from, to } => self.base_mut().emit_signal("transition_started", &[layer(l), state(l, from), state(l, to)]),
+                MachineEvent::TransitionEnd { layer: l, from, to } => self.base_mut().emit_signal("transition_ended", &[layer(l), state(l, from), state(l, to)]),
+                MachineEvent::Event { layer: l, event: ev, .. } => self.base_mut().emit_signal(
+                    "animation_event",
+                    &[
+                        (l as i64).to_variant(),
                         GString::from(ev.name.as_str()).to_variant(),
                         ev.int.to_variant(),
                         ev.float.to_variant(),

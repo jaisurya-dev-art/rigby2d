@@ -128,5 +128,83 @@ func _initialize() -> void:
 	root.add_child(broken_scene)
 	check(broken_scene.get_load_error() != "", "a missing scene reports an error")
 
+	test_state_machine()
+
 	print("%d checks, %d failed" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
+
+
+# State machines: replays the script of the shared golden file (runtimes/rust/rigby-runtime/tests/
+# golden/machine.golden.json, recorded from the JavaScript runtime) and compares states, signals
+# and bone positions frame by frame.
+func test_state_machine() -> void:
+	var golden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../rust/rigby-runtime/tests/golden/machine.golden.json"))
+	check(golden != null, "machine.golden.json is readable")
+	if golden == null:
+		return
+	var skel := FileAccess.open("user://machine.json", FileAccess.WRITE)
+	skel.store_string(JSON.stringify(golden.skeleton))
+	skel.close()
+	var atlas := FileAccess.open("user://machine.atlas", FileAccess.WRITE)
+	atlas.store_string("
+")
+	atlas.close()
+	var node := RigbySkeleton2D.new()
+	node.playing = false
+	node.skeleton_file = "user://machine.json"
+	node.atlas_file = "user://machine.atlas"
+	root.add_child(node)
+	check(node.get_load_error() == "", "machine skeleton loads: " + node.get_load_error())
+	check(Array(node.get_state_machine_names()) == [golden.machine], "state machine names: %s" % [node.get_state_machine_names()])
+	check(node.use_state_machine(golden.machine), "plays the state machine")
+	var log: Array[String] = []
+	node.state_entered.connect(func(l, s): log.append("enter %s/%s" % [l, s]))
+	node.state_exited.connect(func(l, s): log.append("exit %s/%s" % [l, s]))
+	node.transition_started.connect(func(l, a, b): log.append("start %s %s>%s" % [l, a, b]))
+	node.transition_ended.connect(func(l, a, b): log.append("end %s %s>%s" % [l, a, b]))
+	node.animation_event.connect(func(_track, event_name, _i, _f, _s, _a): log.append("event " + event_name))
+	var bones: Array = golden.skeleton.bones.map(func(b): return b.name)
+	var frames: Array = golden.frames
+	var bad := 0
+	for f in frames.size():
+		for op in golden.script:
+			if int(op[0]) != f:
+				continue
+			var ok := false
+			match op[1]:
+				"set":
+					var v = op[3]
+					if v is Array:
+						v = Vector2(v[0], v[1])
+					ok = node.set_input(op[2], v)
+				"fire":
+					ok = node.fire(op[2])
+				"travel":
+					ok = node.travel(op[2], op[3])
+				"setState":
+					ok = node.set_state(op[2], op[3], op[4])
+			check(ok, "machine frame %d: %s %s" % [f, op[1], op[2]])
+		log.clear()
+		node.advance(float(golden.steps.get(str(f), golden.dt)))
+		var want: Dictionary = frames[f]
+		# Events carry their layer and state in the golden log; the signal has the name only.
+		var want_log: Array[String] = []
+		for line: String in want.log:
+			want_log.append(("event " + line.split(" ")[2]) if line.begins_with("event ") else line)
+		if log != want_log and bad < 10:
+			bad += 1
+			check(false, "machine frame %d signals %s, expected %s" % [f, log, want_log])
+		for li in want.states.size():
+			var state: String = String(want.states[li]).split(" ")[0]
+			if node.get_current_state(li) != state and bad < 10:
+				bad += 1
+				check(false, "machine frame %d layer %d is %s, expected %s" % [f, li, node.get_current_state(li), state])
+		for b in bones.size():
+			var got := node.get_bone_transform(bones[b]).origin
+			var w: Array = want.world
+			if not (near(got.x, w[b * 6 + 4], 1e-4) and near(got.y, -w[b * 6 + 5], 1e-4)) and bad < 10:
+				bad += 1
+				check(false, "machine frame %d bone %s at %s, expected (%f, %f)" % [f, bones[b], got, w[b * 6 + 4], -w[b * 6 + 5]])
+	checks += 1
+	node.play("idle", true, 0.0)
+	check(not node.has_state_machine(), "play() goes back to the tracks")
