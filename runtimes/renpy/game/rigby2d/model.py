@@ -309,7 +309,8 @@ class ConstraintTimeline(object):
 
 
 class Animation(object):
-    __slots__ = ("index", "name", "duration", "bones", "slots", "deform", "sequences", "draw_order", "draw_order_times", "events", "ik", "constraints", "has_constraint_keys")
+    __slots__ = ("index", "name", "duration", "bones", "slots", "deform", "sequences", "draw_order", "draw_order_times", "events", "ik", "constraints", "has_constraint_keys",
+                 "markers")
 
     def __init__(self, index, name):
         self.index = index
@@ -326,6 +327,8 @@ class Animation(object):
         self.ik = []
         self.constraints = []
         self.has_constraint_keys = False
+        # Timeline markers (stored in the state machine block) as (time, name), for sync markers.
+        self.markers = []
 
 
 class SkeletonData(object):
@@ -343,6 +346,8 @@ class SkeletonData(object):
         self.animations = []
         self.animation_map = {}
         self.warnings = []
+        # The ``stateMachines`` block as stored (see ``StateMachine``), without ``markers``; None when none.
+        self.state_machines = None
         # Optional header fields.
         self.x = 0.0
         self.y = 0.0

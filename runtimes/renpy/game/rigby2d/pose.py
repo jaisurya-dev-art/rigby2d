@@ -125,6 +125,12 @@ class Pose(object):
         if 0 <= anim < len(self.sk.animations):
             self._apply_animation(self.sk.animations[anim], time, alpha, False)
 
+    def apply_mode(self, anim, time, alpha, add):
+        """As ``apply``; with ``add``, bone keys and mesh deform add their change from the setup pose
+        (state machine additive layers)."""
+        if 0 <= anim < len(self.sk.animations):
+            self._apply_animation(self.sk.animations[anim], time, alpha, add)
+
     def _apply_animation(self, anim, time, alpha, add):
         sk = self.sk
         hold = alpha >= 0.5

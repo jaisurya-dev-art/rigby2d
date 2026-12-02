@@ -20,6 +20,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "game"))
 
 from rigby2d import AnimationState, Pose, load_skeleton  # noqa: E402
 from rigby2d.state import COMPLETE, EVENT  # noqa: E402
+from rigby2d.reader import read_skeleton_json  # noqa: E402
+from rigby2d.statemachine import MACHINE_EVENT, STATE_ENTER, STATE_EXIT, TRANSITION_START, StateMachine  # noqa: E402
 
 DT = 1.0 / 30.0
 
@@ -161,6 +163,99 @@ class GoldenTest(unittest.TestCase):
                 failures.append("%s: drawable error positions %.2e (%s), color %.2e" % (label, worst["positions"], worst["at_pos"], worst["color"]))
             failures.extend(problems[:8])
         self.assertFalse(failures, "\n".join(failures))
+
+
+MACHINE_GOLDEN = os.path.join(REPO, "runtimes", "rust", "rigby-runtime", "tests", "golden", "machine.golden.json")
+
+
+def replay_machine(sk, golden, frames, label):
+    """Replays machine.mjs's script, comparing every frame with ``frames``."""
+    problems = []
+    machine = StateMachine(sk, golden.get("machine"))
+    data = machine.data
+    pose = Pose(sk)
+    dt = golden.get("dt", DT)
+    worst = {"world": 0.0, "positions": 0.0, "color": 0.0, "at": ""}
+    for f, expected in enumerate(frames):
+        for op in golden["script"]:
+            if op[0] != f:
+                continue
+            kind, name = op[1], op[2]
+            if kind == "set":
+                ok = machine.set(name, op[3])
+            elif kind == "fire":
+                ok = machine.fire(name)
+            elif kind == "travel":
+                ok = machine.travel(name, op[3])
+            else:
+                ok = machine.set_state(name, op[3], op[4] if len(op) > 4 else 0.0)
+            if not ok:
+                problems.append("%s: script op failed at frame %d" % (label, f))
+        machine.update(golden["steps"].get(str(f), dt))
+        machine.apply(pose)
+        at = "%s frame %d" % (label, f)
+        log = []
+        for e in machine.drain_events():
+            l = data.layers[e.layer]
+            if e.kind == STATE_ENTER:
+                log.append("enter %s/%s" % (l.name, l.states[e.state].name))
+            elif e.kind == STATE_EXIT:
+                log.append("exit %s/%s" % (l.name, l.states[e.state].name))
+            elif e.kind == MACHINE_EVENT:
+                ev = e.event
+                log.append("event %s/%s %s %d %s %s %d" % (l.name, l.states[e.state].name, ev.name, ev.int, js_number(ev.float), ev.string or "", ev.loop_index))
+            else:
+                log.append("%s %s %s>%s" % ("start" if e.kind == TRANSITION_START else "end", l.name, l.states[e.frm].name, l.states[e.to].name))
+        if log != expected["log"]:
+            problems.append("%s: callbacks %r, expected %r" % (at, log, expected["log"]))
+        for li, want in enumerate(expected["states"]):
+            parts = want.split(" ")
+            state = machine.current_state(li)
+            tr = machine.transition_of(li)
+            if tr is None:
+                ok = parts == [state]
+            else:
+                ok = len(parts) == 3 and parts[0] == state and parts[1] == "%s>%s" % (tr[0], tr[1]) and abs(float(parts[2]) - tr[2]) < 1e-9
+            if not ok:
+                problems.append("%s: layer %d is %r %r, expected %r" % (at, li, state, tr, want))
+        world = expected["world"]
+        for b, m in enumerate(pose.world):
+            for k, v in enumerate(m):
+                e = close(v, world[b * 6 + k])
+                if e > worst["world"]:
+                    worst["world"] = e
+                    worst["at"] = "%s, bone %s value %d: python %r js %r" % (at, sk.bones[b].name, k, v, world[b * 6 + k])
+        if expected["drawOrder"] != pose.draw_order:
+            problems.append("%s: draw order differs" % at)
+        quads = pose.quads()
+        if len(quads) != len(expected["quads"]):
+            problems.append("%s: %d drawables, expected %d" % (at, len(quads), len(expected["quads"])))
+            continue
+        for q, e in zip(quads, expected["quads"]):
+            if q.slot != e["slot"] or q.image != e["image"]:
+                problems.append("%s: slot %s shows '%s', expected '%s'" % (at, sk.slots[q.slot].name, q.image, e["image"]))
+                continue
+            for k, v in enumerate(q.positions):
+                worst["positions"] = max(worst["positions"], close(v, e["positions"][k]))
+            for k, v in enumerate(q.color):
+                worst["color"] = max(worst["color"], close(v, e["color"][k]))
+    print("%s: max relative error world %.2e, positions %.2e, color %.2e" % (label, worst["world"], worst["positions"], worst["color"]))
+    if worst["world"] > 1e-9:
+        problems.append("%s: world error %.2e at %s" % (label, worst["world"], worst["at"]))
+    if worst["positions"] > 1e-9 or worst["color"] > 1e-9:
+        problems.append("%s: drawable error positions %.2e, color %.2e" % (label, worst["positions"], worst["color"]))
+    return problems
+
+
+class MachineGoldenTest(unittest.TestCase):
+
+    def test_machines_match_the_javascript_runtime(self):
+        with open(MACHINE_GOLDEN) as fh:
+            golden = json.load(fh)
+        sk = read_skeleton_json(golden["skeleton"])
+        self.assertIsNotNone(sk.state_machines)
+        problems = replay_machine(sk, golden, golden["frames"], "machine.golden.json (json)")
+        self.assertFalse(problems, "\n".join(problems[:12]))
 
 
 if __name__ == "__main__":

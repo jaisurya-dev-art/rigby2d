@@ -328,8 +328,29 @@ def read_skeleton_json(obj):
         anim = read_animation(sk, ctx, ik_index, len(sk.animations), name, a)
         sk.animations.append(anim)
         sk.animation_map.setdefault(name, anim.index)
+    read_state_machines(sk, obj.get("stateMachines"))
     validate(sk)
     return sk
+
+
+def read_state_machines(sk, value):
+    """Keeps the state machine block; its ``markers`` become the animations' markers."""
+    if not isinstance(value, dict):
+        return
+    sm = dict((k, v) for k, v in value.items() if k != "markers")
+    markers = value.get("markers")
+    if isinstance(markers, dict):
+        for anim in sk.animations:
+            lst = markers.get(anim.name)
+            if not isinstance(lst, list) or anim.markers:
+                continue
+            for m in lst:
+                t = m.get("time") if isinstance(m, dict) else None
+                if not _is_num(t) or t != t or t in (float("inf"), float("-inf")):
+                    continue
+                name = m.get("name")
+                anim.markers.append((float(t), name if isinstance(name, str) else ""))
+    sk.state_machines = sm
 
 
 def validate(sk):
