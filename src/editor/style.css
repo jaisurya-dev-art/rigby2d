@@ -5912,6 +5912,22 @@ input[type='range'] {
 .sm-props input[type='text'] {
   min-width: 0;
 }
+/* The selection's name and delete, over its sections. */
+.sm-props-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--fg);
+  font-weight: 600;
+}
+.sm-props-title > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Between the graph and the properties: drag to resize. */
 .sm-split {
   position: relative;

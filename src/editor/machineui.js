@@ -1045,10 +1045,16 @@ function transitionProps(app, m, layer, tr) {
   );
   const warn = !tr.conditions?.length && tr.exitTime === undefined ? hint(t('No condition and no exit time: it fires at once.'), { tone: 'warning' }) : null;
   return [
-    section(t('Transition'), fields(...rows), {
-      actions: iconButton('trash-2', { size: 'sm', title: t('Delete transition'), onclick: () => removeSelection(app, m, layer, ui.sel) }),
-    }),
+    // Which transition, and its delete; the conditions come first (what is edited most).
+    h(
+      'div',
+      { class: 'sm-props-title' },
+      uiIcon('arrow-right', 'sm'),
+      h('span', null, `${tr.from === ANY ? t('Any state') : tr.from} → ${tr.to}`),
+      iconButton('trash-2', { size: 'sm', title: t('Delete transition'), onclick: () => removeSelection(app, m, layer, ui.sel) }),
+    ),
     section(t('Conditions'), [conds.length ? conds : hint(t('All must hold. Several transitions between the same states act as “or”.')), addCond, warn]),
+    section(t('Transition'), fields(...rows)),
     actionsSection(app, m, tr, false),
   ];
 }
@@ -1531,7 +1537,7 @@ export function render(app, el) {
   problemsEl.hidden = !ui.problemsOpen;
   if (ui.problemsOpen) problemsEl.replaceChildren(...problemsSection(app, m, report));
   const props = propsColumn(app, m, layer);
-  sideEl.replaceChildren(...props);
+  sideEl.replaceChildren(...props.flat(Infinity).filter(Boolean));
   sideEl.scrollTop = scrolled;
   // A double-click in the graph starts renaming.
   if (ui.focusName) {
