@@ -5863,10 +5863,33 @@ input[type='range'] {
   flex: 1 1 0;
   min-height: 0;
 }
+.sm-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
 .sm-graph {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
+}
+.sm-history {
+  position: relative;
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+.sm-history[hidden] {
+  display: none;
+}
+.sm-history canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+  touch-action: none;
 }
 .sm-canvas {
   position: absolute;
@@ -6035,6 +6058,15 @@ input[type='range'] {
   align-items: center;
   gap: var(--space-1);
 }
+.sm-grow {
+  flex: 1 1 auto;
+}
+.sm-cursor {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
 .sm-live {
   margin: 6px 0;
   padding: 6px 8px;
@@ -6069,7 +6101,7 @@ input[type='range'] {
   color: var(--fg-muted);
   text-align: center;
 }
-.sm-none .sm-graph {
+.sm-none .sm-main {
   display: none;
 }
 .sm-none .sm-side {

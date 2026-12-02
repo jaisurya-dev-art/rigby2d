@@ -5,7 +5,9 @@
 // selected, the problems the runtime would refuse, and, while previewing, what the machine does.
 //
 // Edits go through machineedit.js and app.changed(), so they are undone like any other. The preview
-// (machinepreview.js) runs the machine on the document; App.pose shows its pose while it runs.
+// (machinepreview.js) runs the machine on the document; App.pose shows its pose while it runs. While
+// it runs, the timeline under the graph (machinehistory.js) shows the recorded session: click it to
+// look back at any moment, step it a frame at a time, and save the session to replay or test later.
 
 import { ANY, formatProblems, validateStateMachines } from '../core/machinedata.js';
 import { BlendPad } from './blendpad.js';
@@ -43,7 +45,9 @@ import {
   transitionsFrom,
 } from './machineedit.js';
 import { MachineGraph, arrowText, typeLabel } from './machinegraph.js';
+import { MachineHistory } from './machinehistory.js';
 import { MachinePreview } from './machinepreview.js';
+import * as platform from './platform.js';
 import { button, checkbox, fieldRow, fields, hint, iconButton, section, toggleButton, uiIcon } from './ui.js';
 import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './widgets.js';
 
@@ -57,6 +61,8 @@ let root = null;
 let graph = null;
 let toolbarEl = null;
 let sideEl = null;
+/** The debugger's timeline under the graph (shown while previewing). */
+let history = null;
 let lastApp = null;
 let lastEl = null;
 /** The live parts of the side column, updated every frame while previewing (no rebuild). */
@@ -157,7 +163,8 @@ function ensureRoot(app, el) {
   const canvas = h('canvas', { class: 'sm-canvas', 'aria-label': t('State machine graph') });
   const wrap = h('div', { class: 'sm-graph' }, canvas);
   sideEl = h('div', { class: 'sm-side scroll' });
-  root = h('div', { class: 'sm-root' }, toolbarEl, h('div', { class: 'sm-body' }, wrap, sideEl));
+  history = new MachineHistory({ onSeek: (f) => seek(f) });
+  root = h('div', { class: 'sm-root' }, toolbarEl, h('div', { class: 'sm-body' }, h('div', { class: 'sm-main' }, wrap, history.el), sideEl));
   el.replaceChildren(root);
   graph = new MachineGraph(canvas, graphHandlers(app));
 }
@@ -1108,26 +1115,81 @@ function problemsSection(app, m) {
   );
 }
 
+/** Shows the moment after update `frame` of the recorded session (the preview pauses there). */
+function seek(frame) {
+  if (!preview.on) return;
+  preview.seek(frame);
+  // The panel shows the inputs as they were then, and the buttons for looking back.
+  refresh();
+}
+
+function inputValues(m) {
+  return (m?.inputs ?? []).map((i) => JSON.stringify(preview.get(i.name))).join('|');
+}
+
+async function saveSession(app) {
+  const name = `${preview.machine}.session.json`;
+  const target = await app.guard(() => platform.pickSaveTarget(name, t('State machine session'), 'json', { single: true }));
+  if (!target) return;
+  try {
+    await target.fs.writeText(target.path, `${JSON.stringify(preview.session())}\n`);
+    await target.fs.finish();
+    app.setStatus(t('Session saved: {count} updates', { count: preview.frames }));
+  } catch (e) {
+    app.setStatus(t('Saving the session failed: {error}', { error: e?.message ?? String(e) }));
+  }
+}
+
+async function loadSession(app) {
+  const [file] = (await app.guard(() => platform.pickImportFiles(t('State machine session'), ['json'], false))) ?? [];
+  if (!file || !preview.on) return;
+  let session;
+  try {
+    session = JSON.parse(new TextDecoder().decode(file.bytes));
+  } catch {
+    session = null;
+  }
+  if (session?.machine && session.machine !== preview.machine) {
+    app.setStatus(t("This session is for state machine '{name}'", { name: session.machine }));
+    return;
+  }
+  const r = preview.load(session);
+  if (!r.ok) app.setStatus(t('Not a session this editor can read: {error}', { error: r.error }));
+  else if (r.failed) app.setStatus(t('Session loaded; {count} of its inputs or states are no longer in the machine', { count: r.failed }));
+  else app.setStatus(t('Session loaded: {count} updates', { count: preview.frames }));
+  refresh();
+}
+
 function previewSection(app, m) {
   if (!preview.on || preview.machine !== m.name) return null;
   const status = h('div', { class: 'sm-live' });
   const log = h('div', { class: 'sm-log' });
-  live = { status, log, logCount: -1, values: '' };
+  live = { status, log, logCount: -1, values: '', cursor: h('span', { class: 'sm-dim sm-cursor' }) };
   updateLive();
+  const back = preview.cursor !== null;
   const controls = h(
     'div',
     { class: 'sm-preview-controls' },
     iconButton(preview.paused ? 'play' : 'pause', {
       size: 'sm',
-      title: preview.paused ? t('Resume') : t('Pause'),
+      title: preview.paused ? (back ? t('Resume from here (drops what came after)') : t('Resume')) : t('Pause'),
       onclick: () => {
+        if (preview.paused) preview.goLive();
         preview.paused = !preview.paused;
         refresh();
       },
     }),
+    iconButton('step-back', { size: 'sm', title: t('Previous update'), disabled: !preview.frames || preview.cursor === 0, onclick: () => seek((preview.cursor ?? preview.frames) - 1) }),
+    iconButton('step-forward', { size: 'sm', title: t('Next update'), disabled: !back || preview.cursor >= preview.frames, onclick: () => seek(preview.cursor + 1) }),
+    iconButton('skip-forward', {
+      size: 'sm',
+      title: t('Go to the end'),
+      disabled: !back,
+      onclick: () => seek(preview.frames),
+    }),
     iconButton('rotate-ccw', {
       size: 'sm',
-      title: t('Restart'),
+      title: t('Restart (a new session)'),
       onclick: () => {
         preview.restart();
         refresh();
@@ -1140,9 +1202,13 @@ function previewSection(app, m) {
         preview.speed = v;
       },
     ),
+    h('span', { class: 'sm-grow' }),
+    iconButton('save', { size: 'sm', title: t('Save session…'), disabled: !preview.frames, onclick: () => saveSession(app) }),
+    iconButton('folder-open', { size: 'sm', title: t('Load session…'), onclick: () => loadSession(app) }),
   );
   const err = preview.error ? h('div', { class: 'sm-problem' }, uiIcon('triangle-alert', 'sm'), h('span', null, t('Not running: {problem}', { problem: preview.error[0] }))) : null;
-  return section(t('Preview'), [controls, err, status, log], { id: 'sm-preview' });
+  const note = back ? hint(t('Looking back: set an input or resume to go on from here.')) : null;
+  return section(t('Preview'), [controls, live.cursor, note, err, status, log], { id: 'sm-preview' });
 }
 
 /** Updates the preview's status and log in place (every frame while it runs). */
@@ -1157,10 +1223,18 @@ function updateLive() {
     })
     .join('\n');
   if (live.status.textContent !== text) live.status.textContent = text;
-  if (live.logCount !== preview.logCount) {
-    live.logCount = preview.logCount;
+  const at = preview.cursor ?? preview.frames;
+  const cursor = preview.frames
+    ? `${preview.timeAt(at).toFixed(2)} s · ${t('update {n} of {count}', { n: at, count: preview.frames })}${preview.full ? ` · ${t('recording full')}` : ''}`
+    : '';
+  if (live.cursor.textContent !== cursor) live.cursor.textContent = cursor;
+  // Looking back, the log ends at the moment shown.
+  const logKey = `${preview.logCount}|${preview.cursor}`;
+  if (live.logCount !== logKey) {
+    live.logCount = logKey;
     live.log.replaceChildren(
       ...preview.log
+        .filter((e) => preview.cursor === null || e.time <= preview.time + 1e-9)
         .slice(-14)
         .reverse()
         .map((e) => h('div', { class: `sm-log-${e.kind}` }, h('span', { class: 'sm-dim' }, e.time.toFixed(2)), ' ', e.text)),
@@ -1176,6 +1250,7 @@ export function render(app, el) {
   const { list, m, layer } = current(app);
   if (preview.on && !list.some((x) => x.name === preview.machine)) preview.stop();
   toolbar(app, list, m, layer);
+  showHistory(m);
   live = null;
   pad = null;
   const scrolled = sideEl.scrollTop;
@@ -1214,6 +1289,14 @@ export function render(app, el) {
   sideEl.scrollTop = scrolled;
 }
 
+/** Shows the timeline under the graph while machine `m` is previewed, and redraws it when it changed. */
+function showHistory(m) {
+  if (!history) return;
+  const on = preview.on && !!m && preview.machine === m.name;
+  if (history.el.hidden === on) history.el.hidden = !on;
+  if (on) history.update(preview, (m.layers ?? []).map((l) => l.name));
+}
+
 /**
  * Every frame (main.js): runs the preview and redraws the graph. `visible` is whether the panel is
  * on screen; the preview stops when the panel is closed.
@@ -1234,7 +1317,7 @@ export function tick(app, dt, visible) {
     graph.live = info ? { state: info.state, transition: info.transition, time: info.time } : null;
     updateLive();
     // Input values changed by the machine's own actions (and triggers resetting) show at once.
-    const values = (m.inputs ?? []).map((i) => JSON.stringify(preview.get(i.name))).join('|');
+    const values = inputValues(m);
     if (live && values !== live.values) {
       if (live.values && !widgetState.dragging && !pad?.view.drag && !sideEl.contains(document.activeElement)) refresh();
       else live.values = values;
@@ -1243,6 +1326,7 @@ export function tick(app, dt, visible) {
     graph.live = null;
     graph.dirty = true;
   }
+  showHistory(m);
   // The pad follows the input while previewing (actions and the game may change it too).
   if (pad && pad.running() && !pad.view.drag) {
     const v = preview.get(pad.state.input);

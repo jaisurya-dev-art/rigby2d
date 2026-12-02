@@ -4,7 +4,14 @@
 // world matrices, drawables, draw order, the callbacks in order and each layer's state. The Rust,
 // C++, C# and Python runtimes load the skeleton from the file (as JSON, and as .skel from the
 // base64 copy, which carries the machine in its extension block), replay the script and compare.
+//
 // Usage: node machine.mjs [out.golden.json]
+//
+// A session saved from the editor's state machine debugger (Preview > Save session) becomes a golden
+// file too, so what someone tried in the editor is checked in every runtime:
+//   node machine.mjs --session <skeleton.json> <session.json> [out.golden.json]
+// The skeleton is exported skeleton JSON that holds the machine; the out file defaults to the
+// session's name next to this script (the runtimes' golden tests read every *.golden.json here).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,7 +25,12 @@ const { Pose } = await load('src/core/pose.js');
 const { StateMachine } = await load('src/core/statemachine.js');
 const { machineRigJson } = await load('test/fixtures/machine-rig.js');
 
-const out = process.argv[2] ?? path.join(here, 'machine.golden.json');
+const args = process.argv.slice(2);
+if (args[0] === '--session') {
+  await fromSession(args[1], args[2], args[3]);
+  process.exit(0);
+}
+const out = args[0] ?? path.join(here, 'machine.golden.json');
 
 // ---- The rig: the shared test rig plus a mesh with deform keys and a keyed transform constraint ----
 
@@ -192,10 +204,10 @@ const steps = { 30: 1 / 60, 31: 1 / 60, 64: 0.05, 120: 0.08, 170: 0 };
 
 // ---- Play ----
 
-/** Plays the script on skeleton `sk`; returns the frames. */
-function play(sk) {
+/** Plays `script` on machine `name` of skeleton `sk` (`count` updates); returns the frames. */
+function play(sk, { name, script, dt, steps, count }) {
   const pose = new Pose(sk);
-  const m = new StateMachine(sk, 'hero');
+  const m = new StateMachine(sk, name);
   const log = [];
   m.addListener({
     stateEnter: (l, s) => log.push(`enter ${l}/${s}`),
@@ -205,13 +217,13 @@ function play(sk) {
     event: (l, s, e) => log.push(`event ${l}/${s} ${e.name} ${e.int} ${e.float} ${e.string ?? ''} ${e.loop}`),
   });
   const frames = [];
-  for (let f = 0; f < FRAMES; f++) {
+  for (let f = 0; f < count; f++) {
     for (const [at, op, ...args] of script) {
       if (at !== f) continue;
       const ok = op === 'set' ? m.set(args[0], args[1]) : op === 'fire' ? m.fire(args[0]) : op === 'travel' ? m.travel(args[0], args[1]) : m.setState(args[0], args[1], args[2]);
       if (!ok) throw new Error(`script op failed at frame ${f}: ${op} ${args.join(' ')}`);
     }
-    m.update(steps[f] ?? DT);
+    m.update(steps[f] ?? dt);
     m.apply(pose);
     frames.push({
       world: pose.world.flatMap((w) => [w.a, w.b, w.c, w.d, w.tx, w.ty]),
@@ -229,12 +241,37 @@ function play(sk) {
   return frames;
 }
 
-// The same skeleton as .skel: the machine travels in its extension block.
-const sk = readSkeletonJson(structuredClone(json), 'machine').skeleton;
-const frames = play(sk);
-const bytes = writeSkeletonBinary(writeSkeletonJson(sk, { version: '4.3', binary: true }).json);
-const skel = Buffer.from(bytes).toString('base64');
-// Its numbers are 32-bit floats, so it gets its own frames.
-const skelFrames = play(readSkeletonJson(readSkeletonBinary(bytes), 'machine').skeleton);
-fs.writeFileSync(out, `${JSON.stringify({ machine: 'hero', skeleton: json, skel, dt: DT, steps, script, frames, skelFrames })}\n`);
-console.log(`${out}: ${frames.length} frames, ${frames.reduce((n, f) => n + f.log.length, 0)} callbacks, ${fs.statSync(out).size} bytes`);
+writeGolden(out, json, { name: 'hero', script, dt: DT, steps, count: FRAMES });
+
+/** Records `run` on skeleton JSON `json` (and on its .skel copy) and writes the golden file `file`. */
+function writeGolden(file, json, run) {
+  const sk = readSkeletonJson(structuredClone(json), 'machine').skeleton;
+  const frames = play(sk, run);
+  // The same skeleton as .skel: the machine travels in its extension block.
+  const bytes = writeSkeletonBinary(writeSkeletonJson(sk, { version: '4.3', binary: true }).json);
+  const skel = Buffer.from(bytes).toString('base64');
+  // Its numbers are 32-bit floats, so it gets its own frames.
+  const skelFrames = play(readSkeletonJson(readSkeletonBinary(bytes), 'machine').skeleton, run);
+  const { name, script, dt, steps } = run;
+  fs.writeFileSync(file, `${JSON.stringify({ machine: name, skeleton: json, skel, dt, steps, script, frames, skelFrames })}\n`);
+  console.log(`${file}: ${frames.length} frames, ${frames.reduce((n, f) => n + f.log.length, 0)} callbacks, ${fs.statSync(file).size} bytes`);
+}
+
+/** Turns a debugger session (docs/state-machines-format.md, "Debugger sessions") into a golden file. */
+async function fromSession(skeletonPath, sessionPath, file) {
+  if (!skeletonPath || !sessionPath) throw new Error('usage: node machine.mjs --session <skeleton.json> <session.json> [out.golden.json]');
+  const json = JSON.parse(fs.readFileSync(skeletonPath, 'utf8'));
+  const session = JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
+  if (session.format !== 'rigby2d-machine-session') throw new Error(`${sessionPath}: not a state machine session`);
+  if (!json.stateMachines?.machines?.some((m) => m.name === session.machine)) throw new Error(`${skeletonPath}: no state machine named '${session.machine}'`);
+  // The golden format has one step (the most common) and the updates that differ from it.
+  const counts = new Map();
+  for (const s of session.steps) counts.set(s, (counts.get(s) ?? 0) + 1);
+  const dt = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1 / 60;
+  const steps = {};
+  session.steps.forEach((s, f) => {
+    if (s !== dt) steps[f] = s;
+  });
+  const base = path.basename(sessionPath).replace(/(\.session)?\.json$/i, '');
+  writeGolden(file ?? path.join(here, `${base}.golden.json`), json, { name: session.machine, script: session.script, dt, steps, count: session.steps.length });
+}

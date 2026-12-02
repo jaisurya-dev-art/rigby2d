@@ -442,3 +442,31 @@ know. Bytes after the data that do not start with `RGBY` are an error, as before
   }]
 }
 ```
+
+## Debugger sessions
+
+The editor's debugger records what happens to a machine while it is previewed, and can save it as a
+**session** file. A session is a test: replaying it on any runtime must give the same states, events
+and pose on every update, so the same file can check a game's character and become a golden test of
+the runtimes (`runtimes/rust/rigby-runtime/tests/golden/machine.mjs --session`).
+
+```json
+{
+  "format": "rigby2d-machine-session",
+  "version": 1,
+  "machine": "hero",
+  "steps": [0.016667, 0.016667, 0, 0.033333],
+  "script": [[0, "set", "speed", 0.7], [2, "fire", "jump"], [3, "travel", "base", "fall"]]
+}
+```
+
+- `steps`: the seconds of each `update`, in order. `0` is an update that only takes in what was just
+  set (the preview does this when paused).
+- `script`: operations, each `[update, operation, ...arguments]`, run before update number `update`
+  (counting from 0), in the order listed. Operations are `"set"` (input, value as `set` takes it),
+  `"fire"` (trigger), `"travel"` (layer, state) and `"setState"` (layer, state, duration).
+- To replay: build the machine, then for each update `f`, run the operations for `f`, call
+  `update(steps[f])` and `apply` the pose. `apply` runs on every update, because inertialized
+  transitions and physics depend on the poses applied.
+- A reader refuses a higher `version` than it knows. An operation the machine refuses (an input or
+  state that no longer exists) is reported, and the replay goes on.
