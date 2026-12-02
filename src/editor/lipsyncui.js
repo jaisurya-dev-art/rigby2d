@@ -11,16 +11,9 @@ import { FPS, Mode } from './app.js';
 import { frameLevels, sounds, tracksOf } from './audio.js';
 import * as platform from './platform.js';
 import { transcribe } from './whisper.js';
-import { h } from './widgets.js';
+import { h, select } from './widgets.js';
 import { button, dialog, hint } from './ui.js';
 import { statusMessage, t, tn } from './i18n.js';
-
-const select = (options, value, onchange) =>
-  h(
-    'select',
-    { onchange: (e) => onchange(e.target.value) },
-    options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)),
-  );
 
 /** Languages Whisper is asked to hear (it understands about a hundred; these are the common ones). */
 const LANGUAGES = [

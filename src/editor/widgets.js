@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Small DOM helpers: element builder, draggable number fields and popup menus.
 import { icon } from './icons.js';
+import { closeDropdown } from './dropdown.js';
 
 /** Shared widget state: panels are not rebuilt while a value is being dragged. */
 export const widgetState = { dragging: false };
@@ -127,6 +128,7 @@ export function select(options, value, onChange, { disabled = false, placeholder
 let openMenu = null;
 
 export function closeMenu() {
+  closeDropdown();
   if (openMenu) {
     openMenu.remove();
     openMenu = null;
@@ -195,7 +197,13 @@ export function submenuItem(label, items, { title } = {}) {
     child = h('div', { class: 'popup submenu-popup' }, (typeof items === 'function' ? items() : items).filter(Boolean).map(menuEntry));
     btn.append(child);
     const r = btn.getBoundingClientRect();
-    child.style.left = `${Math.max(0, Math.min(r.right - 2, window.innerWidth - child.offsetWidth - 4))}px`;
+    // Opens to the right of its menu, or to the left when there is no room: never over the menu itself.
+    const menuBox = (btn.closest('.popup') ?? btn).getBoundingClientRect();
+    const w = child.offsetWidth;
+    const right = menuBox.right - 2;
+    const left = menuBox.left - w + 2;
+    const x = right + w <= window.innerWidth - 4 || left < 4 ? Math.min(right, window.innerWidth - w - 4) : left;
+    child.style.left = `${Math.max(0, x)}px`;
     child.style.top = `${Math.max(0, Math.min(r.top - 4, window.innerHeight - child.offsetHeight - 4))}px`;
     // Moving the pointer to a sibling entry closes this submenu.
     const parent = btn.closest('.popup');

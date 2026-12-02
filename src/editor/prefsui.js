@@ -9,7 +9,7 @@ import { PRESETS, newCustom } from './keymap.js';
 import { saveSetting } from './app.js';
 import { WORKSPACES } from './workspaces.js';
 import { PREFS } from './prefs.js';
-import { h } from './widgets.js';
+import { h, select } from './widgets.js';
 import { renderAddonsPage } from './addonui.js';
 import { LANGUAGES, t } from './i18n.js';
 import { icon } from './icons.js';
@@ -28,10 +28,8 @@ export async function applyInterfaceScale(app) {
 /** A labelled row: label and hint on the left, the control on the right. */
 const row = (label, hint, control) => h('div', { class: 'pref-row' }, h('div', null, h('div', { class: 'pref-label' }, t(label)), hint ? h('div', { class: 'pref-hint' }, t(hint)) : null), control);
 
-function choice(options, value, onChange) {
-  const el = h('select', { onchange: (e) => onChange(e.target.value) }, ...options.map(([v, label]) => h('option', { value: v, selected: String(v) === String(value) }, label)));
-  return el;
-}
+/** A choice: the editor's shared dropdown (values come back as strings, as preferences store them). */
+const choice = (options, value, onChange) => select(options, value, (v) => onChange(String(v)));
 
 /** The shortcut set, and Customize… to change any shortcut (the choice updates when it closes). */
 function shortcutControl(app) {

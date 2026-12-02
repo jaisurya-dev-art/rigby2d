@@ -858,9 +858,27 @@ input[type='text'] {
 button {
   cursor: pointer;
 }
-button:hover:not(:disabled),
-select:hover:not(:disabled) {
+/* Selects draw their own arrow; they open as the editor's popup menu (dropdown.js). */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  padding-right: 26px;
+  /* A thin chevron in the theme's muted text colour: two strokes, each in its own small box. */
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - 0.8px), var(--weak) calc(50% - 0.8px), var(--weak) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
+    linear-gradient(135deg, transparent calc(50% - 0.8px), var(--weak) calc(50% - 0.8px), var(--weak) calc(50% + 0.8px), transparent calc(50% + 0.8px));
+  background-position: right 13px center, right 8px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+select[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+button:hover:not(:disabled) {
   background: var(--widget-hover);
+}
+select:hover:not(:disabled) {
+  background-color: var(--widget-hover);
 }
 button:disabled,
 select:disabled,
@@ -1048,6 +1066,25 @@ input[type='color'] {
 }
 .popup .item:hover:not(:disabled) {
   background: var(--selected);
+}
+/* A select's list: as wide as the select, the keyboard (or pointer) row is highlighted. */
+.dropdown-popup {
+  min-width: 0;
+  z-index: 5000;
+}
+.dropdown-popup .item {
+  gap: 0;
+  padding-right: 12px;
+  white-space: nowrap;
+}
+.dropdown-popup .item:hover:not(:disabled) {
+  background: none;
+}
+.dropdown-popup .item.hot:not(:disabled) {
+  background: var(--selected);
+}
+.dropdown-popup .item[aria-selected='true'] {
+  color: var(--text);
 }
 .popup label.item {
   cursor: pointer;
@@ -2770,8 +2807,7 @@ kbd {
 .shortcut-tools-spacer {
   flex: 1;
 }
-.shortcut-tools button,
-.shortcut-base select {
+.shortcut-tools button {
   font-size: 12px;
 }
 .shortcut-flash {
@@ -3599,7 +3635,6 @@ kbd {
 .pref-row {
   padding: 14px 4px;
 }
-.pref-row select,
 .pref-number input {
   height: 30px;
   padding: 0 8px;

@@ -10,19 +10,12 @@ import { Images } from './images.js';
 import * as io from './io.js';
 import * as log from './log.js';
 import * as platform from './platform.js';
-import { h, popupMenu } from './widgets.js';
+import { h, popupMenu, select } from './widgets.js';
 import { button, checkbox, dialog, fieldRow, fields, hint } from './ui.js';
 import { joinStatus, statusMessage, t, tn } from './i18n.js';
 
 /** Replaces the dialog's content; empty parts (null) are left out. */
 const fillWith = (body) => (...children) => body.replaceChildren(...children.filter(Boolean));
-
-const select = (options, value, onchange) =>
-  h(
-    'select',
-    { onchange: (e) => onchange(e.target.value) },
-    options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)),
-  );
 
 /** Alpha of the editor's images, for AutoRig. */
 function alphaOf(app) {
