@@ -1,6 +1,7 @@
 # The runtimes must play every animation like the JavaScript runtime (src/core), frame by frame.
 # Golden files record the JavaScript runtime's output (bone matrices, drawables, draw order, events);
-# the Rust, C++ (Defold) and Python (Ren'Py) runtimes replay them. Besides the checked-in files, golden data is
+# the Rust, C++ (Defold), Python (Ren'Py) and C# (Unity) runtimes replay them, and the Godot node
+# replays the state machine one. Besides the checked-in files, golden data is
 # generated here from every exported demo skeleton, in JSON and binary form.
 name: Runtimes
 
@@ -58,3 +59,30 @@ jobs:
         run: |
           node runtimes/renpy/tests/make_golden.mjs --large "$RUNNER_TEMP/golden-py"
           RIGBY_GOLDEN_DIR="$RUNNER_TEMP/golden-py" python3 -m unittest discover -s runtimes/renpy/tests
+      - name: C# runtime (Unity)
+        # The checked-in golden files (state machines included), with the runners' .NET SDK.
+        run: node runtimes/unity/com.rigby2d.unity/Tests~/run.mjs
+
+  # The Godot node through its own API: the RigbySkeleton2D tests (playback, events, scenes and a
+  # state machine replaying machine.golden.json), in a headless Godot 4.3.
+  godot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: runtimes/rust
+      - run: cargo build --release -p rigby-godot
+        working-directory: runtimes/rust
+      - name: Godot 4.3
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Node tests
+        run: |
+          mkdir -p runtimes/godot/addons/rigby2d/bin
+          cp runtimes/rust/target/release/librigby_godot.so runtimes/godot/addons/rigby2d/bin/
+          "$GODOT" --headless --path runtimes/godot --import || true
+          "$GODOT" --headless --path runtimes/godot --script res://tests/test_runtime.gd

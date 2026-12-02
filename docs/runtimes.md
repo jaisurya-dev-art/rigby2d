@@ -2,8 +2,8 @@
 
 Rigby2D animations play in games and apps through the included runtimes. All of them load skeleton
 `.json` (3.8, 4.2, 4.3) or binary `.skel` (4.2, 4.3) with an `.atlas`, and evaluate meshes, weights, skins,
-image sequences, clipping, IK, transform, path, physics and slider constraints, draw order, events and
-layered tracks with crossfades. They also play [scenes](scenes.md#in-games-and-apps): several
+image sequences, clipping, IK, transform, path, physics and slider constraints, draw order, events,
+layered tracks with crossfades and [state machines](#state-machines). They also play [scenes](scenes.md#in-games-and-apps): several
 characters on a stage with a moving camera and parallax.
 
 <div class="cards engines">
@@ -345,6 +345,42 @@ editor's [lip-sync](lip-sync.md). They blink, can look at the mouse (pupils and
 by frame, so it needs no native library and runs everywhere Ren'Py does. See the
 [Ren'Py guide](https://github.com/jaisurya-dev-art/rigby2d/blob/main/runtimes/renpy/README.md) and
 the demo game in `runtimes/renpy/demo`.
+
+## State machines
+
+A [state machine](state-machines-format.md) made in the editor travels with the skeleton (in the
+`.json`, and in a block of the `.skel`), and every runtime plays it the same way, frame by frame:
+states, 1D and 2D blends, transitions with conditions and exit times, sync markers,
+inertialization, layers with masks and additive layers, travel and actions. Your game only sets
+inputs; the machine picks the animations.
+
+| Engine | Start it | Drive it | Hear from it |
+| --- | --- | --- | --- |
+| JavaScript | `new StateMachine(skeleton, 'hero')`, then `update(dt)` and `apply(pose)` each frame | `set('speed', 3)`, `fire('jump')`, `travel('base', 'aim')`, `setState('base', 'idle', 0.2)` | `addListener({ stateEnter, stateExit, transitionStart, transitionEnd, event })` |
+| Rust | `StateMachine::new(&data, Some("hero"))?` | `set("speed", Value::Number(3.0))`, `fire("jump")` | `drain_events()` |
+| Godot | `state_machine` in the Inspector, or `use_state_machine("hero")` | `set_input("speed", 3.0)`, `fire("jump")`, `travel("base", "aim")` | `state_entered`, `state_exited`, `transition_started`, `transition_ended`; keys as `animation_event` |
+| Unity | *State Machine* in the Inspector, or `UseStateMachine("hero")` | `SetInput("speed", 3f)`, `Fire("jump")`, `Travel("base", "aim")` | `StateEntered`, `StateExited`, `TransitionStarted`, `TransitionEnded`; keys as `AnimationEvent` |
+| Defold | `rigby.use_state_machine(url, "hero")`, or `player:use_state_machine("hero")` | `rigby.set_input(url, "speed", 3)`, `rigby.fire(url, "jump")` | `rigby.on_event`: `state_enter`, `state_exit`, `transition_start`, `transition_end`, `event` |
+| Phaser, PixiJS | `skeleton.useStateMachine('hero')` | `machine.set('speed', 3)`, `machine.fire('jump')` | `'stateEnter'`, `'stateExit'`, `'transitionStart'`, `'transitionEnd'`, `'event'` |
+| Cocos Creator | *State Machine* in the Inspector, or `useStateMachine('hero')` | `machine.set('speed', 3)`, `machine.fire('jump')` | `RigbySkeleton.STATE_ENTER`, `STATE_EXIT`, `TRANSITION_START`, `TRANSITION_END`, `EVENT` |
+| Ren'Py | `Rigby("images/hero", state_machine="hero")` | `$ rigby.set_input("hero", "mood", "happy")`, `$ rigby.fire("hero", "wave")` | `on_event` for event keys |
+| Python, C++, C# | `StateMachine(sk, "hero")` | `set`, `fire`, `travel`, `set_state` | `drain_events()` |
+
+Inputs take a bool, a number (clamped to its range), an enum value's name or a 2D vector; setting
+an input that does not exist, or a value of the wrong kind, returns false and changes nothing.
+Playing an animation (`play`, `set_animation`) hands the skeleton back to the animation tracks.
+
+```js
+const machine = new StateMachine(skeleton, 'hero');
+machine.addListener({ stateEnter: (layer, state) => console.log(layer, state) });
+
+function frame(dt) {
+  machine.set('speed', player.speed);
+  if (jumpPressed) machine.fire('jump');
+  machine.update(dt);
+  machine.apply(pose);
+}
+```
 
 ## Community runtimes
 

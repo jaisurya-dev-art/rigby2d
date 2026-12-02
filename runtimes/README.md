@@ -52,6 +52,12 @@ crossfade with a layered track and a queued animation, skins) and records bone w
 drawables, draw order and events; `tests/golden.rs` replays them in Rust and compares.
 
 - `tests/golden/rigbytron.golden.json` (checked in) covers the Rigbytron demo.
+- `tests/golden/machine.golden.json`, made by `tests/golden/machine.mjs`, drives a state machine
+  that uses every feature (1D and 2D blends, sync markers, inertialization, masked and additive
+  layers, interruptions, travel, set state, actions) with a script of inputs, and records the
+  pose, the callbacks and each layer's state per frame, from both the `.json` and the `.skel`.
+  The Rust, C++, C# and Python runtimes replay it and match within about 1e-15; the Godot tests
+  replay it through the `RigbySkeleton2D` node.
 - `tests/golden/scene.golden.json`, made by `tests/golden/scene.mjs`, plays the demo scene
   (`runtimes/godot/demo/scene`: NILA with hair physics and Rigbytron on a parallax stage) with the
   JavaScript `ScenePlayer` and records the stage, every character and the draw list per frame;
