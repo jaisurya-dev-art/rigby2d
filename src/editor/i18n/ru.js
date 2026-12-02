@@ -2344,4 +2344,6 @@ export default {
   "Atlas options saved: the next export uses them": "Параметры атласа сохранены: они будут использованы при следующем экспорте",
   "Atlas options…": "Параметры атласа…",
   "Page size, image scale, padding, trimming and premultiplied alpha for the JSON and .skel atlas": "Размер страницы, масштаб изображений, отступы, обрезка и премультиплицированная альфа для атласа JSON и .skel",
+  "Hide the Inspector": "Скрыть инспектор",
+  "Show the Inspector": "Показать инспектор",
 };

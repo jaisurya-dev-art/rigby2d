@@ -6167,11 +6167,25 @@ input[type='range'] {
   touch-action: none;
 }
 .sm-side {
+  display: flex;
   flex: none;
+  flex-direction: column;
   width: 300px;
-  overflow-y: auto;
+  min-height: 0;
   background: var(--surface-1);
   font-size: var(--text-sm);
+}
+.sm-side > .sm-props {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sm-side[hidden],
+.sm-split[hidden] {
+  display: none;
+}
+.sm-none .sm-side-head {
+  display: none;
 }
 .sm-side input[type='text'] {
   min-width: 0;

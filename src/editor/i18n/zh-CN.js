@@ -2345,4 +2345,6 @@ export default {
   "Atlas options saved: the next export uses them": "图集选项已保存：下次导出时生效",
   "Atlas options…": "图集选项…",
   "Page size, image scale, padding, trimming and premultiplied alpha for the JSON and .skel atlas": "JSON 和 .skel 图集的页面尺寸、图片缩放、间距、裁剪和预乘 Alpha",
+  "Hide the Inspector": "隐藏检查器",
+  "Show the Inspector": "显示检查器",
 };

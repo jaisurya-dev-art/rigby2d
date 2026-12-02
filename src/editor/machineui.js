@@ -62,7 +62,7 @@ import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './wid
 export const preview = new MachinePreview();
 
 /** What the panel shows: machine (name), layer (index) and the selection in the graph. */
-const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null, problemsOpen: false, logOpen: false, focusName: false };
+const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null, inspectorOpen: globalThis.localStorage?.getItem('rigby.machine.inspector') !== '0', hover: false, problemsOpen: false, logOpen: false, focusName: false };
 
 /** The properties column's width (px), kept on this machine. */
 const SIDE_KEY = 'rigby.machine.sideWidth';
@@ -74,6 +74,9 @@ let root = null;
 let graph = null;
 let toolbarEl = null;
 let sideEl = null;
+/** The Inspector column around `sideEl` (its header and the splitter's width). */
+let sideCol = null;
+let splitEl = null;
 /** The debugger bar under the graph (transport and live status) with the session timeline. */
 let debugEl = null;
 let debugBar = null;
@@ -215,8 +218,10 @@ function ensureRoot(app, el) {
   const wrap = h('div', { class: 'sm-graph' }, canvas, graphHint);
   logEl = h('div', { class: 'sm-log-pop scroll', hidden: true });
   wrap.append(logEl);
-  sideEl = h('div', { class: 'sm-side sm-props scroll' });
-  sideEl.style.width = `${sideWidth()}px`;
+  sideEl = h('div', { class: 'sm-props scroll' });
+  sideCol = h('div', { class: 'sm-side' }, h('div', { class: 'sm-col-head sm-side-head' }, h('span', { class: 'sm-col-title' }, t('Inspector'))), sideEl);
+  sideCol.style.width = `${sideWidth()}px`;
+  splitEl = splitter();
   inputsEl = h('div', { class: 'sm-inputs-col scroll' });
   history = new MachineHistory({ onSeek: (f) => seek(f) });
   debugBar = h('div', { class: 'sm-debug-bar' });
@@ -226,7 +231,7 @@ function ensureRoot(app, el) {
     'div',
     { class: 'sm-root' },
     toolbarEl,
-    h('div', { class: 'sm-body' }, inputsEl, h('div', { class: 'sm-main' }, wrap, debugEl), splitter(), sideEl),
+    h('div', { class: 'sm-body' }, inputsEl, h('div', { class: 'sm-main' }, wrap, debugEl), splitEl, sideCol),
     problemsEl,
   );
   el.replaceChildren(root);
@@ -242,12 +247,42 @@ function ensureRoot(app, el) {
     },
     true,
   );
+  // T and N show and hide the Inputs and the Inspector while the pointer is over the panel (as in Blender).
+  root.addEventListener('pointerenter', () => (ui.hover = true));
+  root.addEventListener('pointerleave', () => (ui.hover = false));
+  if (!shortcutsInstalled) {
+    shortcutsInstalled = true;
+    window.addEventListener('keydown', onColumnKey, true);
+  }
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && ui.problemsOpen) {
       ui.problemsOpen = false;
       refresh();
     }
   });
+}
+
+let shortcutsInstalled = false;
+
+/** Shows or hides the Inputs (left) or the Inspector (right). */
+function toggleColumn(which) {
+  if (which === 'inputs') ui.inputsOpen = !ui.inputsOpen;
+  else {
+    ui.inspectorOpen = !ui.inspectorOpen;
+    globalThis.localStorage?.setItem('rigby.machine.inspector', ui.inspectorOpen ? '1' : '0');
+  }
+  refresh();
+}
+
+function onColumnKey(e) {
+  if (!ui.hover || !root?.isConnected || root.classList.contains('sm-none') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+  const key = e.key.toLowerCase();
+  if (key !== 't' && key !== 'n') return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  toggleColumn(key === 't' ? 'inputs' : 'inspector');
 }
 
 function sideWidth() {
@@ -260,14 +295,14 @@ function splitter() {
   const el = h('div', { class: 'sm-split', title: t('Drag to resize · double-click to reset') });
   const set = (w, keep) => {
     const width = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
-    sideEl.style.width = `${width}px`;
+    sideCol.style.width = `${width}px`;
     if (keep) globalThis.localStorage?.setItem(SIDE_KEY, String(width));
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     const x0 = e.clientX;
-    const w0 = sideEl.getBoundingClientRect().width;
+    const w0 = sideCol.getBoundingClientRect().width;
     el.setPointerCapture(e.pointerId);
     el.classList.add('active');
     const move = (ev) => set(w0 - (ev.clientX - x0), false);
@@ -454,10 +489,8 @@ function toolbar(app, list, m, layer, report) {
         size: 'sm',
         active: ui.inputsOpen,
         title: ui.inputsOpen ? t('Hide the inputs') : t('Show the inputs ({count})', { count: (m.inputs ?? []).length }),
-        onclick: () => {
-          ui.inputsOpen = !ui.inputsOpen;
-          refresh();
-        },
+        shortcut: 'T',
+        onclick: () => toggleColumn('inputs'),
       }),
     );
   }
@@ -559,6 +592,14 @@ function toolbar(app, list, m, layer, report) {
         icon: preview.on ? 'pause' : 'play',
         title: t('Run the state machine in the viewport and set its inputs here'),
       }),
+      h('span', { class: 'sm-sep' }),
+      iconButton(ui.inspectorOpen ? 'panel-right-close' : 'panel-right-open', {
+        size: 'sm',
+        active: ui.inspectorOpen,
+        title: ui.inspectorOpen ? t('Hide the Inspector') : t('Show the Inspector'),
+        shortcut: 'N',
+        onclick: () => toggleColumn('inspector'),
+      }),
     );
   }
   toolbarEl.replaceChildren(...items);
@@ -649,16 +690,8 @@ function inputsSection(app, m) {
       );
     },
   });
-  const close = iconButton('panel-left-close', {
-    size: 'sm',
-    title: t('Hide the inputs'),
-    onclick: () => {
-      ui.inputsOpen = false;
-      refresh();
-    },
-  });
   return [
-    h('div', { class: 'sm-col-head' }, h('span', { class: 'sm-col-title' }, t('Inputs')), add, close),
+    h('div', { class: 'sm-col-head' }, h('span', { class: 'sm-col-title' }, t('Inputs')), add),
     rows.length ? h('div', { class: 'sm-input-list' }, rows) : hint(t('Inputs are what the game sets: speed, grounded, jump…')),
     isLive ? hint(t('While previewing, these drive the machine.')) : null,
   ].filter(Boolean);
@@ -1494,6 +1527,9 @@ export function render(app, el) {
   root.classList.toggle('sm-none', !m || !layer);
   if (ui.inputsOpen === null && root.clientWidth) ui.inputsOpen = root.clientWidth >= INPUTS_MIN_WIDTH;
   inputsEl.hidden = !m || !layer || !ui.inputsOpen;
+  const inspector = !m || !layer || ui.inspectorOpen;
+  sideCol.hidden = !inspector;
+  splitEl.hidden = !inspector;
   if (!m || !layer) {
     graph.show(null, '', null);
     problemsEl.hidden = true;
