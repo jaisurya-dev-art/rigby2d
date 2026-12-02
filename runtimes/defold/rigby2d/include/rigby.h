@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Rigby2D runtime in C++: loads skeleton JSON (3.8, 4.x) and binary .skel (4.3) exports with their
 // .atlas, and evaluates poses, IK, transform, path, physics and slider constraints, image sequences,
-// clipping and animation playback with tracks, crossfades, queues and events.
+// clipping, animation playback with tracks, crossfades, queues and events, and state machines.
 //
 // A port of the Rust runtime (runtimes/rust/rigby-runtime), which is a port of the JavaScript one
 // (src/core): it must match them frame by frame (see runtimes/defold/test/golden.cpp). C++11 with
@@ -18,6 +18,7 @@
 #ifndef RIGBY_RUNTIME_H
 #define RIGBY_RUNTIME_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -442,6 +443,12 @@ struct DrawOrderKey {
     std::vector<std::pair<size_t, int64_t> > offsets;
 };
 
+/// A named point on an animation's timeline (sync markers).
+struct Marker {
+    double time;
+    std::string name;
+};
+
 struct Animation {
     std::string name;
     double duration;
@@ -455,6 +462,8 @@ struct Animation {
     std::vector<ConstraintTimeline> constraints;
     /// True when the file has transform, path, physics or slider keys (gates their sampling).
     bool has_constraint_keys;
+    /// Timeline markers (stored in the state machine block), for sync markers.
+    std::vector<Marker> markers;
     Animation() : duration(0), has_constraint_keys(false) {}
 };
 
@@ -472,6 +481,8 @@ struct SkeletonData {
     std::unordered_map<std::string, NameId> name_ids;
     /// Format warnings found while reading.
     std::vector<std::string> warnings;
+    /// The `stateMachines` block as stored (see StateMachine), without `markers`.
+    Opt<Json> state_machines;
 
     NameId intern(const std::string& name);
     const std::string& name(NameId id) const { return names[(size_t)id]; }
@@ -613,6 +624,9 @@ public:
     void reset_physics();
     /// Applies animation `anim` at `time` on top of the current pose, blended by `alpha`.
     void apply(const SkeletonData& sk, size_t anim, double time, double alpha);
+    /// As apply; with `add`, bone keys and mesh deform add their change from the setup pose
+    /// (state machine additive layers).
+    void apply_mode(const SkeletonData& sk, size_t anim, double time, double alpha, bool add);
     /// Recomputes world transforms from local transforms, then applies constraints in order.
     void update_world(const SkeletonData& sk);
     /// Sets the world transforms of some bones, moving their descendants along.
@@ -830,6 +844,368 @@ private:
     void advance(const SkeletonData& sk, TrackEntry& entry, double dt);
     void fire_events(const SkeletonData& sk, const TrackEntry& entry);
 };
+
+// ---- state machines -------------------------------------------------------------------------------
+//
+// docs/state-machines-format.md. A port of src/core/statemachine.js (and of the Rust runtime's
+// machine.rs) that must match it frame by frame:
+//
+//   rigby::StateMachine machine;
+//   machine.init(data, "hero", err);
+//   machine.set("speed", rigby::MachineValue::number(0.7));
+//   machine.fire("jump");
+//   machine.update(data, 1.0 / 60.0);
+//   machine.apply(data, pose);
+//   std::vector<rigby::MachineEvent> events = machine.drain_events();
+
+/// The newest state machine format version this runtime reads.
+extern const double MACHINE_VERSION;
+
+typedef std::array<double, 2> Point2;
+
+/// A freeform 2D blend's triangles and hull edges (point indices).
+struct BlendTriangulation {
+    std::vector<std::array<size_t, 3> > triangles;
+    std::vector<std::array<size_t, 2> > edges;
+};
+
+/// Triangulates blend points in a fixed order with fixed tolerances (see the format doc).
+BlendTriangulation blend_triangulate(const std::vector<Point2>& pts);
+/// Freeform weights for input (x, y): barycentric inside, nearest hull edge outside.
+void freeform_weights(const std::vector<Point2>& pts, const BlendTriangulation& prep, double x, double y, std::vector<double>& out);
+
+struct BlendDirection {
+    size_t index;
+    double angle, radius;
+};
+
+/// A directional blend: the origin point (the first at [0, 0], or NONE) and the others by angle.
+struct BlendDirections {
+    int origin;
+    std::vector<BlendDirection> dirs;
+    BlendDirections() : origin(NONE) {}
+};
+
+BlendDirections blend_directions(const std::vector<Point2>& pts);
+void directional_weights(const BlendDirections& prep, double x, double y, std::vector<double>& out);
+
+/// The animatable part of a pose: what a state machine layer reads and writes.
+struct PoseFrame {
+    std::vector<Transform> local;
+    std::vector<Inherit> inherit;
+    std::vector<NameId> attachment;
+    std::vector<Rgba> color;
+    std::vector<DarkRgb> dark;
+    std::vector<size_t> draw_order;
+    std::vector<int64_t> sequence;
+    std::map<std::pair<size_t, NameId>, std::vector<double> > deform;
+    std::vector<IkState> ik;
+    std::vector<ConstraintState> constraint_state;
+
+    void copy_pose(const Pose& src);
+    /// Writes this frame into `pose`.
+    void restore(Pose& pose) const;
+};
+
+/// A layer's mask, compiled: weights by bone and slot, and by constraint name.
+struct LayerMask {
+    double def;
+    std::vector<double> bones, slots;
+    std::vector<std::pair<std::string, double> > constraints;
+    LayerMask() : def(1) {}
+    double named(const std::string& name) const;
+};
+
+/// Accumulates a layer's result R = B + sum(w * (P - B)); discrete values from the heaviest P.
+struct PoseMix {
+    PoseFrame base, result;
+    double best;
+    PoseMix() : best(0) {}
+    /// Starts from the pose below the layer.
+    void begin(const Pose& pose);
+    /// Adds `w * (src - B)`.
+    void add(const Pose& src, double w);
+    void add(const PoseFrame& src, double w);
+    /// Moves `pose` from B toward R by `weight` times each value's mask weight.
+    void write(Pose& pose, const SkeletonData& sk, double weight, const LayerMask* mask) const;
+};
+
+/// Inertialization: the gap between the pose a layer had shown and the target fades out along a
+/// quintic.
+class Inertia {
+public:
+    /// `target`: the layer's result from the target alone, at the start. `prev`, `prev2`: the
+    /// layer's last two results (null when none), `dt` the seconds between them, `t1` the duration.
+    static Inertia begin(const PoseFrame& target, const PoseFrame* prev, const PoseFrame* prev2, double dt, double t1);
+    /// Adds the offsets at time `t` to `frame` (the target's result now).
+    void apply(PoseFrame& frame, double t) const;
+
+    struct Layout {
+        size_t bones, slots, ik, constraints, count;
+        std::vector<bool> dark;
+        std::vector<std::pair<std::pair<size_t, NameId>, size_t> > deform;
+        Layout() : bones(0), slots(0), ik(0), constraints(0), count(0) {}
+    };
+
+private:
+    Layout layout_;
+    std::vector<std::array<double, 8> > coef_;
+    double offset(size_t i, double t) const;
+};
+
+enum InputKind { InputBool, InputNumber, InputTrigger, InputEnum, InputVector2 };
+
+struct InputData {
+    std::string name;
+    InputKind kind;
+    /// The first value slot (a vector2 owns two: x, then y).
+    size_t slot;
+    double min, max;
+    std::vector<std::string> values;
+    std::vector<double> def;
+};
+
+enum StateKind { StateAnimation, StateBlend1d, StateBlend2d, StateDirect, StateEmpty };
+enum SyncMode { SyncNormalized, SyncMarkers, SyncNone };
+
+struct PointData {
+    size_t animation;
+    /// 1D position.
+    double at;
+    /// 2D position.
+    Point2 at2;
+    /// A direct blend's weight input.
+    size_t input;
+};
+
+struct MachineAction {
+    enum Kind { SetInput, Fire, Emit } kind;
+    size_t input;
+    std::vector<double> value;
+    std::string name;
+    Opt<int64_t> int_value;
+    Opt<double> float_value;
+    Opt<std::string> string;
+};
+
+struct StateData {
+    std::string name;
+    size_t index;
+    StateKind kind;
+    int group;
+    /// The groups containing the state, outermost first.
+    std::vector<size_t> groups;
+    double speed;
+    int speed_input;
+    bool looping;
+    int animation;
+    int input;
+    std::vector<PointData> points;
+    SyncMode sync;
+    bool directional;
+    std::vector<Point2> at;
+    BlendTriangulation triangulation;
+    BlendDirections directions;
+    std::vector<MachineAction> enter, exit;
+    std::vector<size_t> transitions;
+};
+
+struct GroupData {
+    std::string name;
+    int parent;
+    size_t entry;
+    std::vector<size_t> transitions;
+};
+
+enum InterruptMode { InterruptNone, InterruptSource, InterruptTarget, InterruptSourceThenTarget, InterruptTargetThenSource };
+
+struct MachineCondition {
+    /// 0: the value (or x), 1: y, 2: length.
+    int component;
+    size_t slot;
+    int op;
+    double value;
+};
+
+struct TransitionData {
+    /// Index in the layer's list (-1 for set_state).
+    long index;
+    /// -1 any, else a group (from_group) or a state.
+    int from;
+    bool from_group;
+    size_t to;
+    std::vector<MachineCondition> conditions;
+    Opt<double> exit_time;
+    double duration;
+    bool normalized_duration;
+    double offset;
+    Curve curve;
+    bool smooth, inertialize, sync_markers;
+    InterruptMode interrupt;
+    bool ordered, self;
+    std::vector<MachineAction> actions;
+    TransitionData()
+        : index(-1), from(-1), from_group(false), to(0), duration(0), normalized_duration(false), offset(0), smooth(false), inertialize(false),
+          sync_markers(false), interrupt(InterruptNone), ordered(true), self(true) {}
+};
+
+struct LayerData {
+    std::string name;
+    bool additive;
+    double weight;
+    int weight_input;
+    bool has_mask;
+    LayerMask mask;
+    size_t entry;
+    std::vector<StateData> states;
+    std::vector<GroupData> groups;
+    std::vector<TransitionData> transitions;
+    std::vector<size_t> any;
+};
+
+/// A compiled machine (shared by every character that plays it).
+struct MachineData {
+    std::string name;
+    std::vector<InputData> inputs;
+    size_t slots;
+    std::vector<LayerData> layers;
+};
+
+/// Names of the machines stored with the skeleton.
+std::vector<std::string> machine_names(const SkeletonData& sk);
+/// Compiles machine `name` (the first when empty) of the skeleton; false with `err` on failure.
+bool compile_machine(const SkeletonData& sk, const std::string& name, MachineData& out, std::string& err);
+
+/// An input value as StateMachine::set takes it and get gives it.
+struct MachineValue {
+    enum Kind { Bool, Number, Enum, Vector } kind;
+    bool b;
+    double n;
+    std::string s;
+    double v[2];
+    MachineValue() : kind(Number), b(false), n(0) { v[0] = v[1] = 0; }
+    static MachineValue boolean(bool x) { MachineValue m; m.kind = Bool; m.b = x; return m; }
+    static MachineValue number(double x) { MachineValue m; m.kind = Number; m.n = x; return m; }
+    static MachineValue enumeration(const std::string& x) { MachineValue m; m.kind = Enum; m.s = x; return m; }
+    static MachineValue vector(double x, double y) { MachineValue m; m.kind = Vector; m.v[0] = x; m.v[1] = y; return m; }
+};
+
+/// What a state machine reports, in order. Layers and states are indices (MachineData has names).
+struct MachineEvent {
+    enum Kind { StateEnter, StateExit, TransitionStart, TransitionEnd, Keyed } kind;
+    size_t layer;
+    /// StateEnter, StateExit, Keyed.
+    size_t state;
+    /// TransitionStart, TransitionEnd.
+    size_t from, to;
+    /// Keyed: an event key of the playing animation, or an event action.
+    Event event;
+};
+
+/// One character's state machine.
+class StateMachine {
+public:
+    std::shared_ptr<const MachineData> data;
+    /// Seconds since the last apply, simulated by physics constraints then.
+    double physics_delta;
+
+    StateMachine() : physics_delta(0), updates_(0), inertial_(false), started_(false) {}
+    /// The machine `name` (the first when empty) of the skeleton; false with `err` on failure.
+    bool init(const SkeletonData& sk, const std::string& name, std::string& err);
+    /// A machine from compiled data.
+    void init(const SkeletonData& sk, std::shared_ptr<const MachineData> data);
+    /// Back to the start: default inputs, every layer at its entry (entered on the next update).
+    void reset();
+    /// Takes the events reported since the last call.
+    std::vector<MachineEvent> drain_events();
+    /// Sets an input. False, changing nothing, for an unknown input or a value of the wrong kind.
+    /// A trigger takes boolean(true) (the same as fire).
+    bool set(const std::string& name, const MachineValue& value);
+    /// An input's value (a trigger: whether it is set); false if unknown.
+    bool get(const std::string& name, MachineValue& out) const;
+    /// Fires a trigger: it stays set until the end of the next update. False if not a trigger.
+    bool fire(const std::string& name);
+    /// Index of a layer by name, or NONE.
+    int layer_index(const std::string& name) const;
+    /// Name of a layer's current state (the target while a transition blends).
+    const std::string* current_state(size_t layer) const;
+    /// The transition blending on a layer: from, to and progress 0..1. False when none.
+    bool transition_of(size_t layer, std::string& from, std::string& to, double& progress) const;
+    /// Advances by `dt` seconds: plays states, fires events and takes transitions.
+    void update(const SkeletonData& sk, double dt);
+    /// Walks a layer to `state` (a state or group name) along the fewest transitions, ignoring
+    /// their conditions. False, changing nothing, when there is no path.
+    bool travel(const std::string& layer, const std::string& state);
+    /// Switches a layer to `state` (a state or group name) now: a cut, or a crossfade over
+    /// `duration` seconds. Cancels a travel. False for an unknown layer or state.
+    bool set_state(const SkeletonData& sk, const std::string& layer, const std::string& state, double duration);
+    /// Resets `pose` to the setup pose, applies every layer in order and updates world transforms.
+    /// Call after update.
+    void apply(const SkeletonData& sk, Pose& pose);
+
+private:
+    struct Track {
+        size_t state;
+        double time, last_time, phase, last_phase, n0, n1;
+        std::vector<double> point_times, last_point_times, weights;
+        bool fresh;
+    };
+    struct Active {
+        TransitionData tr;
+        Track source;
+        size_t source_state;
+        double elapsed, duration;
+        bool frozen;
+        std::unique_ptr<PoseFrame> frame;
+        std::unique_ptr<Inertia> inertia;
+    };
+    struct Layer {
+        std::unique_ptr<Track> current;
+        std::unique_ptr<Active> transition;
+        std::unique_ptr<PoseFrame> result, prev_result;
+        double result_dt;
+        std::vector<size_t> travel;
+        Layer() : result_dt(0) {}
+    };
+    std::vector<double> values_, trigger_stamp_;
+    double updates_;
+    PoseMix mix_;
+    bool inertial_;
+    std::vector<std::vector<Marker> > markers_;
+    std::vector<double> durations_;
+    std::vector<Layer> layers_;
+    bool started_;
+    std::vector<MachineEvent> events_;
+
+    int input_index(const std::string& name) const;
+    double layer_weight(size_t layer) const;
+    void notify_state(MachineEvent::Kind kind, size_t layer, size_t state);
+    void notify_transition(MachineEvent::Kind kind, size_t layer, size_t from, size_t to);
+    void notify_event(size_t layer, size_t state, const Event& e);
+    Track new_track(size_t layer, size_t state) const;
+    void enter(const SkeletonData& sk, size_t layer, size_t state, double offset);
+    void exit(const SkeletonData& sk, size_t layer, size_t state);
+    int choose(size_t layer) const;
+    int check(size_t layer, const std::vector<size_t>& list, const Track& track, size_t limit) const;
+    bool can_take(const TransitionData& tr, size_t current, const Track& track, const LayerData& d) const;
+    void take(const SkeletonData& sk, size_t layer, const TransitionData& tr);
+    void run_actions(const SkeletonData& sk, const std::vector<MachineAction>& actions, size_t layer, size_t state);
+    void contribute(const SkeletonData& sk, size_t layer, Pose& pose, const Track& track, double a, bool additive);
+    void weigh(size_t layer, Track& track) const;
+    void seek(size_t layer, Track& track, double n) const;
+    double speed_of(const StateData& st) const;
+    void advance(size_t layer, Track& track, double dt) const;
+    double track_length(size_t layer, const Track& track) const;
+    bool leader_of(size_t layer, const Track& track, size_t& animation, double& time, int& point) const;
+    bool marker_phase(size_t animation, double time, bool looping, const std::string*& name, double& f) const;
+    bool marker_time(size_t animation, const std::string& name, double f, bool looping, double& out) const;
+    void sync_to_markers(size_t layer, const Track& from, Track& track) const;
+    void align_points(size_t layer, Track& track) const;
+    void fire_events(const SkeletonData& sk, size_t layer, Track& track);
+};
+
+/// 1D blend weights for input `x` over points sorted by `at`.
+void blend1d_weights(const std::vector<PointData>& points, double x, std::vector<double>& out);
 
 // ---- scenes ---------------------------------------------------------------------------------------
 

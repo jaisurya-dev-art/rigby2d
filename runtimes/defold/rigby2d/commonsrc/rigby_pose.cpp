@@ -476,6 +476,11 @@ void Pose::apply(const SkeletonData& sk, size_t anim, double time, double alpha)
     apply_animation(sk, sk.animations[anim], time, alpha);
 }
 
+void Pose::apply_mode(const SkeletonData& sk, size_t anim, double time, double alpha, bool add) {
+    if (anim >= sk.animations.size()) return;
+    apply_animation(sk, sk.animations[anim], time, alpha, add);
+}
+
 /// Adds a bone timeline's change from the setup pose (times `alpha`) to local transform `l`:
 /// offsets for rotation, translation and shear, a factor for scale (as Spine's additive blend).
 static void add_bone_keys(const std::vector<Key>* c, const Transform& setup, Transform& l, double time, double alpha) {

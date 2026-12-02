@@ -207,6 +207,161 @@ static std::pair<double, size_t> world_error(const Pose& pose, const Json& expec
     return worst;
 }
 
+static std::vector<uint8_t> base64(const std::string& text) {
+    std::vector<uint8_t> out;
+    uint32_t acc = 0;
+    int bits = 0;
+    for (char ch : text) {
+        int v;
+        if (ch >= 'A' && ch <= 'Z') v = ch - 'A';
+        else if (ch >= 'a' && ch <= 'z') v = ch - 'a' + 26;
+        else if (ch >= '0' && ch <= '9') v = ch - '0' + 52;
+        else if (ch == '+') v = 62;
+        else if (ch == '/') v = 63;
+        else continue;
+        acc = (acc << 6) | (uint32_t)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out.push_back((uint8_t)(acc >> bits));
+        }
+    }
+    return out;
+}
+
+/// Replays machine.mjs's script, comparing every frame with `frames`.
+static std::vector<std::string> replay_machine(const SkeletonData& sk, const Json& golden, const Json& frames, const std::string& label) {
+    std::vector<std::string> problems;
+    StateMachine machine;
+    std::string err;
+    if (!machine.init(sk, golden.str_or("machine", ""), err)) return {label + ": " + err};
+    const MachineData& data = *machine.data;
+    Pose pose(sk);
+    double dt = golden.num("dt", DT);
+    Worst worst;
+    for (size_t f = 0; f < frames.arr.size(); f++) {
+        const Json& expected = frames.arr[f];
+        for (const Json& op : golden.get("script").arr) {
+            if (as_f64(op.arr[0]) != (double)f) continue;
+            const std::string& name = op.arr[2].s;
+            const std::string& kind = op.arr[1].s;
+            bool ok;
+            if (kind == "set") {
+                const Json& v = op.arr[3];
+                MachineValue value;
+                if (v.type == Json::JBool) value = MachineValue::boolean(v.b);
+                else if (v.is_num()) value = MachineValue::number(v.n);
+                else if (v.is_str()) value = MachineValue::enumeration(v.s);
+                else value = MachineValue::vector(as_f64(v.arr[0]), as_f64(v.arr[1]));
+                ok = machine.set(name, value);
+            } else if (kind == "fire") {
+                ok = machine.fire(name);
+            } else if (kind == "travel") {
+                ok = machine.travel(name, op.arr[3].s);
+            } else {
+                ok = machine.set_state(sk, name, op.arr[3].s, op.arr.size() > 4 ? as_f64(op.arr[4]) : 0.0);
+            }
+            if (!ok) problems.push_back(label + ": script op failed at frame " + std::to_string(f));
+        }
+        const Json& step = golden.get("steps").get(std::to_string(f));
+        machine.update(sk, step.is_num() ? step.n : dt);
+        machine.apply(sk, pose);
+        char at[256];
+        snprintf(at, sizeof at, "%s frame %lu", label.c_str(), (unsigned long)f);
+        std::vector<std::string> log;
+        for (const MachineEvent& e : machine.drain_events()) {
+            const LayerData& l = data.layers[e.layer];
+            switch (e.kind) {
+                case MachineEvent::StateEnter: log.push_back("enter " + l.name + "/" + l.states[e.state].name); break;
+                case MachineEvent::StateExit: log.push_back("exit " + l.name + "/" + l.states[e.state].name); break;
+                case MachineEvent::TransitionStart: log.push_back("start " + l.name + " " + l.states[e.from].name + ">" + l.states[e.to].name); break;
+                case MachineEvent::TransitionEnd: log.push_back("end " + l.name + " " + l.states[e.from].name + ">" + l.states[e.to].name); break;
+                case MachineEvent::Keyed:
+                    log.push_back("event " + l.name + "/" + l.states[e.state].name + " " + e.event.name + " " + std::to_string(e.event.int_value) + " " +
+                                  js_number(e.event.float_value) + " " + e.event.string.value_or("") + " " + std::to_string(e.event.loop_index));
+                    break;
+            }
+        }
+        std::vector<std::string> expected_log;
+        for (const Json& v : expected.get("log").arr) expected_log.push_back(v.is_str() ? v.s : "");
+        if (log != expected_log) {
+            std::string got, want;
+            for (auto& s : log) got += "'" + s + "' ";
+            for (auto& s : expected_log) want += "'" + s + "' ";
+            problems.push_back(std::string(at) + ": callbacks [" + got + "], expected [" + want + "]");
+        }
+        const std::vector<Json>& states = expected.get("states").arr;
+        for (size_t l = 0; l < states.size(); l++) {
+            std::string want = states[l].is_str() ? states[l].s : "";
+            std::vector<std::string> parts;
+            std::istringstream in(want);
+            for (std::string w; in >> w;) parts.push_back(w);
+            const std::string* cur = machine.current_state(l);
+            std::string state = cur ? *cur : "";
+            std::string from, to;
+            double progress;
+            bool ok;
+            if (!machine.transition_of(l, from, to, progress)) ok = parts.size() == 1 && parts[0] == state;
+            else ok = parts.size() == 3 && parts[0] == state && parts[1] == from + ">" + to && std::fabs(strtod(parts[2].c_str(), 0) - progress) < 1e-9;
+            if (!ok) problems.push_back(std::string(at) + ": layer " + std::to_string(l) + " is '" + state + "', expected '" + want + "'");
+        }
+        const std::vector<Json>& world = expected.get("world").arr;
+        for (size_t b = 0; b < pose.world.size(); b++) {
+            const Affine& m = pose.world[b];
+            double vals[6] = {m.a, m.b, m.c, m.d, m.tx, m.ty};
+            for (size_t k = 0; k < 6; k++) {
+                double js = b * 6 + k < world.size() ? as_f64(world[b * 6 + k]) : NAN;
+                double e = close_err(vals[k], js, 1.0);
+                if (e > worst.world) {
+                    worst.world = e;
+                    char buf[320];
+                    snprintf(buf, sizeof buf, "%s, bone %s value %lu: c++ %.17g js %.17g", at, sk.bones[b].name.c_str(), (unsigned long)k, vals[k], js);
+                    worst.at = buf;
+                }
+            }
+        }
+        const std::vector<Json>& order = expected.get("drawOrder").arr;
+        bool same_order = order.size() == pose.draw_order.size();
+        for (size_t k = 0; same_order && k < order.size(); k++)
+            if ((size_t)as_f64(order[k]) != pose.draw_order[k]) same_order = false;
+        if (!same_order) problems.push_back(std::string(at) + ": draw order differs");
+        std::vector<Quad> quads = pose.quads(sk);
+        const std::vector<Json>& expected_quads = expected.get("quads").arr;
+        if (quads.size() != expected_quads.size()) {
+            problems.push_back(std::string(at) + ": " + std::to_string(quads.size()) + " drawables, expected " + std::to_string(expected_quads.size()));
+            continue;
+        }
+        for (size_t q = 0; q < quads.size(); q++) {
+            const Quad& quad = quads[q];
+            const Json& e = expected_quads[q];
+            if (quad.slot != (size_t)e.num("slot", -1.0) || sk.name(quad.image) != e.str_or("image", "")) {
+                problems.push_back(std::string(at) + ": slot " + sk.slots[quad.slot].name + " shows '" + sk.name(quad.image) + "', expected '" + e.str_or("image", "") + "'");
+                continue;
+            }
+            const std::vector<Json>& pos = e.get("positions").arr;
+            if (pos.size() != quad.positions.size()) {
+                problems.push_back(std::string(at) + ": slot " + sk.slots[quad.slot].name + " has a different vertex count");
+                continue;
+            }
+            for (size_t k = 0; k < pos.size(); k++) worst.positions = std::max(worst.positions, close_err(quad.positions[k], as_f64(pos[k]), 1.0));
+            const std::vector<Json>& col = e.get("color").arr;
+            for (size_t k = 0; k < 4; k++) worst.color = std::max(worst.color, close_err(quad.color[k], k < col.size() ? as_f64(col[k]) : NAN, 1.0));
+        }
+    }
+    printf("%s: max relative error world %.2e, positions %.2e, color %.2e\n", label.c_str(), worst.world, worst.positions, worst.color);
+    if (worst.world > 1e-9) {
+        char buf[512];
+        snprintf(buf, sizeof buf, "%s: world error %.2e at %s", label.c_str(), worst.world, worst.at.c_str());
+        problems.push_back(buf);
+    }
+    if (worst.positions > 1e-9 || worst.color > 1e-9) {
+        char buf[256];
+        snprintf(buf, sizeof buf, "%s: drawable error positions %.2e, color %.2e", label.c_str(), worst.positions, worst.color);
+        problems.push_back(buf);
+    }
+    return problems;
+}
+
 struct SceneDir {
     fs::path dir;
 };
@@ -237,10 +392,29 @@ int main(int argc, char** argv) {
         return 1;
     }
     std::vector<std::string> failures;
-    int skeletons = 0, scenes = 0;
+    int skeletons = 0, scenes = 0, machines = 0;
     for (const fs::path& file : files) {
         Json golden = read_json(file);
         std::string label = golden.str_or("label", "?");
+        if (golden.has("machine")) {
+            machines++;
+            label = file.filename().string();
+            SkeletonData json_sk, skel_sk;
+            std::string err;
+            std::vector<std::string> problems;
+            if (!read_skeleton_json(golden.get("skeleton"), json_sk, err)) problems.push_back(label + ": load failed: " + err);
+            else problems = replay_machine(json_sk, golden, golden.get("frames"), label + " (json)");
+            std::vector<uint8_t> skel = base64(golden.str_or("skel", ""));
+            if (!load_skeleton(skel.data(), skel.size(), skel_sk, err)) {
+                problems.push_back(label + ": .skel load failed: " + err);
+            } else {
+                std::vector<std::string> p = replay_machine(skel_sk, golden, golden.get("skelFrames"), label + " (skel)");
+                problems.insert(problems.end(), p.begin(), p.end());
+            }
+            for (size_t i = 0; i < problems.size() && i < 12; i++) failures.push_back(problems[i]);
+            if (problems.size() > 12) failures.push_back(label + ": ... more problems");
+            continue;
+        }
         if (golden.has("scene")) {
             scenes++;
             fs::path manifest = root / golden.str_or("scene", "");
@@ -360,7 +534,8 @@ int main(int argc, char** argv) {
         for (size_t i = 0; i < problems.size() && i < 8; i++) failures.push_back(problems[i]);
         if (problems.size() > 8) failures.push_back(label + ": ... more problems");
     }
-    printf("%d skeleton and %d scene golden file(s)\n", skeletons, scenes);
+    printf("%d skeleton, %d scene and %d machine golden file(s)\n", skeletons, scenes, machines);
+    if (machines == 0) failures.push_back("no machine golden files");
     // Rigby extension blocks (docs/state-machines-format.md) after the skeleton data load; other
     // trailing bytes are still an error.
     for (const char* file : {"branding/rigbytron/export/rigbytron.skel", "test/fixtures/sample-4.2.skel"}) {
@@ -379,6 +554,7 @@ int main(int argc, char** argv) {
         SkeletonData sk;
         std::string err;
         if (!load_skeleton(with_block.data(), with_block.size(), sk, err)) failures.push_back(std::string(file) + ": with a block: " + err);
+        else if (!sk.state_machines.has || !sk.state_machines.value.get("machines").is_array()) failures.push_back(std::string(file) + ": the block was not read");
         if (load_skeleton(junk.data(), junk.size(), sk, err)) failures.push_back(std::string(file) + ": junk after the data loaded");
         if (load_skeleton(cut.data(), cut.size(), sk, err)) failures.push_back(std::string(file) + ": a cut block loaded");
     }

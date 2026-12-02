@@ -974,6 +974,29 @@ bool is_skeleton_json(const Json& obj) {
     return obj.get("skeleton").is_object() && obj.get("bones").is_array();
 }
 
+/// Keeps the state machine block; its `markers` become the animations' markers.
+static void read_state_machines(SkeletonData& sk, const Json& value) {
+    if (!value.is_object()) return;
+    Json sm = value;
+    Json markers;
+    if (sm.remove("markers", &markers)) {
+        for (size_t i = 0; i < sk.animations.size(); i++) {
+            Animation& anim = sk.animations[i];
+            const Json& list = markers.get(anim.name);
+            if (!list.is_array() || !anim.markers.empty()) continue;
+            for (size_t k = 0; k < list.arr.size(); k++) {
+                const Json& t = list.arr[k].get("time");
+                if (!t.is_num() || !std::isfinite(t.n)) continue;
+                Marker m;
+                m.time = t.n;
+                m.name = list.arr[k].str_or("name", std::string());
+                anim.markers.push_back(m);
+            }
+        }
+    }
+    sk.state_machines = Opt<Json>(sm);
+}
+
 bool read_skeleton_json(const Json& obj, SkeletonData& sk, std::string& err) {
     if (!is_skeleton_json(obj)) {
         err = "not a skeleton JSON file";
@@ -1174,6 +1197,7 @@ bool read_skeleton_json(const Json& obj, SkeletonData& sk, std::string& err) {
         if (!read_animation(sk, ctx, ik_index, animations.obj[i].first, animations.obj[i].second, anim)) return false;
         sk.animations.push_back(anim);
     }
+    read_state_machines(sk, obj.get("stateMachines"));
     if (sk.bones.empty()) {
         err = "skeleton has no bones";
         return false;

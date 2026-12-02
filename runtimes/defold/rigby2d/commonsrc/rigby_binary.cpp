@@ -191,10 +191,10 @@ bool name_at(Reader& r, const std::vector<Json>& list, uint32_t i, const char* w
 }
 
 /// A mix stored as two flags, "not 0" and "not 1"; a float follows only when both are set.
-// Checks the Rigby extension blocks after the skeleton data (docs/state-machines-format.md: "RGBY",
-// a kind byte, a varint length, the payload) and skips them. State machines (kind 1) are not played
-// by this runtime yet. Anything else after the data is an error, as before.
-bool skip_blocks(const uint8_t* b, size_t size, size_t p, std::string& err) {
+// Reads the Rigby extension blocks after the skeleton data (docs/state-machines-format.md: "RGBY",
+// a kind byte, a varint length, the payload). State machines (kind 1, JSON) become `stateMachines`
+// in `out`; other kinds are skipped. Anything else after the data is an error, as before.
+bool read_blocks(const uint8_t* b, size_t size, size_t p, Json& out, std::string& err) {
     while (p < size) {
         if (size - p < 5 || b[p] != 'R' || b[p + 1] != 'G' || b[p + 2] != 'B' || b[p + 3] != 'Y') {
             char buf[96];
@@ -202,6 +202,7 @@ bool skip_blocks(const uint8_t* b, size_t size, size_t p, std::string& err) {
             err = buf;
             return false;
         }
+        uint8_t kind = b[p + 4];
         p += 5;
         uint32_t length = 0;
         int shift = 0;
@@ -218,6 +219,15 @@ bool skip_blocks(const uint8_t* b, size_t size, size_t p, std::string& err) {
         if (size - p < length) {
             err = "unexpected end of .skel data";
             return false;
+        }
+        if (kind == 1) {
+            Json value;
+            std::string parse_err;
+            if (!Json::parse((const char*)b + p, length, value, parse_err)) {
+                err = "invalid state machine block in .skel data: " + parse_err;
+                return false;
+            }
+            out.set("stateMachines", value);
         }
         p += length;
     }
@@ -1787,7 +1797,7 @@ bool read_skeleton_42(Reader& r, bool nonessential, Json& out) {
         TRY(read_animation_42(r, bones, ik, anim));
         animations.set(name.value_or(""), anim);
     }
-    if (!skip_blocks(r.b, r.len, r.p, r.err)) return false;
+    if (!read_blocks(r.b, r.len, r.p, out, r.err)) return false;
     Json arr = Json::array();
     arr.arr = bones;
     out.set("bones", arr);
@@ -2135,7 +2145,7 @@ bool read_skeleton_binary(const uint8_t* bytes, size_t size, Json& out, std::str
         }
         constraints[i].set("animation", str(animation_names[ai]));
     }
-    if (!skip_blocks(r.b, size, r.p, err)) return false;
+    if (!read_blocks(r.b, size, r.p, out, err)) return false;
     Json list = Json::array();
     list.arr = bones;
     out.set("bones", list);
