@@ -304,8 +304,31 @@ namespace Rigby2D
 
             // Animations.
             foreach (var e in obj["animations"].Entries) sk.Animations.Add(ReadAnimation(sk, ctx, ikIndex, e.Key, e.Value));
+            ReadStateMachines(sk, obj["stateMachines"]);
             Validate(sk);
             return sk;
+        }
+
+        /// <summary>Keeps the state machine block; its markers become the animations' markers.</summary>
+        static void ReadStateMachines(SkeletonData sk, Json value)
+        {
+            if (!value.IsObject) return;
+            var sm = Json.Obj();
+            foreach (var e in value.Entries)
+                if (e.Key != "markers") sm.Set(e.Key, e.Value);
+            var markers = value["markers"];
+            foreach (var anim in sk.Animations)
+            {
+                var list = markers[anim.Name];
+                if (!list.IsArray || anim.Markers.Count > 0) continue;
+                foreach (var m in list.AsArray)
+                {
+                    double? t = m["time"].AsNumber;
+                    if (t == null || double.IsNaN(t.Value) || double.IsInfinity(t.Value)) continue;
+                    anim.Markers.Add(new Marker { Time = t.Value, Name = m.StrOr("name", "") });
+                }
+            }
+            sk.StateMachines = sm;
         }
 
         /// <summary>Like Rust's f64 Display: shortest round-trip form, no exponent for ordinary values.</summary>

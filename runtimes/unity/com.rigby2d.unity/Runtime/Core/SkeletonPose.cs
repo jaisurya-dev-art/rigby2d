@@ -208,6 +208,13 @@ namespace Rigby2D
             if (anim != null) ApplyAnimation(anim, time, alpha);
         }
 
+        /// <summary>As Apply; with add, bone keys and mesh deform add their change from the setup pose (state machine additive layers).</summary>
+        public void ApplyMode(int anim, double time, double alpha, bool add)
+        {
+            if (anim < 0 || anim >= sk.Animations.Count) return;
+            ApplyAnimation(sk.Animations[anim], time, alpha, add);
+        }
+
         /// <summary>
         /// Applies <paramref name="anim"/> at <paramref name="time"/>, blended by <paramref name="alpha"/>.
         /// With <paramref name="add"/> (additive slider constraints), bone keys and mesh deform add their

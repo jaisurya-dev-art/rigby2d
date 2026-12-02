@@ -430,6 +430,13 @@ namespace Rigby2D
         public List<KeyValuePair<int, long>> Offsets;
     }
 
+    /// <summary>A named point on an animation's timeline (sync markers).</summary>
+    public sealed class Marker
+    {
+        public double Time;
+        public string Name;
+    }
+
     public sealed class SkeletonAnimation
     {
         public string Name;
@@ -444,6 +451,8 @@ namespace Rigby2D
         public List<ConstraintTimeline> Constraints = new List<ConstraintTimeline>();
         /// <summary>True when the file has transform, path, physics or slider keys (gates their sampling).</summary>
         public bool HasConstraintKeys;
+        /// <summary>Timeline markers (stored in the state machine block), for sync markers.</summary>
+        public List<Marker> Markers = new List<Marker>();
     }
 
     // ---- skeleton -----------------------------------------------------------------------------------
@@ -464,6 +473,8 @@ namespace Rigby2D
         public Dictionary<string, int> NameIds = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Format warnings found while reading.</summary>
         public List<string> Warnings = new List<string>();
+        /// <summary>The stateMachines block as stored (see StateMachine), without markers; null when none.</summary>
+        public Json StateMachines;
 
         public int Intern(string name)
         {

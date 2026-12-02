@@ -161,7 +161,7 @@ namespace Rigby2D
                 string name = r.String() ?? "";
                 animations.Set(name, ReadAnimation42(r, bones, ik));
             }
-            SkipBlocks(r.B, r.P);
+            ReadBlocks(r.B, r.P, output);
             output.Set("bones", Json.Arr(bones));
             output.Set("slots", Json.Arr(slots));
             if (ik.Count > 0) output.Set("ik", Json.Arr(ik));

@@ -241,6 +241,132 @@ static class GoldenTests
         return failures;
     }
 
+    /// <summary>Replays machine.mjs's script, comparing every frame with frames.</summary>
+    static List<string> ReplayMachine(SkeletonData sk, Json golden, List<Json> frames, string label)
+    {
+        var problems = new List<string>();
+        StateMachine machine;
+        try
+        {
+            machine = new StateMachine(sk, golden.StrOr("machine", null));
+        }
+        catch (LoadException e)
+        {
+            return new List<string> { $"{label}: {e.Message}" };
+        }
+        var data = machine.Data;
+        var pose = new SkeletonPose(sk);
+        double dt = golden.Num("dt", Dt);
+        var worst = new Worst();
+        for (int f = 0; f < frames.Count; f++)
+        {
+            var expected = frames[f];
+            foreach (var op in golden["script"].AsArray)
+            {
+                var o = op.AsArray;
+                if (o[0].AsNumber != f) continue;
+                string name = o[2].AsString;
+                bool ok;
+                switch (o[1].AsString)
+                {
+                    case "set":
+                        var v = o[3];
+                        MachineValue value;
+                        if (v.AsBool != null) value = MachineValue.Bool(v.AsBool.Value);
+                        else if (v.AsNumber != null) value = MachineValue.Number(v.AsNumber.Value);
+                        else if (v.AsString != null) value = MachineValue.Enum(v.AsString);
+                        else value = MachineValue.Vector(v.AsArray[0].AsNumber.Value, v.AsArray[1].AsNumber.Value);
+                        ok = machine.Set(name, value);
+                        break;
+                    case "fire": ok = machine.Fire(name); break;
+                    case "travel": ok = machine.Travel(name, o[3].AsString); break;
+                    default: ok = machine.SetState(sk, name, o[3].AsString, o.Count > 4 ? o[4].AsNumber ?? 0.0 : 0.0); break;
+                }
+                if (!ok) problems.Add($"{label}: script op failed at frame {f}");
+            }
+            machine.Update(sk, golden["steps"][f.ToString(CultureInfo.InvariantCulture)].AsNumber ?? dt);
+            machine.Apply(sk, pose);
+            string at = $"{label} frame {f}";
+            var log = new List<string>();
+            foreach (var e in machine.DrainEvents())
+            {
+                var l = data.Layers[e.Layer];
+                switch (e.Kind)
+                {
+                    case MachineEventKind.StateEnter: log.Add($"enter {l.Name}/{l.States[e.State].Name}"); break;
+                    case MachineEventKind.StateExit: log.Add($"exit {l.Name}/{l.States[e.State].Name}"); break;
+                    case MachineEventKind.TransitionStart: log.Add($"start {l.Name} {l.States[e.From].Name}>{l.States[e.To].Name}"); break;
+                    case MachineEventKind.TransitionEnd: log.Add($"end {l.Name} {l.States[e.From].Name}>{l.States[e.To].Name}"); break;
+                    default:
+                        var ev = e.Event;
+                        log.Add($"event {l.Name}/{l.States[e.State].Name} {ev.Name} {ev.Int.ToString(CultureInfo.InvariantCulture)} {JsNumber(ev.Float)} {ev.String ?? ""} {ev.LoopIndex.ToString(CultureInfo.InvariantCulture)}");
+                        break;
+                }
+            }
+            var expectedLog = expected["log"].AsArray.Select(x => x.AsString ?? "").ToList();
+            if (!expectedLog.SequenceEqual(log)) problems.Add($"{at}: callbacks [{string.Join(" | ", log)}], expected [{string.Join(" | ", expectedLog)}]");
+            var states = expected["states"].AsArray;
+            for (int l = 0; l < states.Count; l++)
+            {
+                string want = states[l].AsString ?? "";
+                var parts = want.Split(' ');
+                string state = machine.CurrentState(l) ?? "";
+                bool ok;
+                if (!machine.TransitionOf(l, out string from, out string to, out double progress)) ok = parts.Length == 1 && parts[0] == state;
+                else ok = parts.Length == 3 && parts[0] == state && parts[1] == $"{from}>{to}" && Math.Abs(double.Parse(parts[2], CultureInfo.InvariantCulture) - progress) < 1e-9;
+                if (!ok) problems.Add($"{at}: layer {l} is '{state}', expected '{want}'");
+            }
+            var world = expected["world"].AsArray;
+            for (int b = 0; b < pose.World.Length; b++)
+            {
+                var m = pose.World[b];
+                double[] vals = { m.A, m.B, m.C, m.D, m.Tx, m.Ty };
+                for (int k = 0; k < 6; k++)
+                {
+                    double js = b * 6 + k < world.Count ? world[b * 6 + k].AsNumber ?? double.NaN : double.NaN;
+                    double err = Close(vals[k], js);
+                    if (err > worst.World)
+                    {
+                        worst.World = err;
+                        worst.At = $"{at}, bone {sk.Bones[b].Name} value {k}: c# {vals[k]} js {js}";
+                    }
+                }
+            }
+            var order = expected["drawOrder"].AsArray.Select(x => (int)x.AsNumber.Value).ToArray();
+            if (!order.SequenceEqual(pose.DrawOrder)) problems.Add($"{at}: draw order differs");
+            var quads = pose.Quads();
+            var eq = expected["quads"].AsArray;
+            if (quads.Count != eq.Count)
+            {
+                problems.Add($"{at}: {quads.Count} drawables, expected {eq.Count}");
+                continue;
+            }
+            for (int q = 0; q < quads.Count; q++)
+            {
+                var qd = quads[q];
+                var e = eq[q];
+                if (qd.Slot != (int)e.Num("slot", -1) || sk.Name(qd.Image) != e.StrOr("image", ""))
+                {
+                    problems.Add($"{at}: slot {sk.Slots[qd.Slot].Name} shows '{sk.Name(qd.Image)}', expected '{e.StrOr("image", "")}'");
+                    continue;
+                }
+                var pos = e["positions"].AsArray;
+                if (pos.Count != qd.Positions.Length)
+                {
+                    problems.Add($"{at}: slot {sk.Slots[qd.Slot].Name} has {qd.Positions.Length} positions, expected {pos.Count}");
+                    continue;
+                }
+                for (int k = 0; k < pos.Count; k++) worst.Positions = Math.Max(worst.Positions, Close(qd.Positions[k], pos[k].AsNumber ?? double.NaN));
+                var col = e["color"].AsArray;
+                for (int k = 0; k < 4; k++) worst.Color = Math.Max(worst.Color, Close(qd.Color[k], col[k].AsNumber ?? double.NaN));
+            }
+        }
+        Console.WriteLine($"{label}: max relative error world {worst.World:0.00e+0}, positions {worst.Positions:0.00e+0}, color {worst.Color:0.00e+0}");
+        if (worst.World > 1e-9) problems.Add($"{label}: world error {worst.World:0.00e+0} at {worst.At}");
+        if (worst.Positions > 1e-9 || worst.Color > 1e-9) problems.Add($"{label}: drawable error positions {worst.Positions:0.00e+0}, color {worst.Color:0.00e+0}");
+        return problems;
+    }
+
     static int Main(string[] args)
     {
         if (args.Length >= 2 && args[0] == "--bench") return Bench.Run(args[1], args.Length > 2 ? args[2] : null);
@@ -250,10 +376,28 @@ static class GoldenTests
         string extra = Environment.GetEnvironmentVariable("RIGBY_GOLDEN_DIR");
         if (!string.IsNullOrEmpty(extra)) files.AddRange(Directory.GetFiles(extra, "*.golden.json"));
         var failures = new List<string>();
+        int machines = 0;
         foreach (var file in files)
         {
             var golden = Json.Parse(File.ReadAllText(file));
             string label = golden.StrOr("label", "?");
+            if (golden.Has("machine"))
+            {
+                machines++;
+                label = Path.GetFileName(file);
+                try
+                {
+                    failures.AddRange(ReplayMachine(SkeletonJson.Read(golden["skeleton"]), golden, golden["frames"].AsArray, label + " (json)").Take(12));
+                }
+                catch (LoadException e) { failures.Add($"{label}: load failed: {e.Message}"); }
+                try
+                {
+                    var skel = Convert.FromBase64String(golden.StrOr("skel", ""));
+                    failures.AddRange(ReplayMachine(Skeletons.Load(skel), golden, golden["skelFrames"].AsArray, label + " (skel)").Take(12));
+                }
+                catch (LoadException e) { failures.Add($"{label}: .skel load failed: {e.Message}"); }
+                continue;
+            }
             if (golden.Has("scene"))
             {
                 failures.AddRange(ReplayScene(root, golden, label));
@@ -290,7 +434,10 @@ static class GoldenTests
             byte[] withBlock = bytes.Concat(magic).Concat(new byte[] { 1, (byte)payload.Length }).Concat(payload).Concat(magic).Concat(new byte[] { 99, 2, 0, 0 }).ToArray();
             byte[] junk = bytes.Concat(new byte[] { 1, 2, 3 }).ToArray();
             byte[] cut = bytes.Concat(magic).Concat(new byte[] { 1, 16, (byte)'{' }).ToArray();
-            try { Skeletons.Load(withBlock); }
+            try
+            {
+                if (Skeletons.Load(withBlock).StateMachines?["machines"].IsArray != true) failures.Add($"{file}: the block was not read");
+            }
             catch (Exception e) { failures.Add($"{file}: with a block: {e.Message}"); }
             foreach (var (bad, what) in new[] { (junk, "junk after the data"), (cut, "a cut block") })
             {
@@ -300,6 +447,7 @@ static class GoldenTests
                 if (loaded) failures.Add($"{file}: {what} loaded");
             }
         }
+        if (machines == 0) failures.Add("no machine golden files");
         if (failures.Count == 0)
         {
             Console.WriteLine($"PASS: {files.Count} golden files match the JavaScript runtime");

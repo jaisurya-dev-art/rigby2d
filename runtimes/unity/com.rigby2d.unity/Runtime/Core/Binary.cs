@@ -38,16 +38,17 @@ namespace Rigby2D
 
         /// <summary>The shortest decimal that encodes back to the same 32-bit float, as a double.</summary>
         /// <summary>
-        /// Checks the Rigby extension blocks after the skeleton data (docs/state-machines-format.md:
-        /// "RGBY", a kind byte, a varint length, the payload) and skips them. State machines (kind 1)
-        /// are not played by this runtime yet. Anything else after the data is an error, as before.
+        /// Reads the Rigby extension blocks after the skeleton data (docs/state-machines-format.md:
+        /// "RGBY", a kind byte, a varint length, the payload). State machines (kind 1, JSON) become
+        /// stateMachines in output; other kinds are skipped. Anything else after the data is an error.
         /// </summary>
-        internal static void SkipBlocks(byte[] bytes, int p)
+        internal static void ReadBlocks(byte[] bytes, int p, Json output)
         {
             while (p < bytes.Length)
             {
                 if (bytes.Length - p < 5 || bytes[p] != (byte)'R' || bytes[p + 1] != (byte)'G' || bytes[p + 2] != (byte)'B' || bytes[p + 3] != (byte)'Y')
                     throw new LoadException($"unexpected data after the animations ({bytes.Length - p} bytes)");
+                byte kind = bytes[p + 4];
                 p += 5;
                 uint length = 0;
                 int shift = 0;
@@ -60,6 +61,19 @@ namespace Rigby2D
                     shift += 7;
                 } while ((b & 0x80) != 0 && shift < 35);
                 if ((uint)(bytes.Length - p) < length) throw new LoadException("unexpected end of .skel data");
+                if (kind == 1)
+                {
+                    Json value;
+                    try
+                    {
+                        value = Json.Parse(new System.Text.UTF8Encoding(false, true).GetString(bytes, p, (int)length));
+                    }
+                    catch (Exception e)
+                    {
+                        throw new LoadException("invalid state machine block in .skel data: " + e.Message, e);
+                    }
+                    output.Set("stateMachines", value);
+                }
                 p += (int)length;
             }
         }
@@ -378,7 +392,7 @@ namespace Rigby2D
                 if (i >= (uint)animationNames.Count) throw new LoadException("invalid animation index in .skel data");
                 c.Set("animation", S(animationNames[(int)i]));
             }
-            SkipBlocks(bytes, r.P);
+            ReadBlocks(bytes, r.P, output);
             output.Set("bones", Json.Arr(bones));
             output.Set("slots", Json.Arr(slots));
             if (constraints.Count > 0) output.Set("constraints", Json.Arr(constraints));
