@@ -12,6 +12,7 @@ import { readFilm } from './filmfx.js';
 import { identityTransform, toAffine } from './math.js';
 import { readControllers, readPoses } from './poses.js';
 import { readScene } from './scene.js';
+import { hasStateMachines, readStateMachines } from './machinedata.js';
 
 /** Version tag of the internal snapshot format. */
 export const FORMAT = 'rigby-snapshot/1';
@@ -162,6 +163,11 @@ export class Skeleton {
     this.scene = null;
     /** Film effects (filmfx.js): layer effects, particle emitters, motion blur, depth of field; null when unused. Work files only. */
     this.film = null;
+    /**
+     * State machines (machinedata.js, docs/state-machines-format.md): the file's `stateMachines`
+     * object as read, or null. Exported with the skeleton.
+     */
+    this.stateMachines = null;
   }
 
   static fromJson(json) {
@@ -738,6 +744,7 @@ function readSkeleton(o) {
   sk.turns = Array.isArray(o.turns) ? o.turns.filter((x) => x && typeof x.name === 'string' && typeof x.bone === 'string' && Array.isArray(x.parts)) : [];
   sk.poses = readPoses(o.poses);
   sk.controllers = readControllers(o.controllers);
+  sk.stateMachines = readStateMachines(o.stateMachines);
   sk.workspace = oneOf(o.workspace, ['game', 'film'], null);
   sk.scene = readScene(o.scene);
   sk.film = readFilm(o.film);
@@ -881,5 +888,6 @@ function writeSkeleton(sk) {
   if (sk.audio.length) out.audio = raw(sk.audio);
   if (sk.scene) out.scene = raw(sk.scene);
   if (sk.film) out.film = raw(sk.film);
+  if (hasStateMachines(sk.stateMachines)) out.stateMachines = raw(sk.stateMachines);
   return out;
 }

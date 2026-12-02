@@ -280,6 +280,26 @@ static class GoldenTests
             failures.AddRange(problems.Take(8));
             if (problems.Count > 8) failures.Add($"{label}: ... {problems.Count - 8} more problems");
         }
+        // Rigby extension blocks (docs/state-machines-format.md) after the skeleton data load; other
+        // trailing bytes are still an error.
+        foreach (string file in new[] { "branding/rigbytron/export/rigbytron.skel", "test/fixtures/sample-4.2.skel" })
+        {
+            byte[] bytes = File.ReadAllBytes(Path.Combine(root, file));
+            byte[] payload = System.Text.Encoding.UTF8.GetBytes("{\"version\":1,\"machines\":[]}");
+            byte[] magic = { (byte)'R', (byte)'G', (byte)'B', (byte)'Y' };
+            byte[] withBlock = bytes.Concat(magic).Concat(new byte[] { 1, (byte)payload.Length }).Concat(payload).Concat(magic).Concat(new byte[] { 99, 2, 0, 0 }).ToArray();
+            byte[] junk = bytes.Concat(new byte[] { 1, 2, 3 }).ToArray();
+            byte[] cut = bytes.Concat(magic).Concat(new byte[] { 1, 16, (byte)'{' }).ToArray();
+            try { Skeletons.Load(withBlock); }
+            catch (Exception e) { failures.Add($"{file}: with a block: {e.Message}"); }
+            foreach (var (bad, what) in new[] { (junk, "junk after the data"), (cut, "a cut block") })
+            {
+                bool loaded = true;
+                try { Skeletons.Load(bad); }
+                catch (Exception) { loaded = false; }
+                if (loaded) failures.Add($"{file}: {what} loaded");
+            }
+        }
         if (failures.Count == 0)
         {
             Console.WriteLine($"PASS: {files.Count} golden files match the JavaScript runtime");

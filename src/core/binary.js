@@ -23,6 +23,7 @@
 // zig-zag encoded); strings are a varint byte length + 1 (0 = null) then UTF-8; "ref" strings are
 // a varint index + 1 into a shared string table (0 = null).
 
+import { decodeBlocks, encodeBlocks } from './machinedata.js';
 import { VERSION_FIELD } from './interop.js';
 
 const INHERIT = ['normal', 'onlyTranslation', 'noRotationOrReflection', 'noScale', 'noScaleOrReflection'];
@@ -441,7 +442,7 @@ export function readSkeletonBinary(bytes) {
     c.animation = animationNames[r.varint()];
     if (c.animation === undefined) throw new Error('invalid animation index in .skel data');
   }
-  if (r.p !== bytes.length) throw new Error(`unexpected data after the animations (${bytes.length - r.p} bytes)`);
+  decodeBlocks(bytes, r.p, out);
   return out;
 }
 
@@ -1211,7 +1212,7 @@ function readSkeleton42(r, out, nonessential, bytes) {
     const name = r.string();
     out.animations[name] = readAnimation42(r, out);
   }
-  if (r.p !== bytes.length) throw new Error(`unexpected data after the animations (${bytes.length - r.p} bytes)`);
+  decodeBlocks(bytes, r.p, out);
   return out;
 }
 
@@ -1574,7 +1575,8 @@ export function writeSkeletonBinary(json) {
   const table = new Writer([]);
   table.varint(w.strings.length);
   for (const s of w.strings) table.string(s);
-  const parts = [head.result(), table.result(), w.result()];
+  // Rigby extension blocks (state machines) after the skeleton data; other readers stop before them.
+  const parts = [head.result(), table.result(), w.result(), encodeBlocks(json)];
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let p = 0;
   for (const part of parts) {

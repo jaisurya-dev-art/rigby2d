@@ -37,6 +37,33 @@ namespace Rigby2D
         static LoadException Unsupported(string what) => new LoadException($"{what} is not supported in .skel files yet; use skeleton JSON for this skeleton");
 
         /// <summary>The shortest decimal that encodes back to the same 32-bit float, as a double.</summary>
+        /// <summary>
+        /// Checks the Rigby extension blocks after the skeleton data (docs/state-machines-format.md:
+        /// "RGBY", a kind byte, a varint length, the payload) and skips them. State machines (kind 1)
+        /// are not played by this runtime yet. Anything else after the data is an error, as before.
+        /// </summary>
+        internal static void SkipBlocks(byte[] bytes, int p)
+        {
+            while (p < bytes.Length)
+            {
+                if (bytes.Length - p < 5 || bytes[p] != (byte)'R' || bytes[p + 1] != (byte)'G' || bytes[p + 2] != (byte)'B' || bytes[p + 3] != (byte)'Y')
+                    throw new LoadException($"unexpected data after the animations ({bytes.Length - p} bytes)");
+                p += 5;
+                uint length = 0;
+                int shift = 0;
+                byte b;
+                do
+                {
+                    if (p >= bytes.Length) throw new LoadException("unexpected end of .skel data");
+                    b = bytes[p++];
+                    length |= (uint)(b & 0x7f) << shift;
+                    shift += 7;
+                } while ((b & 0x80) != 0 && shift < 35);
+                if ((uint)(bytes.Length - p) < length) throw new LoadException("unexpected end of .skel data");
+                p += (int)length;
+            }
+        }
+
         internal static double Shortest(float v)
         {
             if (v == 0f) return 0.0;
@@ -351,7 +378,7 @@ namespace Rigby2D
                 if (i >= (uint)animationNames.Count) throw new LoadException("invalid animation index in .skel data");
                 c.Set("animation", S(animationNames[(int)i]));
             }
-            if (r.P != bytes.Length) throw new LoadException($"unexpected data after the animations ({bytes.Length - r.P} bytes)");
+            SkipBlocks(bytes, r.P);
             output.Set("bones", Json.Arr(bones));
             output.Set("slots", Json.Arr(slots));
             if (constraints.Count > 0) output.Set("constraints", Json.Arr(constraints));

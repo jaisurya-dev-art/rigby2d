@@ -361,6 +361,27 @@ int main(int argc, char** argv) {
         if (problems.size() > 8) failures.push_back(label + ": ... more problems");
     }
     printf("%d skeleton and %d scene golden file(s)\n", skeletons, scenes);
+    // Rigby extension blocks (docs/state-machines-format.md) after the skeleton data load; other
+    // trailing bytes are still an error.
+    for (const char* file : {"branding/rigbytron/export/rigbytron.skel", "test/fixtures/sample-4.2.skel"}) {
+        std::vector<uint8_t> bytes;
+        if (!read_file(root / file, bytes)) {
+            failures.push_back(std::string(file) + ": missing");
+            continue;
+        }
+        const std::string payload = "{\"version\":1,\"machines\":[]}";
+        const std::string block = std::string("RGBY\x01") + (char)payload.size() + payload + std::string("RGBY\x63\x02\x00\x00", 8);
+        const std::string cut_tail = "RGBY\x01\x10{";
+        std::vector<uint8_t> with_block = bytes, junk = bytes, cut = bytes;
+        with_block.insert(with_block.end(), block.begin(), block.end());
+        junk.insert(junk.end(), {1, 2, 3});
+        cut.insert(cut.end(), cut_tail.begin(), cut_tail.end());
+        SkeletonData sk;
+        std::string err;
+        if (!load_skeleton(with_block.data(), with_block.size(), sk, err)) failures.push_back(std::string(file) + ": with a block: " + err);
+        if (load_skeleton(junk.data(), junk.size(), sk, err)) failures.push_back(std::string(file) + ": junk after the data loaded");
+        if (load_skeleton(cut.data(), cut.size(), sk, err)) failures.push_back(std::string(file) + ": a cut block loaded");
+    }
     if (!failures.empty()) {
         for (size_t i = 0; i < failures.size() && i < 20; i++) printf("FAIL %s\n", failures[i].c_str());
         return 1;

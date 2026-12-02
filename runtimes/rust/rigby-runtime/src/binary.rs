@@ -42,6 +42,34 @@ pub(crate) fn unsupported<T>(what: impl std::fmt::Display) -> Result<T, LoadErro
     Err(LoadError(format!("{what} is not supported in .skel files yet; use skeleton JSON for this skeleton")))
 }
 
+/// Checks the Rigby extension blocks after the skeleton data (docs/state-machines-format.md:
+/// "RGBY", a kind byte, a varint length, the payload) and skips them. State machines (kind 1) are
+/// not played by this runtime yet. Anything else after the data is an error, as before.
+pub(crate) fn skip_blocks(bytes: &[u8], mut p: usize) -> Result<(), LoadError> {
+    while p < bytes.len() {
+        if bytes.len() - p < 5 || &bytes[p..p + 4] != b"RGBY" {
+            return Err(LoadError(format!("unexpected data after the animations ({} bytes)", bytes.len() - p)));
+        }
+        p += 5;
+        let (mut length, mut shift) = (0u32, 0u32);
+        loop {
+            let Some(&b) = bytes.get(p) else { return bad("unexpected end of .skel data") };
+            p += 1;
+            length |= ((b & 0x7f) as u32) << shift;
+            shift += 7;
+            if b & 0x80 == 0 || shift >= 35 {
+                break;
+            }
+        }
+        let length = length as usize;
+        if bytes.len() - p < length {
+            return bad("unexpected end of .skel data");
+        }
+        p += length;
+    }
+    Ok(())
+}
+
 fn bad<T>(what: &str) -> Result<T, LoadError> {
     Err(LoadError(what.to_string()))
 }
@@ -66,7 +94,7 @@ pub(crate) fn s(v: &str) -> Json {
 }
 
 pub(crate) struct Reader<'a> {
-    b: &'a [u8],
+    pub(crate) b: &'a [u8],
     pub(crate) p: usize,
     strings: Vec<Option<String>>,
     pub(crate) slots: Vec<String>,
@@ -406,9 +434,7 @@ pub fn read_skeleton_binary(bytes: &[u8]) -> Result<Json, LoadError> {
         let Some(n) = animation_names.get(i) else { return bad("invalid animation index in .skel data") };
         c.set("animation", s(n));
     }
-    if r.p != bytes.len() {
-        return Err(LoadError(format!("unexpected data after the animations ({} bytes)", bytes.len() - r.p)));
-    }
+    skip_blocks(bytes, r.p)?;
     out.set("bones", Json::Arr(bones));
     out.set("slots", Json::Arr(slots));
     if !constraints.is_empty() {

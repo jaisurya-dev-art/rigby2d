@@ -312,3 +312,28 @@ fn scenes_match_the_javascript_runtime() {
     failures.truncate(12);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
+
+/// Rigby extension blocks (docs/state-machines-format.md) after the skeleton data load; other
+/// trailing bytes are still an error.
+#[test]
+fn skel_extension_blocks_are_skipped() {
+    let root = repo_root();
+    for file in ["branding/rigbytron/export/rigbytron.skel", "test/fixtures/sample-4.2.skel"] {
+        let bytes = std::fs::read(root.join(file)).unwrap();
+        let payload = br#"{"version":1,"machines":[]}"#;
+        let mut with_block = bytes.clone();
+        with_block.extend_from_slice(b"RGBY\x01");
+        with_block.push(payload.len() as u8);
+        with_block.extend_from_slice(payload);
+        with_block.extend_from_slice(b"RGBY\x63\x02\x00\x00"); // an unknown kind is skipped
+        let plain = load_skeleton(&bytes).unwrap();
+        let extended = load_skeleton(&with_block).unwrap_or_else(|e| panic!("{file}: {e}"));
+        assert_eq!(plain.bones.len(), extended.bones.len(), "{file}");
+        let mut junk = bytes.clone();
+        junk.extend_from_slice(&[1, 2, 3]);
+        assert!(load_skeleton(&junk).is_err(), "{file}: junk after the data must fail");
+        let mut short = bytes.clone();
+        short.extend_from_slice(b"RGBY\x01\x10{");
+        assert!(load_skeleton(&short).is_err(), "{file}: a cut block must fail");
+    }
+}

@@ -16,6 +16,7 @@ import { Clipper } from './clipping.js';
 import { LINEAR, STEPPED, bezierFor } from './curve.js';
 import { Pose } from './pose.js';
 import { INHERIT_MODES, Skeleton, makeBone } from './model.js';
+import { hasStateMachines, readStateMachines } from './machinedata.js';
 
 // ---- helpers ----------------------------------------------------------------------------------
 
@@ -105,10 +106,11 @@ export function readSkeletonJson(obj, name = 'skeleton') {
   sk.header = { version: version_ ?? null, ...clone(header) };
   if (typeof header.fps === 'number' && header.fps > 0) sk.settings.fps = header.fps;
   for (const key of Object.keys(obj)) {
-    if (!['skeleton', 'bones', 'slots', 'constraints', 'ik', 'transform', 'path', 'physics', 'skins', 'events', 'animations'].includes(key)) {
+    if (!['skeleton', 'bones', 'slots', 'constraints', 'ik', 'transform', 'path', 'physics', 'skins', 'events', 'animations', 'stateMachines'].includes(key)) {
       sk.extra[key] = clone(obj[key]);
     }
   }
+  sk.stateMachines = readStateMachines(obj.stateMachines, warnings);
 
   // Bones.
   const boneIndex = new Map();
@@ -813,6 +815,7 @@ function writeJson(sk, version) {
   json.animations = {};
   for (const anim of sk.animations) json.animations[anim.name] = writeAnimation(anim, sk, { v4, v42, boneName, slotName, warnings });
   for (const [k, v] of Object.entries(sk.extra)) if (!['transform', 'path', 'physics', 'constraints'].includes(k)) json[k] = clone(v);
+  if (hasStateMachines(sk.stateMachines)) json.stateMachines = clone(sk.stateMachines);
   return { json, warnings };
 }
 
