@@ -95,6 +95,10 @@ rigby export hero.rigby --format defold --out game/assets/hero --animation idle
 rigby export hero.rigby --format spritesheet --out sheets --animation walk,run --fps 24 --scale 0.5
 ```
 
+Skeleton exports pack the atlas with the project's [atlas options](export.md#atlas-options);
+`--scale` (0.05 to 1), `--padding`, `--max-width` (the page size), `--trim`, `--no-pot`, `--square` and
+`--pma` override them, for example `rigby export hero.rigby --out build/hero.json --scale 0.5 --trim`.
+
 Sprite sheets take `--sheet json|defold|frames`, `--layout packed|grid`, `--padding`, `--max-width`,
 `--pot`, `--no-trim`, `--no-dedupe` and `--no-loop`, as in [Export](export.md).
 

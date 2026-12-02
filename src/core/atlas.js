@@ -175,3 +175,32 @@ export function writeAtlas(pages) {
   }
   return out.join('\n') + '\n';
 }
+
+/**
+ * How a skeleton export packs its atlas (saved with the project): `maxSize` the largest page side,
+ * `scale` the images' size in the atlas (1 = as drawn; runtimes still draw attachments at their
+ * full size, from smaller textures), `padding` pixels between images, `pot` power-of-two pages,
+ * `square` square pages, `trim` leave out each image's transparent border (written as offsets),
+ * `pma` premultiplied alpha (written as `pma: true`).
+ */
+export const PACK_DEFAULTS = Object.freeze({ maxSize: 8192, scale: 1, padding: 2, pot: true, square: false, trim: false, pma: false });
+export const PACK_SIZES = Object.freeze([512, 1024, 2048, 4096, 8192]);
+
+/** Packing options from saved data: anything missing or out of range falls back to the default. */
+export function readPackOptions(o) {
+  const d = PACK_DEFAULTS;
+  if (!o || typeof o !== 'object') return { ...d };
+  const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
+  return {
+    maxSize: PACK_SIZES.includes(o.maxSize) ? o.maxSize : d.maxSize,
+    scale: Number.isFinite(o.scale) && o.scale >= 0.05 && o.scale <= 1 ? o.scale : d.scale,
+    padding: Number.isInteger(o.padding) && o.padding >= 0 && o.padding <= 32 ? o.padding : d.padding,
+    pot: bool(o.pot, d.pot),
+    square: bool(o.square, d.square),
+    trim: bool(o.trim, d.trim),
+    pma: bool(o.pma, d.pma),
+  };
+}
+
+/** Whether `o` are the default packing options. */
+export const isDefaultPacking = (o) => Object.keys(PACK_DEFAULTS).every((k) => o?.[k] === PACK_DEFAULTS[k]);

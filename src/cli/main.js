@@ -15,6 +15,7 @@ import { createSceneTools } from '../mcp/scene.js';
 import { createScriptTools } from '../mcp/scripting.js';
 import { Workspace, createTools } from '../mcp/tools.js';
 import { UsageError, parseArgs, toolArguments } from './args.js';
+import { PACK_SIZES } from '../core/atlas.js';
 import { exportWithAtlas, psdToWorkfile, toWorkfile } from './project.js';
 import { RENDER_OPTIONS, RenderError } from '../editor/render/plan.js';
 
@@ -224,14 +225,16 @@ export const COMMANDS = {
       skin: { type: 'string', help: 'Skin to show (default: the default skin).' },
       sheet: { type: 'string', choices: ['json', 'defold', 'frames'], help: "spritesheet: 'json' (sheet + JSON hash, default), 'defold' (frames + .atlas) or 'frames'." },
       fps: { type: 'number', help: 'spritesheet: frames per second (default 30).' },
-      scale: { type: 'number', help: 'spritesheet: pixels per skeleton unit (default 1).' },
+      scale: { type: 'number', help: 'spritesheet: pixels per skeleton unit (default 1). json, skel: image size in the atlas, 0.05 to 1.' },
       layout: { type: 'string', choices: ['packed', 'grid'], help: 'spritesheet: sheet layout (default packed).' },
-      padding: { type: 'integer', help: 'spritesheet: pixels between frames (default 2).' },
-      'max-width': { type: 'integer', help: 'spritesheet: largest sheet side (default 4096).' },
-      trim: { type: 'boolean', help: 'spritesheet: trim empty space around frames (default on; --no-trim).' },
+      padding: { type: 'integer', help: 'spritesheet: pixels between frames (default 2). json, skel: pixels between images (0 to 32).' },
+      'max-width': { type: 'integer', help: 'spritesheet: largest sheet side (default 4096). json, skel: largest atlas page side (512 to 8192).' },
+      trim: { type: 'boolean', help: 'spritesheet: trim empty space around frames (default on; --no-trim). json, skel: trim around images.' },
       dedupe: { type: 'boolean', help: 'spritesheet: store identical frames once (default on; --no-dedupe).' },
       loop: { type: 'boolean', help: 'spritesheet: animations loop, so the last frame is left out (default on; --no-loop).' },
-      pot: { type: 'boolean', help: 'spritesheet: power-of-two sheet sizes.' },
+      pot: { type: 'boolean', help: 'spritesheet, json, skel: power-of-two sheet sizes.' },
+      square: { type: 'boolean', help: 'json, skel: square atlas pages.' },
+      pma: { type: 'boolean', help: 'json, skel: premultiplied alpha atlas pages.' },
       ...FORCE,
     },
     run: async (a, { tools }) => {
@@ -241,7 +244,11 @@ export const COMMANDS = {
       if (!format) throw new UsageError('give --format json|skel|defold|spritesheet');
       if (format === 'json' || format === 'skel') {
         if (ext !== `.${format}`) throw new UsageError(`--out for ${format} is a .${format} file`);
-        return exportWithAtlas(path.resolve(a.project), path.resolve(a.out), { version: a.version ?? '4.3', force: a.force });
+        const packing = drop({ scale: a.scale, padding: a.padding, maxSize: a.maxWidth, trim: a.trim, pot: a.pot, square: a.square, pma: a.pma });
+        if (packing.scale !== undefined && !(packing.scale >= 0.05 && packing.scale <= 1)) throw new UsageError('--scale for json and skel is from 0.05 to 1');
+        if (packing.padding !== undefined && !(packing.padding >= 0 && packing.padding <= 32)) throw new UsageError('--padding for json and skel is from 0 to 32');
+        if (packing.maxSize !== undefined && !PACK_SIZES.includes(packing.maxSize)) throw new UsageError(`--max-width for json and skel is one of ${PACK_SIZES.join(', ')}`);
+        return exportWithAtlas(path.resolve(a.project), path.resolve(a.out), { version: a.version ?? '4.3', force: a.force, packing });
       }
       await fsp.mkdir(path.resolve(a.out), { recursive: true });
       if (format === 'defold') {

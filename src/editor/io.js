@@ -12,8 +12,8 @@ import { writeSceneManifest } from '../core/scene.js';
 import { Pose } from '../core/pose.js';
 import { sequenceFrameName } from '../core/sequence.js';
 import { Skeleton, makeAttachment, makeSlot, uniqueName } from '../core/model.js';
-import { packPages } from './pack.js';
-import { unzip, zip } from './zip.js';
+import { atlasPage, packAtlas } from './atlaspack.js';
+import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
 
@@ -360,24 +360,52 @@ async function openSkeletonJson(path, fs, obj, images) {
 }
 
 /**
- * Packs the images used by `doc` into atlas pages (one, or more when they don't fit in 8192px).
- * Returns a list of { sheet, width, height, regions }.
+ * Packs the images used by `doc` into atlas pages with the packing `options` (see packAtlas).
+ * Returns a list of { width, height, data, regions }.
  */
-function packSheets(doc, images) {
+function packSheets(doc, images, options) {
   const items = usedImages(doc).map((name) => {
     const canvas = images.get(name);
     if (!canvas) throw new Error(`image '${name}' is missing`);
-    return { name, width: canvas.width, height: canvas.height, canvas };
+    return { name, ...rgbaOf(canvas) };
   });
-  const byName = new Map(items.map((i) => [i.name, i]));
-  return packPages(items).map(({ width, height, regions }) => {
-    const sheet = document.createElement('canvas');
-    sheet.width = width;
-    sheet.height = height;
-    const ctx = sheet.getContext('2d');
-    for (const r of regions) ctx.drawImage(byName.get(r.name).canvas, r.x, r.y);
-    return { sheet, width, height, regions };
-  });
+  return packAtlas(items, options);
+}
+
+/**
+ * RGBA pixels as PNG bytes, exactly as given (premultiplied pages must not pass through a canvas,
+ * which would round them). Falls back to a canvas where CompressionStream is missing.
+ */
+async function encodeRgbaPng({ width, height, data }) {
+  if (typeof CompressionStream === 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, width * height * 4), width, height), 0, 0);
+    return encodePng(canvas);
+  }
+  const raw = new Uint8Array((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) raw.set(data.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
+  const deflated = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const chunk = (kind, body) => {
+    const out = new Uint8Array(12 + body.length);
+    const v = new DataView(out.buffer);
+    v.setUint32(0, body.length);
+    out.set(new TextEncoder().encode(kind), 4);
+    out.set(body, 8);
+    v.setUint32(8 + body.length, crc32(out.subarray(4, 8 + body.length)));
+    return out;
+  };
+  const header = new Uint8Array(13);
+  const hv = new DataView(header.buffer);
+  hv.setUint32(0, width);
+  hv.setUint32(4, height);
+  header.set([8, 6, 0, 0, 0], 8);
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflated), chunk('IEND', new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) out.set(p, (o += p.length) - p.length);
+  return out;
 }
 
 /** The PNG file of atlas page `i` (0-based) for an export at `path`: `<name>.png`, then `<name>_2.png`, ... */
@@ -419,7 +447,7 @@ export async function exportScene(path, fs, doc, images, actorDocs) {
   const write = async (file, sk, imgs, label) => {
     const { json, warnings: w } = writeSkeletonJson(sk, { version: '4.3' });
     warnings.push(...w.map((x) => `${label}: ${x}`));
-    if (usedImages(sk).length) files.push(await writePackedAtlas(file, fs, sk, imgs));
+    if (usedImages(sk).length) files.push(await writePackedAtlas(file, fs, sk, imgs, doc.atlasPacking));
     await fs.writeText(file, JSON.stringify(json, null, 2));
     files.push(file);
   };
@@ -440,16 +468,17 @@ export async function exportScene(path, fs, doc, images, actorDocs) {
 
 /**
  * Packs the used images into `<name>.png` (and `<name>_2.png`, ... when they need more than one
- * 8192px page) and writes `<name>.atlas` listing every page. Returns the atlas path.
+ * page) with the packing `options` (the project's, by default) and writes `<name>.atlas` listing
+ * every page. Returns the atlas path.
  */
-async function writePackedAtlas(path, fs, doc, images) {
-  const sheets = packSheets(doc, images);
+async function writePackedAtlas(path, fs, doc, images, options = doc.atlasPacking) {
+  const sheets = packSheets(doc, images, options);
   const atlasPath = withExtension(path, 'atlas');
   const pages = [];
-  for (const [i, { sheet, width, height, regions }] of sheets.entries()) {
+  for (const [i, sheet] of sheets.entries()) {
     const pngPath = atlasPagePath(path, i);
-    await fs.writeFile(pngPath, await encodePng(sheet));
-    pages.push({ name: basename(pngPath), width, height, filter: atlasFilter(doc.textureFilter), regions: regions.map((r) => ({ ...r, rotate: 0, index: -1 })) });
+    await fs.writeFile(pngPath, await encodeRgbaPng(sheet));
+    pages.push(atlasPage(basename(pngPath), sheet, atlasFilter(doc.textureFilter), options));
   }
   await fs.writeText(atlasPath, writeAtlas(pages));
   return atlasPath;

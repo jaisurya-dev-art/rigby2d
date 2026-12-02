@@ -227,6 +227,24 @@ test('cli: export spreads the images over more atlas pages when one is too small
   await assert.rejects(exportWithAtlas(input, path.join(dir, 'game/rt.json'), { pageSize: 1024 }), /already exists/);
 });
 
+test('cli: export with atlas options trims, scales and marks the pages', async () => {
+  const dir = await tmpDir();
+  const out = path.join(dir, 'game/rt.json');
+  const plain = await rigby('export', RIGBY, '--out', path.join(dir, 'plain/rt.json'), '--json');
+  const r = await rigby('export', RIGBY, '--out', out, '--trim', '--no-pot', '--scale', '0.5', '--padding', '1', '--pma', '--json');
+  assert.equal(r.code, 0, r.out);
+  const atlas = parseAtlas(await fs.readFile(path.join(dir, 'game/rt.atlas'), 'utf8'));
+  const page = atlas.pages[0];
+  assert.equal(page.pma, true);
+  assert.ok(page.width * page.height < plain.json.atlasSize[0] * plain.json.atlasSize[1] / 3, `${page.width}x${page.height}`);
+  // The export still opens with every image.
+  const work = path.join(dir, 'rt.rigby');
+  assert.equal((await rigby('convert', out, work, '--json')).json.missingImages.length, 0);
+  // Out-of-range options are refused.
+  assert.equal((await rigby('export', RIGBY, '--out', path.join(dir, 'x/rt.json'), '--scale', '2')).code, 2);
+  assert.equal((await rigby('export', RIGBY, '--out', path.join(dir, 'x/rt.json'), '--max-width', '3000')).code, 2);
+});
+
 test('cli: export sprite sheets and a Defold model', async () => {
   const dir = await tmpDir();
   const sheet = await rigby('export', RIGBY, '-F', 'spritesheet', '--out', path.join(dir, 'sheet'), '-a', 'hold', '--fps', '6', '--scale', '0.25', '--json');

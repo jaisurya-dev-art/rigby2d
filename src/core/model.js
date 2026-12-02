@@ -13,6 +13,7 @@ import { identityTransform, toAffine } from './math.js';
 import { readControllers, readPoses } from './poses.js';
 import { readScene } from './scene.js';
 import { hasStateMachines, readStateMachines } from './machinedata.js';
+import { isDefaultPacking, readPackOptions } from './atlas.js';
 
 /** Version tag of the internal snapshot format. */
 export const FORMAT = 'rigby-snapshot/1';
@@ -124,6 +125,8 @@ export class Skeleton {
     this.settingsInFile = false;
     /** Texture filtering for the viewport, renders and the exported atlas (see TEXTURE_FILTERS). */
     this.textureFilter = 'linear';
+    /** How skeleton exports pack the atlas (see PACK_DEFAULTS in atlas.js). */
+    this.atlasPacking = readPackOptions(null);
     /**
      * Pixel grid for pixel art: world units per art pixel (usually 1), or 0 = off. When on, the
      * editor draws the skeleton at that pixel size and scales it up, so rotated and bent parts
@@ -735,6 +738,7 @@ function readSkeleton(o) {
   sk.settings = readSettings(o.settings);
   sk.settingsInFile = o.settings !== undefined;
   sk.textureFilter = oneOf(o.textureFilter, TEXTURE_FILTERS, 'linear');
+  sk.atlasPacking = readPackOptions(o.atlasPacking);
   sk.pixelGrid = Number.isFinite(o.pixelGrid) && o.pixelGrid > 0 ? o.pixelGrid : 0;
   sk.meshLocks = readMeshLocks(o.meshLocks);
   sk.hidden = readNameSets(o.hidden);
@@ -875,6 +879,7 @@ function writeSkeleton(sk) {
   if (sk.settingsInFile || JSON.stringify(sk.settings) !== JSON.stringify(defaultSettings())) out.settings = raw(sk.settings);
   // Only when not the default, so files saved before the option existed are unchanged.
   if (sk.textureFilter !== 'linear') out.textureFilter = sk.textureFilter;
+  if (!isDefaultPacking(sk.atlasPacking)) out.atlasPacking = { ...sk.atlasPacking };
   if (sk.pixelGrid > 0) out.pixelGrid = sk.pixelGrid;
   if (Object.keys(sk.meshLocks).length) out.meshLocks = raw(sk.meshLocks);
   if (sk.hidden.bones.length || sk.hidden.slots.length) out.hidden = raw(sk.hidden);

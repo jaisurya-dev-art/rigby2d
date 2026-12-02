@@ -13,6 +13,7 @@ import { icon } from './icons.js';
 import { installKeyboard, isTyping, runAction } from './keys.js';
 import { openRenderDialog } from './renderui.js';
 import { openSpriteSheetDialog } from './spritesheetui.js';
+import { openAtlasOptions } from './atlasui.js';
 import { openShareDialog } from './shareui.js';
 import { installNudges } from './nudgeui.js';
 import { openAutoRig, openRetarget } from './rigui.js';
@@ -147,6 +148,7 @@ function menus() {
         { label: t('Binary .skel + atlas (4.3)…'), action: () => app.exportSkeletonBinary() },
         { label: t('Defold model…'), title: t('A Rigby2D model component for Defold: the Defold editor plays it live, and the game plays it natively'), action: () => app.exportDefold() },
         ...(app.doc.scene ? [] : [{ label: t('Sprite sheet…'), title: t('Animations as frames: a packed sheet with JSON, a Defold atlas, or PNG frames'), action: () => openSpriteSheetDialog(app) }]),
+        { label: t('Atlas options…'), title: t('Page size, image scale, padding, trimming and premultiplied alpha for the JSON and .skel atlas'), action: () => openAtlasOptions(app) },
         'separator',
         { label: t('JSON format 3.8…'), action: () => app.exportSkeletonJson('3.8') },
         { label: t('JSON format 4.2…'), action: () => app.exportSkeletonJson('4.2') },

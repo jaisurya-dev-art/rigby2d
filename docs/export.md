@@ -19,6 +19,22 @@ on one page, the export adds more: `name_2.png`, `name_3.png` and so on, all lis
 every runtime loads them. Only an image bigger than a page on its own stops the export. The pages'
 filter follows the project's **Textures** setting (`Linear` or, for pixel art, `Nearest`).
 
+### Atlas options
+
+*File ▸ Export ▸ Atlas options…* sets how the JSON, binary and scene exports pack the atlas. The
+options are saved with the project, so every export (and `rigby export`) uses them, and undo works as
+for any other change. The dialog shows how many pages, and how large, the images will make.
+
+| Option | Default | What it does |
+|---|---|---|
+| **Max page size** | 8192 px | The largest page side: 512 to 8192. Lower it for mobile GPUs (2048 is safe on every phone). Images that don't fit go on more pages. |
+| **Image scale** | 100% | Packs the images smaller (75%, 50%, 25%). Attachments keep their size in the game: only the textures get smaller, so a 50% atlas looks softer but takes a quarter of the memory. |
+| **Padding** | 2 px | Pixels between images and around the page edge (0 to 32). More padding stops neighbours bleeding in with mipmaps or heavy scaling. |
+| **Trim empty space** | off | Packs only the visible part of each image and writes where it sat (`offsets` in the atlas), so the runtimes draw it in the same place. |
+| **Power-of-two pages** | on | Page sizes of 256, 512, 1024, … Turn off for pages cut to their content. |
+| **Square pages** | off | Pages as wide as they are tall. |
+| **Premultiplied alpha** | off | Writes premultiplied pages, marked `pma: true`. Turn on only when your engine expects premultiplied textures; every Rigby2D runtime reads the mark. |
+
 ## Sprite sheets
 
 For engines and tools that play frames instead of bones (or to hand an animation to a 2D artist),
