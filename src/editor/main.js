@@ -29,6 +29,7 @@ import { clearViewState, hasViewState } from './visibility.js';
 import * as inspector from './inspector.js';
 import * as rigPanel from './rigpanel.js';
 import * as machineUi from './machineui.js';
+import { poseFromWire } from './posewire.js';
 import { findPanel } from './docklayout.js';
 import { GraphEditor } from './graph.js';
 import { Dopesheet, copySelectedKeys, cutSelectedKeys, deleteSelectedKeys, exitSelectModes, pasteKeys, renderControls, setPastePreviewReversed } from './timeline.js';
@@ -69,8 +70,17 @@ blockNativeContextMenu({ dev: import.meta.env.DEV });
 startAnalytics();
 
 const app = new App();
-// While the State machine panel previews a machine, the viewport shows its pose (App.pose).
-app.machinePreview = machineUi.preview;
+// While the State machine panel previews a machine, the viewport shows its pose (App.pose). Popped
+// out into its own window, the panel runs the preview there and sends the pose (posewire.js).
+let remoteMachinePose = null;
+app.machinePreview = {
+  get pose() {
+    return remoteMachinePose ?? machineUi.preview.pose;
+  },
+  get doc() {
+    return remoteMachinePose ? app.doc : machineUi.preview.doc;
+  },
+};
 // Errors anywhere in the editor, and status messages, go to the log (View ▸ Log).
 log.installCapture(app);
 // The interface language: the preference, or the system's.
@@ -700,6 +710,9 @@ sync = installPanelSync(app, {
   dock,
   sizes: regionSizes,
   runForwardedAction: (action) => runAction(app, action, { viewport, zoomActual, deleteSelectedKeys, closeMenu }),
+  onMachinePose: (wire) => {
+    remoteMachinePose = wire ? poseFromWire(app.doc, wire) : null;
+  },
 });
 const dopesheet = new Dopesheet(app, $('#dopesheet'), $('#dopesheet canvas'));
 const graph = new GraphEditor(app, $('#graph'), $('#graph canvas'));

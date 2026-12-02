@@ -13,6 +13,8 @@ import { GraphEditor } from './graph.js';
 import * as tree from './tree.js';
 import * as inspector from './inspector.js';
 import * as rigPanel from './rigpanel.js';
+import * as machineUi from './machineui.js';
+import { poseToWire } from './posewire.js';
 import { installKeyboard } from './keys.js';
 import { closeMenu, isMenuOpen, widgetState, h } from './widgets.js';
 import { uiIcon } from './ui.js';
@@ -78,7 +80,31 @@ function buildRig(app) {
   return { el, rebuild: () => rigPanel.render(app, el) };
 }
 
-const BUILDERS = { timeline: buildTimeline, tree: buildTree, inspector: buildInspector, rig: buildRig };
+/**
+ * The State machine panel. Its preview runs here (with the debugger), and the pose it shows goes to
+ * the editor window, whose viewport draws it, once per change.
+ */
+function buildMachine(app) {
+  const el = h('section', { id: 'machine', class: 'panel' });
+  let last = performance.now();
+  let sent = '';
+  return {
+    el,
+    draw() {
+      const now = performance.now();
+      machineUi.tick(app, (now - last) / 1000, true);
+      last = now;
+      const p = machineUi.preview;
+      const key = p.on && p.pose ? `${p.machine}|${p.revision}|${p.cursor}|${p.time}|${p.version}` : '';
+      if (key === sent) return;
+      sent = key;
+      emit(EV_CONTROL, { machinePose: key ? poseToWire(p.pose) : null });
+    },
+    rebuild: () => machineUi.render(app, el),
+  };
+}
+
+const BUILDERS = { timeline: buildTimeline, tree: buildTree, inspector: buildInspector, rig: buildRig, machine: buildMachine };
 
 // ---- window setup -----------------------------------------------------------------------------
 
@@ -214,7 +240,10 @@ try {
   pinned = localStorage.getItem(PIN_KEY) === '1';
 } catch {}
 if (pinned) setPinned(true);
-getCurrentWindow().onCloseRequested(() => emit(EV_CLOSED, { panel: panelId }));
+getCurrentWindow().onCloseRequested(() => {
+  if (panelId === 'machine') emit(EV_CONTROL, { machinePose: null });
+  emit(EV_CLOSED, { panel: panelId });
+});
 
 /** Ships this window's edits and selection to the editor, once the first full state has arrived. */
 function sendState() {

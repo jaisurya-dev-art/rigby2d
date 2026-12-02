@@ -32,7 +32,7 @@ const geomKey = (id) => `rigby.panel.${id}.geom`;
  * window-layouts UI use. `dock` (dockui.js) is where the panels sit inside the editor window, which
  * a saved window layout also keeps.
  */
-export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = null, runForwardedAction }) {
+export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = null, runForwardedAction, onMachinePose = null }) {
   // Open detached panel windows, by id (see dock.js PANELS). A change here broadcasts to every
   // open window, and each window forwards its shortcuts back.
   const detachedWindows = new Map();
@@ -128,6 +128,8 @@ export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = nul
     const stop = geomUnlisten.get(id);
     if (stop) { stop(); geomUnlisten.delete(id); }
     appEl.classList.remove(`detached-${id}`);
+    // A preview running in the State machine window ends with it.
+    if (id === 'machine') onMachinePose?.(null);
     if (win) win.destroy().catch(() => {});
     markLayoutDirty();
     app.changed();
@@ -240,6 +242,8 @@ export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = nul
       }
       if (p.action) return void runForwardedAction(p.action);
       if (p.needImage) return void sendImage(p.needImage);
+      // The popped-out State machine panel's preview pose (null when its preview stops).
+      if ('machinePose' in p) return void onMachinePose?.(p.machinePose);
       applyFromPanel(p);
     });
     listen(EV_CLOSED, (e) => dockPanel(e.payload?.panel));

@@ -1,8 +1,8 @@
 # The interface
 
 The editor is one window with five areas around the viewport. Panels can be resized by dragging the
-borders between them (double-click a border to reset it), and in the desktop app the Timeline, Tree
-and Inspector can be popped out into their own windows. The side panels start narrow, so the viewport
+borders between them (double-click a border to reset it), and in the desktop app the Timeline, Tree,
+Inspector, Rig and State machine panels can be popped out into their own windows. The side panels start narrow, so the viewport
 gets most of the room; *View ▸ Panels* saves an arrangement you like.
 
 ![The editor with numbered areas: 1 menus, 2 workspace switch, 3 viewport toolbar, 4 viewport, 5 tree, 6 inspector, 7 timeline controls, 8 dopesheet, 9 status bar](images/interface-tour.jpg "The parts of the editor")
@@ -317,8 +317,9 @@ kept on this computer (in the browser editor, in this browser).
 
 ## Detached panels
 
-In the desktop app, the Timeline, Tree and Inspector can each be popped out into a window of its own,
-for example on a second monitor. Everything stays in sync with the main window, and a
+In the desktop app, the Timeline, Tree, Inspector, Rig and State machine panels can each be popped
+out into a window of its own, for example on a second monitor. Everything stays in sync with the main
+window: a state machine previewed in its own window poses the character in the main viewport. A
 [saved layout](#saved-layouts) remembers where the windows are. The pin button at the top right of a
 popped-out window keeps it above every other window, other apps included, and it stays pinned the
 next time that panel pops out.

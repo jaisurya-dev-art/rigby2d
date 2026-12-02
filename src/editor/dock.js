@@ -11,8 +11,8 @@ export const PANELS = {
   tree: { label: tn('Tree'), width: 340, height: 640 },
   inspector: { label: tn('Inspector'), width: 340, height: 560 },
   rig: { label: tn('Rig'), width: 340, height: 640 },
-  // Not popped out (its preview drives the viewport of this window): no pop-out button.
-  machine: { label: tn('State machine'), width: 1100, height: 560, dockedOnly: true },
+  // Popped out, its preview runs in its window and sends the pose here for the viewport (posewire.js).
+  machine: { label: tn('State machine'), width: 1100, height: 560 },
 };
 
 /** The OS window label for a panel (a glob the capability `panel` grants: "panel-*"). */

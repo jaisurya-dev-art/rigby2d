@@ -166,6 +166,10 @@ body {
   flex: 1;
   min-height: 0;
 }
+/* Popped out, the State machine toolbar keeps the window's pin and dock buttons clear. */
+#app.panel-only .sm-toolbar {
+  padding-right: 64px;
+}
 #app.panel-only #tree,
 #app.panel-only #rig,
 #app.panel-only #properties {
