@@ -5858,6 +5858,67 @@ input[type='range'] {
   background: var(--surface-3);
   color: var(--fg);
 }
+/* The layer is the selection (its properties are in the Inspector). */
+.sm-layer.active.selected {
+  border-color: var(--accent);
+  background: var(--ui-selected);
+}
+/* Toolbar status: ready to export, or how many problems; opens the Problems column. */
+.sm-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sm-status:hover {
+  background: var(--surface-hover);
+}
+.sm-status.active {
+  border-color: var(--line);
+  background: var(--surface-3);
+}
+.sm-status-ok .icon {
+  color: var(--success, var(--fg-muted));
+}
+.sm-status-warning {
+  color: var(--warning);
+}
+.sm-status-error {
+  color: var(--danger);
+}
+.sm-side[hidden],
+.sm-inspector .sm-where[hidden] {
+  display: none;
+}
+/* In the Inspector: which machine (and layer) the selection is in. */
+.sm-where {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+.sm-inspector input[type='text'] {
+  min-width: 0;
+}
+/* Field rows as in the rest of the Inspector (.grid): the labels take only the room they need. */
+.sm-inspector .ui-fields {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.sm-inspector .ui-field-value > select,
+.sm-inspector .ui-field-value > input[type='text']:not(.drag) {
+  width: 100%;
+}
 .sm-body {
   display: flex;
   flex: 1 1 0;
@@ -6052,7 +6113,7 @@ input[type='range'] {
 }
 
 .sm-points,
-.sm-props .ui-section-body > .ui-btn {
+.sm-inspector .ui-section-body > .ui-btn {
   margin-top: 4px;
 }
 .sm-point,

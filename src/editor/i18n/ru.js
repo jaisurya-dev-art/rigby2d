@@ -2322,4 +2322,5 @@ export default {
   "While previewing, these drive the machine.": "Во время предпросмотра машиной управляют эти входы.",
   "Double-click or right-click the graph to add a state.": "Дважды щёлкните или щёлкните правой кнопкой по графу, чтобы добавить состояние.",
   "Drag from the dot on a state’s right edge to another state to connect them.": "Перетащите от точки на правом краю состояния к другому состоянию, чтобы соединить их.",
+  "Click a bone to add it to the mask": "Щёлкните кость, чтобы добавить её в маску",
 };

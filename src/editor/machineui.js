@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // The State machine panel (View ▸ Panels ▸ State machine): build a character's state machines
-// (docs/state-machines-format.md) and try them. The graph on the left shows one layer's states and
-// transitions (machinegraph.js); the column on the right holds the inputs, the properties of what is
-// selected, the problems the runtime would refuse, and, while previewing, what the machine does.
+// (docs/state-machines-format.md) and try them. The Inputs column is on the left; the graph shows one
+// layer's states and transitions (machinegraph.js); the column on the right shows, while previewing,
+// what the machine does, and the problems the runtimes would refuse.
+//
+// Like everything else in the editor, what is selected in the graph (a state, a transition, a group,
+// an input or a layer) is the editor's selection, `app.sel = { machine: { machine, layer, kind, ... } }`,
+// and its properties show in the Inspector (machineInspector, called from inspector.js).
 //
 // Edits go through machineedit.js and app.changed(), so they are undone like any other. The preview
 // (machinepreview.js) runs the machine on the document; App.pose shows its pose while it runs. While
@@ -12,6 +16,7 @@
 import { ANY, formatProblems, validateStateMachines } from '../core/machinedata.js';
 import { lintStateMachines } from '../core/machinelint.js';
 import { BlendPad } from './blendpad.js';
+import { pickButton } from './constraintui.js';
 import { t, tn } from './i18n.js';
 import {
   addGroup,
@@ -56,7 +61,7 @@ import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './wid
 export const preview = new MachinePreview();
 
 /** What the panel shows: machine (name), layer (index) and the selection in the graph. */
-const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null };
+const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null, problemsOpen: null, focusName: false };
 
 let root = null;
 let graph = null;
@@ -115,11 +120,41 @@ function refresh() {
   if (lastApp && lastEl) render(lastApp, lastEl);
 }
 
-/** Selects something in the panel: { kind: 'state' | 'transition' | 'group' | 'any' | 'input', name | index }, or null. */
+/** The panel's part of a machine selection (what the graph highlights). */
+const selPart = (s) => (s.kind === 'transition' ? { kind: 'transition', index: s.index } : s.kind === 'any' ? { kind: 'any' } : { kind: s.kind, name: s.name });
+
+/**
+ * Makes `sel` ({ kind: 'state' | 'transition' | 'group' | 'any' | 'input' | 'layer', name | index },
+ * or null) the editor's selection, in the machine and layer shown. Null clears a machine selection
+ * and leaves any other (a bone, say) as it is.
+ */
+function setSel(sel) {
+  ui.sel = sel && sel.kind !== 'layer' ? sel : null;
+  const app = lastApp;
+  if (!app) return;
+  if (sel) {
+    app.sel = { machine: { machine: ui.machine, layer: ui.layer, ...sel } };
+    app.multi.clear();
+  } else if (app.sel?.machine) app.sel = null;
+}
+
+/** Follows the editor's selection: a machine selection shows its machine and layer. */
+function adopt(app) {
+  const s = app.sel?.machine;
+  if (!s) {
+    setSel(null);
+    return;
+  }
+  ui.machine = s.machine;
+  ui.layer = s.layer ?? 0;
+  ui.sel = s.kind === 'layer' ? null : selPart(s);
+}
+
+/** Selects something in the panel (see setSel); the Inspector shows it. */
 export function selectItem(sel) {
-  ui.sel = sel;
+  setSel(sel);
   if (sel?.kind === 'input') ui.input = sel.name;
-  refresh();
+  lastApp?.changed();
 }
 
 /** The machine and layer shown, fixing the panel's choice when they are gone. */
@@ -130,7 +165,7 @@ function current(app) {
   if (m?.name !== ui.machine) {
     ui.machine = m?.name ?? null;
     ui.layer = 0;
-    ui.sel = null;
+    setSel(null);
   }
   if (m && !Array.isArray(m.layers)) m = null;
   const layers = m?.layers ?? [];
@@ -219,7 +254,7 @@ function graphHandlers() {
       const { app, layer } = ctx();
       if (!layer) return;
       const tr = edit(app, () => addTransition(layer, from, to));
-      ui.sel = { kind: 'transition', index: layer.transitions.indexOf(tr) };
+      setSel({ kind: 'transition', index: layer.transitions.indexOf(tr) });
     },
     open: (sel, x, y, cx, cy) => {
       const { app, m, layer } = ctx();
@@ -233,9 +268,8 @@ function graphHandlers() {
         preview.travel(layer.name, sel.name);
         return;
       }
-      ui.sel = sel;
-      refresh();
-      sideEl?.querySelector('.sm-props input[type=text]')?.focus();
+      ui.focusName = true;
+      selectItem(sel);
     },
     menu: (sel, x, y, cx, cy) => {
       const { app, m, layer } = ctx();
@@ -256,7 +290,7 @@ function viewCentre() {
 
 function newState(app, layer, opts) {
   const s = edit(app, () => addState(layer, opts));
-  ui.sel = { kind: 'state', name: s.name };
+  setSel({ kind: 'state', name: s.name });
   return s;
 }
 
@@ -307,7 +341,7 @@ function contextMenu(app, m, layer, sel, x, y, cx, cy) {
       label: n,
       action: () => {
         const tr = edit(app, () => addTransition(layer, from, n));
-        ui.sel = { kind: 'transition', index: layer.transitions.indexOf(tr) };
+        setSel({ kind: 'transition', index: layer.transitions.indexOf(tr) });
       },
     })),
   );
@@ -350,12 +384,12 @@ function removeSelection(app, m, layer, sel) {
     const i = m.inputs?.find((x) => x.name === sel.name);
     if (i) edit(app, () => removeInput(m, i));
   } else return;
-  ui.sel = null;
+  setSel(null);
 }
 
 // ---- Toolbar ----
 
-function toolbar(app, list, m, layer) {
+function toolbar(app, list, m, layer, report) {
   const items = [];
   if (list.length && m) {
     items.push(
@@ -378,9 +412,9 @@ function toolbar(app, list, m, layer) {
         (name) => {
           ui.machine = name;
           ui.layer = 0;
-          ui.sel = null;
+          setSel(null);
           if (preview.on) preview.start(app.doc, name, app.version);
-          refresh();
+          app.changed();
         },
       ),
     );
@@ -391,9 +425,9 @@ function toolbar(app, list, m, layer) {
       title: t('New state machine'),
       onclick: () => {
         const nm = edit(app, () => addMachine(app.doc));
+        setSel(null);
         ui.machine = nm.name;
         ui.layer = 0;
-        ui.sel = null;
       },
     }),
   );
@@ -408,14 +442,13 @@ function toolbar(app, list, m, layer) {
             'button',
             {
               type: 'button',
-              class: `sm-layer${i === ui.layer ? ' active' : ''}`,
+              class: `sm-layer${i === ui.layer ? ' active' : ''}${i === ui.layer && app.sel?.machine?.kind === 'layer' ? ' selected' : ''}`,
               role: 'tab',
               'aria-selected': String(i === ui.layer),
               title: t('Layer {name}', { name: l.name }),
               onclick: () => {
                 ui.layer = i;
-                ui.sel = null;
-                refresh();
+                selectItem({ kind: 'layer' });
               },
             },
             l.name,
@@ -427,12 +460,32 @@ function toolbar(app, list, m, layer) {
           onclick: () => {
             edit(app, () => addLayer(m));
             ui.layer = m.layers.length - 1;
-            ui.sel = null;
+            setSel({ kind: 'layer' });
           },
         }),
       ),
     );
     items.push(h('span', { class: 'sm-fill' }));
+    if (report) {
+      const n = report.list.length + report.warnings;
+      items.push(
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `sm-status sm-status-${report.list.length ? 'error' : report.warnings ? 'warning' : report.notes ? 'info' : 'ok'}${ui.problemsOpen ? ' active' : ''}`,
+            title: report.title,
+            'aria-pressed': ui.problemsOpen ? 'true' : 'false',
+            onclick: () => {
+              ui.problemsOpen = !ui.problemsOpen;
+              refresh();
+            },
+          },
+          uiIcon(report.icon, 'sm'),
+          h('span', null, n ? String(n) : report.notes ? String(report.notes) : t('Ready to export')),
+        ),
+      );
+    }
     items.push(
       button(t('Add state'), {
         size: 'sm',
@@ -533,7 +586,7 @@ function inputsSection(app, m) {
           label: t(label),
           action: () => {
             const i = edit(app, () => addInput(m, type));
-            ui.sel = { kind: 'input', name: i.name };
+            setSel({ kind: 'input', name: i.name });
           },
         })),
       );
@@ -556,7 +609,7 @@ function inputsSection(app, m) {
 
 function inputProps(app, m, input) {
   const rows = [
-    fieldRow(t('Name'), nameField(input.name, (v) => edit(app, () => renameInput(m, input, v)) && void (ui.sel = { kind: 'input', name: v.trim() }))),
+    fieldRow(t('Name'), nameField(input.name, (v) => edit(app, () => renameInput(m, input, v)) && void (setSel({ kind: 'input', name: v.trim() })))),
     fieldRow(
       t('Type'),
       select(
@@ -614,7 +667,7 @@ function stateProps(app, m, layer, state) {
       t('Name'),
       nameField(state.name, (v) => {
         if (!edit(app, () => renameState(layer, state, v))) return false;
-        ui.sel = { kind: 'state', name: state.name };
+        setSel({ kind: 'state', name: state.name });
       }),
     ),
     fieldRow(
@@ -928,8 +981,8 @@ function transitionProps(app, m, layer, tr) {
         'span',
         { class: 'sm-pair' },
         h('span', { class: 'sm-dim' }, t('{n} of {count}', { n: k + 1, count: siblings.length })),
-        iconButton('chevron-up', { size: 'sm', title: t('Higher priority'), disabled: k <= 0, onclick: () => edit(app, () => moveTransition(layer, tr, -1)) && void (ui.sel = { kind: 'transition', index: layer.transitions.indexOf(tr) }) }),
-        iconButton('chevron-down', { size: 'sm', title: t('Lower priority'), disabled: k >= siblings.length - 1, onclick: () => edit(app, () => moveTransition(layer, tr, 1)) && void (ui.sel = { kind: 'transition', index: layer.transitions.indexOf(tr) }) }),
+        iconButton('chevron-up', { size: 'sm', title: t('Higher priority'), disabled: k <= 0, onclick: () => edit(app, () => moveTransition(layer, tr, -1)) && void (setSel({ kind: 'transition', index: layer.transitions.indexOf(tr) })) }),
+        iconButton('chevron-down', { size: 'sm', title: t('Lower priority'), disabled: k >= siblings.length - 1, onclick: () => edit(app, () => moveTransition(layer, tr, 1)) && void (setSel({ kind: 'transition', index: layer.transitions.indexOf(tr) })) }),
       ),
     ),
   );
@@ -1017,7 +1070,7 @@ function groupProps(app, m, layer, group) {
           t('Name'),
           nameField(group.name, (v) => {
             if (!edit(app, () => renameGroup(layer, group, v))) return false;
-            ui.sel = { kind: 'group', name: group.name };
+            setSel({ kind: 'group', name: group.name });
           }),
         ),
         fieldRow(t('Entry'), select([...names, ...nested].map((n) => [n, n]), group.entry, (v) => edit(app, () => (group.entry = v)))),
@@ -1027,6 +1080,13 @@ function groupProps(app, m, layer, group) {
     hint(t('A transition to the group goes to its entry. A transition from it can fire from any state inside it.')),
     transitionsOut(app, layer, group.name),
   ];
+}
+
+/** Moves a layer earlier (-1) or later (1), keeping it selected. */
+function moveLayerBy(app, m, layer, by) {
+  edit(app, () => moveLayer(m, layer, by));
+  ui.layer = m.layers.indexOf(layer);
+  setSel({ kind: 'layer' });
 }
 
 function layerProps(app, m, layer) {
@@ -1047,8 +1107,8 @@ function layerProps(app, m, layer) {
           h(
             'span',
             { class: 'sm-pair' },
-            iconButton('chevron-up', { size: 'sm', title: t('Apply earlier'), disabled: ui.layer === 0, onclick: () => edit(app, () => moveLayer(m, layer, -1)) && void ui.layer-- }),
-            iconButton('chevron-down', { size: 'sm', title: t('Apply later'), disabled: ui.layer >= m.layers.length - 1, onclick: () => edit(app, () => moveLayer(m, layer, 1)) && void ui.layer++ }),
+            iconButton('chevron-up', { size: 'sm', title: t('Apply earlier'), disabled: m.layers.indexOf(layer) === 0, onclick: () => moveLayerBy(app, m, layer, -1) }),
+            iconButton('chevron-down', { size: 'sm', title: t('Apply later'), disabled: m.layers.indexOf(layer) >= m.layers.length - 1, onclick: () => moveLayerBy(app, m, layer, 1) }),
           ),
         ),
       ),
@@ -1058,8 +1118,10 @@ function layerProps(app, m, layer) {
           title: t('Delete layer'),
           disabled: m.layers.length <= 1,
           onclick: () => {
+            const i = m.layers.indexOf(layer);
             edit(app, () => removeLayer(m, layer));
-            ui.layer = Math.max(0, ui.layer - 1);
+            ui.layer = Math.max(0, i - 1);
+            setSel({ kind: 'layer' });
           },
         }),
       },
@@ -1073,6 +1135,7 @@ function layerProps(app, m, layer) {
           nameField(m.name, (v) => {
             if (!edit(app, () => renameMachine(app.doc, m, v))) return false;
             ui.machine = m.name;
+            setSel({ kind: 'layer' });
             if (preview.on) preview.machine = m.name;
           }),
         ),
@@ -1084,6 +1147,7 @@ function layerProps(app, m, layer) {
           onclick: () => {
             if (!window.confirm(t('Delete the state machine “{name}”?', { name: m.name }))) return;
             if (preview.machine === m.name) preview.stop();
+            setSel(null);
             edit(app, () => removeMachine(app.doc, m));
             ui.machine = null;
           },
@@ -1124,7 +1188,6 @@ function maskSection(app, layer) {
     }
     popupMenu(r.left, r.bottom + 2, items);
   };
-  const selected = app.selectedBones().map((i) => doc.bones[i].name);
   const children = !!ui.maskChildren;
   return section(t('Mask'), [
     fields(
@@ -1137,13 +1200,7 @@ function maskSection(app, layer) {
       'div',
       { class: 'sm-pair' },
       button(t('Add bone'), { size: 'sm', kind: 'ghost', icon: 'plus', onclick: pick('bones', doc.bones.map((b) => b.name)) }),
-      button(t('Add selected'), {
-        size: 'sm',
-        kind: 'ghost',
-        disabled: !selected.length,
-        title: t('Add the bones selected in the viewport'),
-        onclick: () => edit(app, () => addMaskBones(layer, doc, selected, { children })),
-      }),
+      pickButton(app, tn('Click a bone to add it to the mask'), (bone) => edit(app, () => addMaskBones(layer, doc, [doc.bones[bone].name], { children }))),
       checkbox(t('With children'), children, (on) => {
         ui.maskChildren = on;
         refresh();
@@ -1159,13 +1216,26 @@ function maskSection(app, layer) {
  * Problems the runtimes refuse (they block export), then lint: what they accept but is likely a
  * mistake. A lint finding selects what it is about.
  */
-function problemsSection(app, m, findings) {
+function problemReport(app, m) {
   const all = formatProblems(validateStateMachines(app.doc.stateMachines, app.doc));
   const mine = all.filter((p) => p.startsWith(`${m.name} ›`) || p.startsWith(`${m.name}:`));
   const other = all.filter((p) => !mine.includes(p) && !app.doc.stateMachines.machines.some((x) => x !== m && (p.startsWith(`${x.name} ›`) || p.startsWith(`${x.name}:`))));
   const list = [...mine, ...other];
+  const findings = lintStateMachines(app.doc.stateMachines, app.doc).filter((f) => f.machine === m.name);
   const warnings = findings.filter((f) => f.severity === 'warning').length;
   const notes = findings.length - warnings;
+  const title = list.length
+    ? t('Problems ({count})', { count: list.length + warnings })
+    : warnings
+      ? t('Warnings ({count})', { count: warnings })
+      : notes
+        ? t('Notes ({count})', { count: notes })
+        : t('Ready to export');
+  return { list, findings, warnings, notes, title, icon: list.length ? 'octagon-x' : warnings ? 'triangle-alert' : notes ? 'info' : 'check' };
+}
+
+function problemsSection(app, m, report) {
+  const { list, findings } = report;
   const lintRow = (f) =>
     h(
       'button',
@@ -1185,17 +1255,18 @@ function problemsSection(app, m, findings) {
       h('span', null, f.layer && m.layers.length > 1 ? `${f.layer}: ` : '', t(LINT_TEXT[f.code], f.params)),
     );
   const body = [];
-  if (list.length) body.push(...list.map((p) => h('div', { class: 'sm-problem sm-error' }, uiIcon('triangle-alert', 'sm'), h('span', null, p))));
+  if (list.length) body.push(...list.map((p) => h('div', { class: 'sm-problem sm-error' }, uiIcon('octagon-x', 'sm'), h('span', null, p))));
   else body.push(h('div', { class: 'sm-dim sm-ok' }, uiIcon('check', 'sm'), findings.length ? t('Ready to export; worth a look:') : t('Ready to export')));
   body.push(...findings.filter((f) => f.severity === 'warning').map(lintRow), ...findings.filter((f) => f.severity === 'info').map(lintRow));
-  const title = list.length
-    ? t('Problems ({count})', { count: list.length + warnings })
-    : warnings
-      ? t('Warnings ({count})', { count: warnings })
-      : notes
-        ? t('Notes ({count})', { count: notes })
-        : t('Problems');
-  return section(title, body, { id: 'sm-problems' });
+  const close = iconButton('x', {
+    size: 'sm',
+    title: t('Close'),
+    onclick: () => {
+      ui.problemsOpen = false;
+      refresh();
+    },
+  });
+  return section(list.length || findings.length ? report.title : t('Problems'), body, { id: 'sm-problems', actions: close });
 }
 
 /** What the graph marks for lint findings on `layer`. */
@@ -1342,12 +1413,15 @@ export function render(app, el) {
   lastApp = app;
   lastEl = el;
   ensureRoot(app, el);
+  adopt(app);
   const { list, m, layer } = current(app);
   if (preview.on && !list.some((x) => x.name === preview.machine)) preview.stop();
-  toolbar(app, list, m, layer);
+  const report = m && layer ? problemReport(app, m) : null;
+  // Problems open by themselves when there is something to fix.
+  if (report && ui.problemsOpen === null) ui.problemsOpen = report.list.length + report.warnings > 0;
+  toolbar(app, list, m, layer, report);
   showHistory(m);
   live = null;
-  pad = null;
   const scrolled = sideEl.scrollTop;
   const inputsScrolled = inputsEl.scrollTop;
   root.classList.toggle('sm-none', !m || !layer);
@@ -1355,6 +1429,7 @@ export function render(app, el) {
   inputsEl.hidden = !m || !layer || !ui.inputsOpen;
   if (!m || !layer) {
     graph.show(null, '', null);
+    sideEl.hidden = false;
     sideEl.replaceChildren(
       h(
         'div',
@@ -1374,9 +1449,8 @@ export function render(app, el) {
     return;
   }
   const sel = selected(m, layer);
-  if (ui.sel && !sel) ui.sel = null;
-  const findings = lintStateMachines(app.doc.stateMachines, app.doc).filter((f) => f.machine === m.name);
-  graph.lint = graphLint(findings, layer);
+  if (ui.sel && !sel) setSel(null);
+  graph.lint = graphLint(report.findings, layer);
   // Until the layer has a transition, the graph says how to build one.
   const start = !(layer.transitions?.length)
     ? (layer.states?.length ?? 0) < 2
@@ -1386,19 +1460,48 @@ export function render(app, el) {
   graphHint.textContent = start;
   graphHint.hidden = !start;
   graph.show(layer, `${m.name}\u0000${layer.name}`, ui.sel);
-  let props;
-  if (ui.sel?.kind === 'state') props = stateProps(app, m, layer, sel);
-  else if (ui.sel?.kind === 'transition') props = transitionProps(app, m, layer, sel);
-  else if (ui.sel?.kind === 'group') props = groupProps(app, m, layer, sel);
-  else if (ui.sel?.kind === 'input') props = [inputProps(app, m, sel), layerProps(app, m, layer)[0]];
-  else if (ui.sel?.kind === 'any') props = [hint(t('Transitions from Any state can fire whatever state the layer is in.')), transitionsOut(app, layer, ANY)];
-  else props = layerProps(app, m, layer);
   if (ui.inputsOpen) {
     inputsEl.replaceChildren(...inputsSection(app, m));
     inputsEl.scrollTop = inputsScrolled;
   }
-  sideEl.replaceChildren(...[previewSection(app, m), h('div', { class: 'sm-props' }, props), problemsSection(app, m, findings)].filter(Boolean));
+  const side = [previewSection(app, m), ui.problemsOpen ? problemsSection(app, m, report) : null].filter(Boolean);
+  sideEl.hidden = !side.length;
+  sideEl.replaceChildren(...side);
   sideEl.scrollTop = scrolled;
+}
+
+/** The Inspector's title for each kind of machine selection. */
+const KIND_TITLES = { state: tn('State'), transition: tn('Transition'), group: tn('Group'), any: tn('Any state'), input: tn('Input'), layer: tn('Layer') };
+
+/**
+ * The Inspector's view of a selection in a state machine (`app.sel.machine`): [title, content], or
+ * null when what it names is gone (the Inspector then shows the project).
+ */
+export function machineInspector(app, s) {
+  const m = app.doc.stateMachines?.machines?.find((x) => x?.name === s.machine);
+  const layer = Array.isArray(m?.layers) ? m.layers[s.layer] : null;
+  if (!m || !layer || !KIND_TITLES[s.kind]) return null;
+  lastApp ??= app;
+  ui.machine = m.name;
+  ui.layer = s.layer;
+  ui.sel = s.kind === 'layer' ? null : selPart(s);
+  pad = null;
+  const item = s.kind === 'layer' ? layer : selected(m, layer);
+  if (!item) return null;
+  let content;
+  if (s.kind === 'state') content = stateProps(app, m, layer, item);
+  else if (s.kind === 'transition') content = transitionProps(app, m, layer, item);
+  else if (s.kind === 'group') content = groupProps(app, m, layer, item);
+  else if (s.kind === 'input') content = [inputProps(app, m, item)];
+  else if (s.kind === 'any') content = [hint(t('Transitions from Any state can fire whatever state the layer is in.')), transitionsOut(app, layer, ANY)];
+  else content = layerProps(app, m, layer);
+  const el = h('div', { class: 'sm-inspector' }, h('div', { class: 'sm-where' }, uiIcon('workflow', 'sm'), h('span', null, m.layers.length > 1 && s.kind !== 'input' ? `${m.name} › ${layer.name}` : m.name)), content);
+  // A double-click in the graph starts renaming.
+  if (ui.focusName) {
+    ui.focusName = false;
+    requestAnimationFrame(() => el.querySelector('input[type=text]')?.select());
+  }
+  return [t(KIND_TITLES[s.kind]), el];
 }
 
 /** Shows the timeline under the graph while machine `m` is previewed, and redraws it when it changed. */
@@ -1431,7 +1534,7 @@ export function tick(app, dt, visible) {
     // Input values changed by the machine's own actions (and triggers resetting) show at once.
     const values = inputValues(m);
     if (live && values !== live.values) {
-      if (live.values && !widgetState.dragging && !pad?.view.drag && !sideEl.contains(document.activeElement) && !inputsEl.contains(document.activeElement)) refresh();
+      if (live.values && !widgetState.dragging && !pad?.view.drag && !root.contains(document.activeElement)) refresh();
       else live.values = values;
     }
   } else if (graph.live) {
@@ -1440,7 +1543,7 @@ export function tick(app, dt, visible) {
   }
   showHistory(m);
   // The pad follows the input while previewing (actions and the game may change it too).
-  if (pad && pad.running() && !pad.view.drag) {
+  if (pad && pad.view.el.isConnected && pad.running() && !pad.view.drag) {
     const v = preview.get(pad.state.input);
     if (Array.isArray(v) && (v[0] !== pad.view.probe[0] || v[1] !== pad.view.probe[1])) {
       pad.view.probe = v.slice();
