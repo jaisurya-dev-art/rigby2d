@@ -4,6 +4,7 @@
 // Workspace, output, poses, face controls and audio live only in .rigby work files.
 
 import { renameBoneRefs } from '../core/constraintdata.js';
+import { renameAnimationRefs } from '../core/machinerefs.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -458,8 +459,8 @@ export function createFilmTools(ws) {
         const anim = animationOf(doc, args.animation);
         checkName(args.name, 'animation');
         if (doc.animations.some((a) => a.name === args.name)) throw new ToolError(`An animation named '${args.name}' already exists.`);
+        renameAnimationRefs(doc, args.animation, args.name);
         anim.name = args.name;
-        for (const t of doc.audio ?? []) if (t.animation === args.animation) t.animation = args.name;
         return { renamed: args.animation, to: args.name };
       },
     ),

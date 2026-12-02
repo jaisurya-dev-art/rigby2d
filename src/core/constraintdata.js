@@ -6,6 +6,7 @@
 // references in step when bones, slots or constraints are renamed or removed.
 
 import { renameFilmBone, renameFilmSlot } from './filmfx.js';
+import { renameMachineRefs } from './machinerefs.js';
 
 export const CONSTRAINT_TYPES = ['ik', 'transform', 'path', 'physics', 'slider'];
 const LEGACY_TYPES = ['transform', 'path', 'physics'];
@@ -102,6 +103,7 @@ export function renameConstraint(sk, from, to) {
   if (from === to || constraintNameTaken(sk, to)) return false;
   const c = listConstraints(sk).find((x) => x.name === from);
   if (!c) return false;
+  renameMachineRefs(sk, 'constraint', from, to);
   if (c.type === 'ik') sk.ik[c.ik].name = to;
   else {
     c.data.name = to;
@@ -135,6 +137,7 @@ function rawConstraints(sk) {
 /** Updates constraint references after a bone is renamed. */
 export function renameBoneRefs(sk, from, to) {
   renameFilmBone(sk, from, to);
+  renameMachineRefs(sk, 'bone', from, to);
   for (const set of [sk.hidden, sk.locked]) if (set) set.bones = set.bones.map((n) => (n === from ? to : n));
   for (const c of rawConstraints(sk)) {
     const d = c.data;
@@ -147,6 +150,7 @@ export function renameBoneRefs(sk, from, to) {
 /** Updates constraint references (and per-slot attachment keys) after a slot is renamed. */
 export function renameSlotRefs(sk, from, to) {
   renameFilmSlot(sk, from, to);
+  renameMachineRefs(sk, 'slot', from, to);
   for (const set of [sk.hidden, sk.locked]) if (set) set.slots = set.slots.map((n) => (n === from ? to : n));
   // Attachment keys kept per slot name (image sequence keys).
   for (const a of sk.animations) {

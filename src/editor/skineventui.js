@@ -3,6 +3,7 @@
 // constraints, and event keys with their values.
 
 import { listConstraints } from '../core/constraintdata.js';
+import { renameMachineRefs } from '../core/machinerefs.js';
 import { FPS, Mode } from './app.js';
 import { dragValue, h, textField } from './widgets.js';
 import { button, uiIcon } from './ui.js';
@@ -214,6 +215,7 @@ function renameEvent(app, ev, to) {
   const doc = app.doc;
   if (!to || doc.events.some((e) => e.name === to)) return;
   for (const a of doc.animations) for (const k of a.events) if (k.name === ev.name) k.name = to;
+  renameMachineRefs(doc, 'event', ev.name, to);
   ev.name = to;
   app.sel = { event: to };
   app.changed();

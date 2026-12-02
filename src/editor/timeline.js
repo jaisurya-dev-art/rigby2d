@@ -4,6 +4,7 @@
 import { has, timecode } from './workspaces.js';
 import { Animation } from '../core/animation.js';
 import { listConstraints } from '../core/constraintdata.js';
+import { renameAnimation } from '../core/machinerefs.js';
 import { keyedChannels, setConstraintCurve } from '../core/constraintkeys.js';
 import { EASE_IN, EASE_IN_OUT, EASE_OUT, LINEAR, STEPPED, cloneCurve, isBezier } from '../core/curve.js';
 import { uniqueName } from '../core/model.js';
@@ -114,7 +115,7 @@ export function renderControls(app, el) {
     ),
     anim
       ? [
-          textField(anim.name, changed((v) => (anim.name = v)), { width: '110px' }),
+          textField(anim.name, changed((v) => renameAnimation(app.doc, anim, v)), { width: '110px' }),
           h('span', { class: 'tl-label' }, t('Length')),
           dragValue(anim.duration, changed((v) => (anim.duration = v)), { speed: 0.01, min: 1 / FPS, max: 600, suffix: ' s', decimals: 2 }),
           iconButton('trash-2', {
