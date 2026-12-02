@@ -6,7 +6,8 @@
 
 import { ease } from './curve.js';
 import { ANY, MACHINE_VERSION, formatProblems, validateStateMachines } from './machinedata.js';
-import { eventData } from './state.js';
+import { PoseFrame, PoseMix } from './posemix.js';
+import { eventData, remEuclid } from './state.js';
 
 // Codes shared by every runtime (the ports use the same numbers).
 export const INPUT = Object.freeze({ bool: 0, number: 1, trigger: 2, enum: 3, vector2: 4 });
@@ -338,6 +339,9 @@ export class StateMachine {
     this.triggerStamp = new Float64Array(this.data.slots);
     /** Updates done so far. */
     this.updates = 0;
+    /** Seconds since the last `apply`, simulated by physics constraints then. */
+    this.physicsDelta = 0;
+    this.mix = new PoseMix();
     this.reset();
   }
 
@@ -347,7 +351,9 @@ export class StateMachine {
       for (let k = 0; k < input.default.length; k++) this.values[input.slot + k] = input.default[k];
     }
     this.triggerStamp.fill(-1);
-    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null }));
+    // `result` is the layer's pose before its weight and mask, kept from the last `apply` (an
+    // interrupted transition blends from it).
+    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null, result: null }));
     this.started = false;
   }
 
@@ -460,6 +466,7 @@ export class StateMachine {
 
   /** Advances by `dt` seconds: plays states, fires events and takes transitions. */
   update(dt) {
+    this.physicsDelta += dt;
     if (!this.started) {
       this.started = true;
       for (const l of this.layers) this.enter(l, l.data.entry, 0);
@@ -589,7 +596,9 @@ export class StateMachine {
     const duration = tr.normalizedDuration ? tr.duration * trackLength(this.sk, from) : tr.duration;
     this.enter(l, tr.to, tr.offset);
     if (duration > 0) {
-      l.transition = { tr, source: from, sourceState: from.state, elapsed: 0, duration, frozen: old !== null };
+      // An interrupted transition's pose, as last applied, is the new source.
+      const frame = old && l.result ? new PoseFrame().copy(l.result) : null;
+      l.transition = { tr, source: from, sourceState: from.state, elapsed: 0, duration, frozen: old !== null, frame };
     } else {
       this.notify('transitionEnd', name, from.state.name, to.name);
       this.exit(l, from.state);
@@ -607,6 +616,61 @@ export class StateMachine {
       for (let k = 0; k < a.value.length; k++) this.values[input.slot + k] = a.value[k];
       // Fired during this update: set until the end of the next one.
       if (a.type === ACTION.fire) this.triggerStamp[input.slot] = this.updates + 1;
+    }
+  }
+
+  /**
+   * Resets `pose` to the setup pose, applies every layer in order and updates world transforms
+   * (constraints and physics included). Call after `update`.
+   */
+  apply(pose) {
+    const sk = this.sk;
+    pose.reset(sk);
+    pose.physicsDelta = this.physicsDelta;
+    this.physicsDelta = 0;
+    const names = pose.constraintList.map((c) => c.name);
+    const mix = this.mix;
+    for (const l of this.layers) {
+      if (!l.current) continue;
+      const additive = l.data.additive;
+      mix.begin(pose);
+      const tr = l.transition;
+      if (tr) {
+        const w = transitionCurve(tr.tr, tr.elapsed / tr.duration);
+        if (!tr.frozen) this.contribute(pose, tr.source, 1 - w, additive);
+        else if (tr.frame) mix.add(tr.frame, 1 - w);
+        this.contribute(pose, l.current, w, additive);
+      } else {
+        this.contribute(pose, l.current, 1, additive);
+      }
+      (l.result ??= new PoseFrame()).copy(mix.result);
+      mix.write(pose, sk, this.layerWeight(l), l.data.mask, names);
+    }
+    pose.updateWorld(sk);
+  }
+
+  /** Adds a playing state's animations to the layer mix, scaled by `a`. */
+  contribute(pose, track, a, additive) {
+    if (!(a > 0)) return;
+    const st = track.state;
+    const sk = this.sk;
+    const mix = this.mix;
+    if (st.type === STATE.animation) {
+      const anim = sk.animations[st.animation];
+      if (!anim) return;
+      mix.base.restore(pose);
+      pose.apply(sk, anim, sampleTime(anim, track.time, st.loop), 1, additive);
+      mix.add(pose, a);
+      return;
+    }
+    for (let i = 0; i < st.points.length; i++) {
+      const w = track.weights[i];
+      const anim = sk.animations[st.points[i].animation];
+      if (!(w > 0) || !anim) continue;
+      const time = st.sync === SYNC.none ? track.pointTimes[i] : track.phase * anim.duration;
+      mix.base.restore(pose);
+      pose.apply(sk, anim, sampleTime(anim, time, st.loop), 1, additive);
+      mix.add(pose, a * w);
     }
   }
 
@@ -716,6 +780,13 @@ export class StateMachine {
       fire(t0, t1, loop, loop === startLoop ? fresh : true);
     }
   }
+}
+
+/** Where in `anim` a clock at `time` seconds is: wrapped when looping, else held at the ends. */
+function sampleTime(anim, time, loop) {
+  const d = anim.duration;
+  if (loop && d > 0) return remEuclid(time, d);
+  return time < 0 ? 0 : time > d ? d : time;
 }
 
 /** Index of the largest weight (the first on a tie), or -1 when every weight is 0. */

@@ -277,17 +277,25 @@ plays at `p × its duration`. `sync: "none"`: each point keeps its own time. `sy
 2. **Contributions.** Each playing animation `i` with weight `wᵢ` is applied at full strength to a copy
    of `B` (an additive layer applies it additively: its change from the setup pose) and gives the
    delta `Dᵢ = Pᵢ − B` for every continuous value.
-3. **State result** `R = B + Σ wᵢ·Dᵢ`. During a crossfade with blend factor `w = curve(progress)`,
-   the source's contributions are scaled by `1 − w` and the target's by `w`.
-4. **Layer result:** each value `v` becomes `v + layerWeight × mask(v) × (R − v)`.
+3. **State result** `R = B + Σ wᵢ·Dᵢ`, in the order the animations are listed (a state's points in
+   order; during a transition the source's, then the target's). During a crossfade with blend factor
+   `w = curve(progress)`, the source's contributions are scaled by `1 − w` and the target's by `w`.
+   An `empty` state, or weights that sum to less than 1, leave the rest of `B`.
+4. **Layer result:** each value `v` becomes `v + layerWeight × mask(v) × (R − v)`. `R` is kept: an
+   interrupted transition blends from it (its last `R` is the frozen source, with weight `1 − w`).
 
 Continuous values: bone `x`, `y`, `rotation`, `scaleX`, `scaleY`, `shearX`, `shearY`; slot color and
-dark color; deform vertices; IK mix and softness; transform, path, physics and slider constraint mixes
-and values. Rotation is blended as a plain number, as animation keys are.
+dark color (when both sides have one); deform vertices (a missing entry counts as zeros); IK mix and
+softness; every number in the transform, path, physics and slider constraint state. Rotation is
+blended as a plain number, as animation keys are. Masks: bones by bone, colors, attachments, sequence
+frames and deform by slot, IK and other constraints by constraint name (`mask.default` when not
+listed).
 
-Discrete values (attachments, sequence frames, draw order, bone inherit, IK bend direction, compress
-and stretch) take the value of the contribution with the largest weight. A layer replaces the
-discrete values below it where `layerWeight × mask ≥ 0.5`.
+Discrete values (attachments, sequence frames, draw order, bone inherit, dark color appearing or
+disappearing, IK bend direction, compress and stretch, and any constraint value that is not a number)
+take the value of the contribution with the largest weight (the first on a tie; `B`'s when no
+contribution has weight above 0). A layer replaces the discrete values below it where
+`layerWeight × mask ≥ 0.5`; draw order uses `layerWeight` alone.
 
 After the layers come constraints and physics, as for `AnimationState`.
 

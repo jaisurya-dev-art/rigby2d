@@ -38,6 +38,10 @@ export function machineRigJson() {
       jump: { bones: { ...rot('spine', [[0, -10], [0.6, -10]]) }, events: [{ time: 0, name: 'shout' }] },
       fall: { bones: { ...rot('spine', [[0, -5], [1, -5]]) } },
       aim: { bones: { ...rot('arm', [[0, 45], [1, 45]]) }, slots: { gun: { attachment: [{ time: 0, name: 'gun2' }] } } },
+      flash: {
+        slots: { body: { rgba: [{ time: 0, color: 'ff000080' }, { time: 1, color: 'ff000080' }] } },
+        ik: { reach: [{ time: 0, mix: 1 }] },
+      },
     },
   };
 }
