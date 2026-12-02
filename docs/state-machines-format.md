@@ -325,11 +325,20 @@ If the names don't match, `offset` (or normalised sync) is used.
 
 ### Travel
 
-`travel(layer, state)` finds the shortest path of transitions from the current state to `state`
-(fewest transitions; ties go to the earlier transition in file order), ignoring conditions. The layer
-then takes each step in turn, waiting for a step's exit time if it has one. Normal transitions are
-not checked while travelling. `setState` or another `travel` cancels it. It returns false, and does
-nothing, when there is no path.
+`travel(layer, state)` finds the shortest path of transitions from the current state to `state` (a
+state, or a group meaning its entry): fewest transitions, searched breadth-first with each state's
+candidates in the order of [Update](#update) step 4, so ties go to the candidate checked first.
+Conditions are ignored. In step 4 of each update the layer then takes the next step once no
+transition is blending and the step's exit time (if any) is met. Normal transitions are not checked
+while travelling. `setState` or another `travel` cancels it. It returns false, and does nothing, when
+there is no path; travelling to the current state succeeds with no steps.
+
+### Set state
+
+`setState(layer, state, duration = 0)` switches at once, outside the graph, as a transition with no
+conditions or actions would: a cut, or a linear crossfade over `duration` seconds, with the usual
+callbacks (and interrupting a blending transition). Before the first update it makes the layer start
+in `state` instead of its entry.
 
 ### Listener callbacks
 

@@ -469,3 +469,80 @@ test('2D blend states are not played yet', () => {
     /2D blending is not supported yet/,
   );
 });
+
+test('travel walks the shortest path, ignoring conditions and waiting for exit times and blends', () => {
+  const { m, take } = play((mm) => (mm.layers[0].states[1].actions = []));
+  m.update(0.1);
+  take();
+  assert.equal(m.travel('base', 'fall'), true);
+  assert.deepEqual(m.layers[0].travel, [0, 1]);
+  m.update(0.1); // locomotion → jump (its trigger condition is ignored)
+  assert.deepEqual(noEvents(take()), ['start base locomotion->jump', 'enter base/jump']);
+  run(m, 5); // the blend (0.1 s) is done; jump (0.6 s) is at n = 5/6
+  assert.equal(m.currentState(), 'jump');
+  m.update(0.1); // jump reaches its exit time
+  assert.equal(m.currentState(), 'fall');
+  assert.equal(m.layers[0].travel, null);
+  // Travel is over: normal transitions run again (grounded is true: fall → locomotion).
+  run(m, 3);
+  assert.equal(m.currentState(), 'locomotion');
+});
+
+test('normal transitions wait while travelling', () => {
+  const { m } = play((mm) => (mm.layers[0].states[1].actions = []));
+  m.update(0.1);
+  m.travel('base', 'fall');
+  m.update(0.1); // to jump
+  m.fire('jump');
+  m.set('speed', 1);
+  run(m, 3);
+  assert.equal(m.currentState(), 'jump');
+});
+
+test('travel: the first of equally short paths, groups, unreachable and current states', () => {
+  const { m } = play((mm) => {
+    const l = mm.layers[0];
+    l.states.push({ name: 'island', type: 'empty' });
+    l.groups = [{ name: 'air', entry: 'fall' }];
+    l.states[2].group = 'air';
+    l.transitions = [
+      { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }] },
+      { from: 'locomotion', to: 'fall', conditions: [{ input: 'speed', op: '>', value: 2 }] },
+      { from: 'jump', to: 'fall' },
+      { from: 'any', to: 'fall', conditions: [{ input: 'grounded', value: false }] },
+    ];
+  });
+  // Before the first update the layer is at its entry.
+  assert.equal(m.travel('base', 'air'), true); // the group means its entry, 'fall'
+  assert.deepEqual(m.layers[0].travel, [3]); // the any-state transition is checked first
+  assert.equal(m.travel('base', 'island'), false);
+  assert.deepEqual(m.layers[0].travel, [3]); // unchanged
+  assert.equal(m.travel('base', 'locomotion'), true);
+  assert.equal(m.layers[0].travel, null);
+  assert.equal(m.travel('nope', 'fall'), false);
+  assert.equal(m.travel('base', 'nope'), false);
+});
+
+test('setState switches at once, or blends, and cancels a travel', () => {
+  const { m, take } = play((mm) => (mm.layers[0].states[1].actions = []));
+  m.update(0.1);
+  take();
+  m.travel('base', 'fall');
+  assert.equal(m.setState('base', 'jump'), true);
+  assert.deepEqual(take(), ['start base locomotion->jump', 'enter base/jump', 'end base locomotion->jump', 'exit base/locomotion']);
+  assert.equal(m.layers[0].travel, null);
+  assert.equal(m.setState('base', 'locomotion', 0.5), true);
+  assert.deepEqual(take(), ['start base jump->locomotion', 'enter base/locomotion']);
+  assert.deepEqual(m.transitionOf(), { from: 'jump', to: 'locomotion', progress: 0 });
+  assert.equal(m.setState('base', 'nope'), false);
+  assert.equal(m.setState('nope', 'jump'), false);
+});
+
+test('setState before the first update starts the layer there', () => {
+  const { m, take } = play();
+  m.setState('base', 'fall');
+  assert.deepEqual(take(), ['enter base/fall', 'enter aim/aiming']);
+  assert.equal(m.currentState(), 'fall');
+  m.update(0.1);
+  assert.deepEqual(noEvents(take()), ['start base fall->locomotion', 'enter base/locomotion']);
+});

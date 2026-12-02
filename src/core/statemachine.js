@@ -353,7 +353,8 @@ export class StateMachine {
     this.triggerStamp.fill(-1);
     // `result` is the layer's pose before its weight and mask, kept from the last `apply` (an
     // interrupted transition blends from it).
-    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null, result: null }));
+    // `travel` is the path of transition indices still to take (see `travel`).
+    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null, result: null, travel: null }));
     this.started = false;
   }
 
@@ -494,9 +495,18 @@ export class StateMachine {
         this.notify('transitionEnd', name, tr.sourceState.name, l.current.state.name);
         this.exit(l, tr.sourceState);
       }
-      // 4. Choose.
-      const next = this.choose(l);
-      if (next) this.take(l, next);
+      // 4. Choose (or take the next step of a travel).
+      if (l.travel) {
+        const step = l.data.transitions[l.travel[0]];
+        if (!l.transition && exitTimeMet(step, l.current)) {
+          l.travel.shift();
+          if (l.travel.length === 0) l.travel = null;
+          this.take(l, step);
+        }
+      } else {
+        const next = this.choose(l);
+        if (next) this.take(l, next);
+      }
     }
     // Triggers set before this update reset now.
     for (const input of this.data.inputs) {
@@ -571,12 +581,80 @@ export class StateMachine {
   canTake(tr, currentState, track) {
     if (tr.from < 0 && !tr.self && tr.to === currentState.index) return false;
     for (const c of tr.conditions) if (!conditionHolds(c, this.values)) return false;
-    if (tr.exitTime >= 0) {
-      const e = tr.exitTime;
-      if (track.state.loop && e < 1) return Math.floor(track.n0 - e) < Math.floor(track.n1 - e);
-      return track.n1 >= e;
+    return exitTimeMet(tr, track);
+  }
+
+  /**
+   * Walks layer `layer` to `state` (a state or group name) along the fewest transitions, ignoring
+   * their conditions; each step waits for its exit time and for the step before to finish
+   * blending. Other transitions are not checked meanwhile. Returns false, changing nothing, when
+   * there is no path. `setState` or another `travel` cancels it.
+   */
+  travel(layer, state) {
+    const l = this.layerAt(layer);
+    if (!l) return false;
+    const goal = this.resolve(l, state);
+    if (goal < 0) return false;
+    const d = l.data;
+    const start = l.current ? l.current.state.index : d.entry;
+    if (start === goal) {
+      l.travel = null;
+      return true;
     }
+    // Breadth-first: the first path found is the shortest; ties go to the earlier transition.
+    const came = new Map([[start, null]]);
+    const queue = [start];
+    while (queue.length) {
+      const s = queue.shift();
+      const st = d.states[s];
+      const lists = [d.any, ...st.groups.map((g) => d.groups[g].transitions), st.transitions];
+      for (const list of lists) {
+        for (const i of list) {
+          const tr = d.transitions[i];
+          if (tr.from < 0 && !tr.self && tr.to === s) continue;
+          if (came.has(tr.to)) continue;
+          came.set(tr.to, [s, i]);
+          if (tr.to === goal) {
+            const path = [];
+            for (let at = goal; came.get(at); at = came.get(at)[0]) path.unshift(came.get(at)[1]);
+            l.travel = path;
+            return true;
+          }
+          queue.push(tr.to);
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Switches layer `layer` to `state` (a state or group name) now, outside the graph: a cut, or a
+   * crossfade over `duration` seconds. Callbacks are as for a transition. Cancels a travel.
+   * Returns false for an unknown layer or state.
+   */
+  setState(layer, state, duration = 0) {
+    const l = this.layerAt(layer);
+    if (!l) return false;
+    const to = this.resolve(l, state);
+    if (to < 0) return false;
+    l.travel = null;
+    if (!this.started) {
+      // Before the first update: start there instead of at the entry.
+      this.started = true;
+      for (const other of this.layers) this.enter(other, other === l ? to : other.data.entry, 0);
+      return true;
+    }
+    this.take(l, { ...FORCED, to, duration: Math.max(0, duration) });
     return true;
+  }
+
+  /** Index of the state a state or group name means on layer `l`, or -1. */
+  resolve(l, name) {
+    const d = l.data;
+    const s = d.states.findIndex((st) => st.name === name);
+    if (s >= 0) return s;
+    const g = d.groups.find((gr) => gr.name === name);
+    return g ? g.entry : -1;
   }
 
   /** Starts transition `tr` on layer `l`. */
@@ -780,6 +858,35 @@ export class StateMachine {
       fire(t0, t1, loop, loop === startLoop ? fresh : true);
     }
   }
+}
+
+/** A transition `setState` makes up: no conditions, a linear crossfade, no actions. */
+const FORCED = Object.freeze({
+  index: -1,
+  from: FROM_ANY,
+  fromGroup: -1,
+  to: 0,
+  conditions: [],
+  exitTime: -1,
+  duration: 0,
+  normalizedDuration: false,
+  offset: 0,
+  curve: CURVE.linear,
+  bezier: null,
+  inertialize: false,
+  syncMarkers: false,
+  interrupt: INTERRUPT.none,
+  ordered: true,
+  self: true,
+  actions: [],
+});
+
+/** Whether a transition's exit time (if it has one) is met by `track` in the last update. */
+function exitTimeMet(tr, track) {
+  if (tr.exitTime < 0) return true;
+  const e = tr.exitTime;
+  if (track.state.loop && e < 1) return Math.floor(track.n0 - e) < Math.floor(track.n1 - e);
+  return track.n1 >= e;
 }
 
 /** Where in `anim` a clock at `time` seconds is: wrapped when looping, else held at the ends. */
