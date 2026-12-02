@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// State machine playback (src/core/statemachine.js): inputs, triggers, state clocks, exit times,
+// choosing transitions, interruption, actions, events and the order of callbacks. Every rule here
+// is in docs/state-machines-format.md, and the other runtimes are tested against the same output.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { readSkeletonJson } from '../src/core/interop.js';
+import { StateMachine, blend1dWeights, trackLength } from '../src/core/statemachine.js';
+import { heroMachines, machineRigJson } from './fixtures/machine-rig.js';
+
+/** A machine on the test rig: heroMachines() changed by `edit`, with a log of callbacks. */
+function play(edit, name) {
+  const sm = heroMachines();
+  if (edit) edit(sm.machines[0]);
+  const sk = readSkeletonJson({ ...machineRigJson(), stateMachines: sm }, 'rig').skeleton;
+  const m = new StateMachine(sk, name);
+  const log = [];
+  m.addListener({
+    stateEnter: (l, s) => log.push(`enter ${l}/${s}`),
+    stateExit: (l, s) => log.push(`exit ${l}/${s}`),
+    transitionStart: (l, a, b) => log.push(`start ${l} ${a}->${b}`),
+    transitionEnd: (l, a, b) => log.push(`end ${l} ${a}->${b}`),
+    event: (l, s, e) => log.push(`event ${l}/${s} ${e.name}${e.loop ? ` loop ${e.loop}` : ''}`),
+  });
+  const take = () => log.splice(0);
+  return { m, sk, take };
+}
+
+/** Runs `n` updates of `dt` seconds. */
+function run(m, n, dt = 0.1) {
+  for (let i = 0; i < n; i++) m.update(dt);
+}
+
+const noEvents = (list) => list.filter((e) => !e.startsWith('event'));
+
+test('the first update enters every layer at its entry, in layer order', () => {
+  const { m, take } = play();
+  assert.equal(m.currentState(0), 'locomotion');
+  assert.deepEqual(take(), []);
+  m.update(0.1);
+  assert.deepEqual(take(), ['enter base/locomotion', 'enter aim/aiming']);
+  assert.equal(m.currentState('aim'), 'aiming');
+  assert.equal(m.currentState('nope'), null);
+});
+
+test('inputs: set, get, ranges and kinds', () => {
+  const { m } = play();
+  assert.equal(m.get('speed'), 0);
+  assert.equal(m.set('speed', 3), true);
+  assert.equal(m.get('speed'), 1);
+  assert.equal(m.set('speed', -1), true);
+  assert.equal(m.get('speed'), 0);
+  assert.equal(m.set('speed', 'fast'), false);
+  assert.equal(m.set('speed', NaN), false);
+  assert.equal(m.get('grounded'), true);
+  assert.equal(m.set('grounded', 0), false);
+  assert.equal(m.set('grounded', false), true);
+  assert.equal(m.get('grounded'), false);
+  assert.equal(m.get('weapon'), 'sword');
+  assert.equal(m.set('weapon', 'axe'), false);
+  assert.equal(m.set('weapon', 'bow'), true);
+  assert.equal(m.get('weapon'), 'bow');
+  assert.deepEqual(m.get('move'), [0, 0]);
+  assert.equal(m.set('move', [1, -2]), true);
+  assert.deepEqual(m.get('move'), [1, -2]);
+  assert.equal(m.set('move', [1]), false);
+  assert.equal(m.set('nothing', 1), false);
+  assert.equal(m.get('nothing'), undefined);
+  assert.equal(m.fire('speed'), false);
+  assert.equal(m.set('jump', true), true);
+  assert.equal(m.get('jump'), true);
+  m.reset();
+  assert.deepEqual([m.get('speed'), m.get('grounded'), m.get('weapon'), m.get('jump')], [0, true, 'sword', false]);
+});
+
+test('a trigger lasts until the end of the next update', () => {
+  const { m } = play((mm) => (mm.layers[0].transitions = []));
+  m.update(0.1);
+  m.fire('jump');
+  assert.equal(m.get('jump'), true);
+  m.update(0.1);
+  assert.equal(m.get('jump'), false);
+});
+
+test('a trigger takes a transition; enter actions run', () => {
+  const { m, take } = play();
+  m.update(0.1);
+  take();
+  m.fire('jump');
+  m.update(0.1);
+  assert.deepEqual(take(), ['start base locomotion->jump', 'enter base/jump']);
+  assert.equal(m.get('grounded'), false); // set by jump's enter action
+  assert.equal(m.currentState(), 'jump');
+  assert.deepEqual(m.transitionOf(), { from: 'locomotion', to: 'jump', progress: 0 });
+});
+
+test('a timed transition ends after its duration: end, then the source exits', () => {
+  const { m, take } = play();
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  take();
+  m.update(0.05);
+  assert.equal(m.transitionOf().progress, 0.5);
+  assert.deepEqual(noEvents(take()), []);
+  m.update(0.05);
+  assert.deepEqual(noEvents(take()), ['end base locomotion->jump', 'exit base/locomotion']);
+  assert.equal(m.transitionOf(), null);
+});
+
+test('an event key at the start of a state fires once, on its first update', () => {
+  const { m, take } = play();
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1); // enters jump
+  assert.deepEqual(take().filter((e) => e.startsWith('event')), []);
+  m.update(0.1); // first advance: the key at 0 fires
+  assert.deepEqual(take().filter((e) => e.startsWith('event')), ['event base/jump shout']);
+  run(m, 3);
+  assert.deepEqual(take().filter((e) => e.startsWith('event')), []);
+});
+
+test('exit time: a once state leaves when it reaches its end', () => {
+  const { m, take } = play();
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  run(m, 5);
+  assert.equal(m.currentState(), 'jump');
+  take();
+  m.update(0.1); // jump (0.6 s) reaches n = 1
+  assert.deepEqual(take(), ['start base jump->fall', 'enter base/fall']);
+  run(m, 2);
+  assert.deepEqual(take(), ['end base jump->fall', 'exit base/jump']);
+  run(m, 10);
+  assert.equal(m.currentState(), 'fall'); // grounded is false
+  m.set('grounded', true);
+  m.update(0.1);
+  assert.equal(m.currentState(), 'locomotion');
+});
+
+test('exit time below 1 on a looping state is met once per loop', () => {
+  const { m, take } = play((mm) => {
+    const l = mm.layers[0];
+    l.entry = 'fall';
+    l.transitions = [{ from: 'fall', to: 'jump', exitTime: 0.5, conditions: [{ input: 'speed', op: '>', value: 0.5 }] }];
+  });
+  m.update(0.1);
+  run(m, 6); // n = 0.7: passed 0.5 while speed was 0
+  m.set('speed', 1);
+  run(m, 7); // n = 1.4
+  assert.equal(m.currentState(), 'fall');
+  take();
+  m.update(0.1); // n = 1.5
+  assert.deepEqual(noEvents(take()), ['start base fall->jump', 'enter base/jump', 'end base fall->jump', 'exit base/fall']);
+});
+
+test('an exit time equal to the entry offset is met on entry only', () => {
+  const { m } = play((mm) => {
+    mm.layers[0].transitions = [
+      { from: 'locomotion', to: 'fall', conditions: [{ input: 'jump' }], offset: 0.5 },
+      { from: 'fall', to: 'jump', exitTime: 0.5, conditions: [{ input: 'grounded', value: false }] },
+    ];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+  m.set('grounded', false);
+  m.update(0.1); // n moved 0.5 → 0.6: 0.5 was not crossed
+  assert.equal(m.currentState(), 'fall');
+  run(m, 9); // n = 1.5
+  assert.equal(m.currentState(), 'jump');
+});
+
+test('a cut reports start, enter, end and exit, each followed by its actions', () => {
+  const { m, take } = play((mm) => {
+    mm.layers[0].transitions = [{ from: 'locomotion', to: 'fall', conditions: [{ input: 'jump' }], actions: [{ type: 'event', name: 'shout', string: 'go' }] }];
+    mm.layers[0].states[2].actions = [{ on: 'enter', type: 'event', name: 'shout' }];
+    mm.layers[0].states[0].actions = [{ on: 'exit', type: 'event', name: 'footstep', int: 7 }];
+  });
+  m.update(0.1);
+  take();
+  m.fire('jump');
+  m.update(0.1);
+  assert.deepEqual(take(), [
+    'start base locomotion->fall',
+    'event base/locomotion shout',
+    'enter base/fall',
+    'event base/fall shout',
+    'end base locomotion->fall',
+    'exit base/locomotion',
+    'event base/locomotion footstep',
+  ]);
+});
+
+test('action events carry the skeleton event definition with overrides', () => {
+  const { m } = play((mm) => {
+    mm.layers[0].states[0].actions = [{ on: 'enter', type: 'event', name: 'footstep', float: 2.5 }];
+  });
+  const got = [];
+  m.addListener({ event: (layer, state, e) => got.push({ layer, state, ...e }) });
+  m.update(0.1);
+  assert.equal(got.length, 1);
+  assert.deepEqual([got[0].layer, got[0].state, got[0].name, got[0].int, got[0].float], ['base', 'locomotion', 'footstep', 1, 2.5]);
+});
+
+test('any-state transitions come first and skip the current state unless self', () => {
+  const { m, take } = play((mm) => {
+    mm.layers[0].transitions = [
+      { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }] },
+      { from: 'any', to: 'fall', conditions: [{ input: 'jump' }] },
+    ];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+  take();
+  m.fire('jump');
+  m.update(0.1);
+  assert.deepEqual(take(), []);
+
+  const self = play((mm) => (mm.layers[0].transitions = [{ from: 'any', to: 'locomotion', conditions: [{ input: 'jump' }], self: true }]));
+  self.m.update(0.1);
+  self.take();
+  self.m.fire('jump');
+  self.m.update(0.1);
+  assert.deepEqual(self.take(), ['start base locomotion->locomotion', 'enter base/locomotion', 'end base locomotion->locomotion', 'exit base/locomotion']);
+});
+
+test('a state may transition to itself explicitly', () => {
+  const { m, take } = play((mm) => (mm.layers[0].transitions = [{ from: 'locomotion', to: 'locomotion', conditions: [{ input: 'jump' }] }]));
+  m.update(0.1);
+  take();
+  m.fire('jump');
+  m.update(0.1);
+  assert.deepEqual(take(), ['start base locomotion->locomotion', 'enter base/locomotion', 'end base locomotion->locomotion', 'exit base/locomotion']);
+});
+
+test('group transitions apply anywhere inside the group, before the state own', () => {
+  const { m } = play((mm) => {
+    const l = mm.layers[0];
+    l.groups = [{ name: 'air', entry: 'jump' }];
+    l.states[1].group = 'air';
+    l.states[2].group = 'air';
+    l.transitions = [
+      { from: 'locomotion', to: 'air', conditions: [{ input: 'jump' }] },
+      { from: 'jump', to: 'fall', conditions: [{ input: 'speed', op: '>', value: 0.5 }] },
+      { from: 'air', to: 'locomotion', conditions: [{ input: 'speed', op: '>', value: 0.5 }] },
+    ];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'jump');
+  m.set('speed', 1);
+  m.update(0.1);
+  assert.equal(m.currentState(), 'locomotion');
+});
+
+test('at most one transition per layer per update', () => {
+  const { m } = play((mm) => {
+    mm.layers[0].transitions = [
+      { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }] },
+      { from: 'jump', to: 'fall' },
+    ];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'jump');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+});
+
+test('interruption: none, target, and source (ordered or not)', () => {
+  const machine = (interrupt, ordered) =>
+    play((mm) => {
+      mm.layers[0].transitions = [
+        { from: 'locomotion', to: 'fall', conditions: [{ input: 'speed', op: '>', value: 0.9 }] },
+        { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }], duration: 1, interrupt, orderedInterruption: ordered },
+        { from: 'locomotion', to: 'fall', conditions: [{ input: 'weapon', op: '==', value: 'bow' }] },
+        { from: 'jump', to: 'fall', conditions: [{ input: 'grounded', value: true }] },
+      ];
+      mm.layers[0].states[1].actions = [];
+    }).m;
+  const start = (m) => {
+    m.update(0.1);
+    m.fire('jump');
+    m.update(0.1);
+    assert.equal(m.currentState(), 'jump');
+  };
+  let m = machine('none');
+  start(m);
+  m.update(0.1);
+  assert.deepEqual([m.currentState(), m.transitionOf().from], ['jump', 'locomotion']);
+
+  m = machine('target');
+  start(m);
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+
+  m = machine('source', true);
+  start(m);
+  m.set('weapon', 'bow'); // after the active transition: not allowed
+  m.update(0.1);
+  assert.equal(m.currentState(), 'jump');
+  m.set('speed', 1); // before it: allowed
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+
+  m = machine('source', false);
+  start(m);
+  m.set('weapon', 'bow');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+});
+
+test('an interrupted transition ends and its source exits first; the new one blends from a frozen pose', () => {
+  const { m, take } = play((mm) => {
+    mm.layers[0].transitions = [
+      { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }], duration: 1, interrupt: 'target' },
+      { from: 'jump', to: 'fall', conditions: [{ input: 'speed', op: '>', value: 0.5 }], duration: 0.5 },
+    ];
+    mm.layers[0].states[1].actions = [];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  take();
+  m.set('speed', 1);
+  m.update(0.1);
+  assert.deepEqual(noEvents(take()), ['end base locomotion->jump', 'exit base/locomotion', 'start base jump->fall', 'enter base/fall']);
+  assert.deepEqual(m.transitionOf(), { from: 'jump', to: 'fall', progress: 0 });
+  assert.equal(m.layers[0].transition.frozen, true);
+  run(m, 5);
+  assert.deepEqual(noEvents(take()), ['end base jump->fall', 'exit base/jump']);
+});
+
+test('any-state transitions may interrupt any blend', () => {
+  const { m } = play((mm) => {
+    mm.layers[0].transitions = [
+      { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }], duration: 1 },
+      { from: 'any', to: 'fall', conditions: [{ input: 'speed', op: '>', value: 0.5 }] },
+    ];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  m.set('speed', 1);
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+});
+
+test('a normalised duration is a fraction of the source length', () => {
+  const { m } = play((mm) => {
+    mm.layers[0].transitions = [{ from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }], duration: 0.5, durationUnit: 'normalized' }];
+    mm.layers[0].states[0] = { name: 'locomotion', type: 'animation', animation: 'run' }; // 0.5 s
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  assert.equal(m.layers[0].transition.duration, 0.25);
+});
+
+test('event keys fire per loop, from the heaviest blend point', () => {
+  const { m, take } = play();
+  m.set('speed', 0.5); // walk only
+  m.update(0.1);
+  take();
+  run(m, 20); // walk is 1 s: keys at 0.25 and 0.75
+  assert.deepEqual(take(), [
+    'event base/locomotion footstep',
+    'event base/locomotion footstep',
+    'event base/locomotion footstep loop 1',
+    'event base/locomotion footstep loop 1',
+  ]);
+  m.set('speed', 0.3); // 40% idle, 60% walk: walk's keys
+  run(m, 10);
+  assert.equal(take().length, 2);
+  m.set('speed', 0.2); // 60% idle: idle has no keys
+  run(m, 10);
+  assert.deepEqual(take(), []);
+});
+
+test('a layer at weight 0 fires no event keys', () => {
+  const { m, take } = play((mm) => (mm.layers[1].states[0].animation = 'walk'));
+  m.update(0.1);
+  take();
+  run(m, 10);
+  assert.deepEqual(take(), []);
+  m.set('aim', 1);
+  run(m, 10);
+  assert.deepEqual(take(), ['event aim/aiming footstep loop 1', 'event aim/aiming footstep loop 1']);
+});
+
+test('a synced blend keeps one phase; its length is the weighted average', () => {
+  const { m } = play();
+  m.set('speed', 0.75); // walk and run half each: (1 + 0.5) / 2 s
+  m.update(0.1);
+  const track = m.layers[0].current;
+  assert.deepEqual([...track.weights], [0, 0.5, 0.5]);
+  assert.equal(trackLength(m.sk, track), 0.75);
+  m.update(0.3);
+  assert.ok(Math.abs(track.phase - 0.4 / 0.75) < 1e-12);
+  assert.equal(track.n1, track.phase);
+});
+
+test('speed and speed inputs scale the clock', () => {
+  const { m } = play((mm) => {
+    mm.layers[0].states[2].speed = 2;
+    mm.layers[0].states[2].speedInput = 'aim';
+    mm.layers[0].entry = 'fall';
+    mm.layers[0].transitions = [];
+  });
+  m.set('aim', 0.25);
+  m.update(0.1);
+  assert.ok(Math.abs(m.layers[0].current.time - 0.05) < 1e-12);
+});
+
+test('blend weights: 1D and direct', () => {
+  const pts = [{ at: 0 }, { at: 0.5 }, { at: 1 }];
+  const w = new Float64Array(3);
+  assert.deepEqual([...blend1dWeights(pts, -1, w)], [1, 0, 0]);
+  assert.deepEqual([...blend1dWeights(pts, 0.25, w)], [0.5, 0.5, 0]);
+  assert.deepEqual([...blend1dWeights(pts, 0.5, w)], [0, 1, 0]);
+  assert.deepEqual([...blend1dWeights(pts, 0.75, w)], [0, 0.5, 0.5]);
+  assert.deepEqual([...blend1dWeights(pts, 9, w)], [0, 0, 1]);
+  assert.deepEqual([...blend1dWeights([{ at: 2 }], 0, new Float64Array(1))], [1]);
+
+  const { m } = play((mm) => {
+    mm.layers[0].states.push({ name: 'mix', type: 'direct', points: [{ animation: 'walk', input: 'speed' }, { animation: 'aim', input: 'aim' }] });
+    mm.layers[0].entry = 'mix';
+  });
+  m.set('speed', 0.5);
+  m.set('aim', 0.25);
+  m.update(0.1);
+  assert.deepEqual([...m.layers[0].current.weights], [0.5, 0.25]);
+  m.set('speed', 1);
+  m.set('aim', 1);
+  m.update(0.1);
+  assert.deepEqual([...m.layers[0].current.weights], [0.5, 0.5]);
+});
+
+test('an action fires a trigger for the next update', () => {
+  const { m } = play((mm) => {
+    mm.inputs.push({ name: 'landed', type: 'trigger' });
+    mm.layers[0].states[1].actions = [{ on: 'enter', type: 'fire', input: 'landed' }];
+    mm.layers[0].transitions = [
+      { from: 'locomotion', to: 'jump', conditions: [{ input: 'jump' }] },
+      { from: 'jump', to: 'fall', conditions: [{ input: 'landed' }] },
+    ];
+  });
+  m.update(0.1);
+  m.fire('jump');
+  m.update(0.1);
+  assert.equal(m.get('landed'), true); // fired during this update: still set
+  m.update(0.1);
+  assert.equal(m.currentState(), 'fall');
+  assert.equal(m.get('landed'), false);
+});
+
+test('2D blend states are not played yet', () => {
+  assert.throws(
+    () => play((mm) => mm.layers[0].states.push({ name: 'strafe', type: 'blend2d', input: 'move', points: [{ animation: 'walk', at: [0, 1] }] })),
+    /2D blending is not supported yet/,
+  );
+});

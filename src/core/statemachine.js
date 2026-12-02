@@ -6,6 +6,7 @@
 
 import { ease } from './curve.js';
 import { ANY, MACHINE_VERSION, formatProblems, validateStateMachines } from './machinedata.js';
+import { eventData } from './state.js';
 
 // Codes shared by every runtime (the ports use the same numbers).
 export const INPUT = Object.freeze({ bool: 0, number: 1, trigger: 2, enum: 3, vector2: 4 });
@@ -104,7 +105,7 @@ function compile(m, sk) {
       entry: leaf(g.name),
       transitions: [],
     }));
-    const states = l.states.map((s) => compileState(s, { animationIndex, inputOf, groupIndex, actions }));
+    const states = l.states.map((s, i) => compileState(s, i, { animationIndex, inputOf, groupIndex, actions }));
     // The groups containing each state, outermost first.
     for (const s of states) {
       const chain = [];
@@ -153,10 +154,11 @@ function compile(m, sk) {
   return { name: m.name, inputs, inputIndex, slots, layers };
 }
 
-function compileState(s, { animationIndex, inputOf, groupIndex, actions }) {
+function compileState(s, index, { animationIndex, inputOf, groupIndex, actions }) {
   const type = STATE[s.type];
   const state = {
     name: s.name,
+    index,
     type,
     group: s.group === undefined || s.group === null ? -1 : groupIndex.get(s.group),
     groups: null,
@@ -285,4 +287,486 @@ export function transitionCurve(tr, t) {
   if (tr.curve === CURVE.smooth) return t * t * (3 - 2 * t);
   if (tr.curve === CURVE.bezier) return ease(tr.bezier, t);
   return t;
+}
+
+// ---- Playback ----
+
+/**
+ * The clock of one playing state: where it is and how far it moved in the last update.
+ * `time` is the state's own seconds (speed applied); `phase` the shared normalised time of a
+ * synced blend state; `pointTimes` the seconds of each point of an unsynced one. `n0`/`n1` are the
+ * normalised time before and after the last update (for exit times).
+ */
+class StateTrack {
+  constructor(state) {
+    this.state = state;
+    this.time = 0;
+    this.lastTime = 0;
+    this.phase = 0;
+    this.lastPhase = 0;
+    this.pointTimes = null;
+    this.lastPointTimes = null;
+    this.weights = new Float64Array(state.points.length);
+    this.n0 = 0;
+    this.n1 = 0;
+    /** True until the first advance: events exactly at the start time fire then. */
+    this.fresh = true;
+  }
+}
+
+/**
+ * One character's state machine: input values and, per layer, the current state and transition.
+ *
+ *   const machine = new StateMachine(skeleton, 'hero');
+ *   machine.set('speed', 0.7); machine.fire('jump');
+ *   machine.update(dt); machine.apply(pose);
+ *
+ * Listeners (see `addListener`) hear state changes and event keys in the order the format
+ * documents (docs/state-machines-format.md).
+ */
+export class StateMachine {
+  /** `machine` is a machine name (default: the first), or data from `compileMachine`. */
+  constructor(sk, machine) {
+    this.sk = sk;
+    this.data = typeof machine === 'object' && machine !== null ? machine : compileMachine(sk, machine);
+    for (const l of this.data.layers) {
+      for (const st of l.states) if (st.type === STATE.blend2d) throw new MachineError(`state '${st.name}': 2D blending is not supported yet`);
+    }
+    this.listeners = [];
+    this.values = new Float64Array(this.data.slots);
+    /** Per input slot: the update a trigger was fired for (-1 = not set); it resets after that update. */
+    this.triggerStamp = new Float64Array(this.data.slots);
+    /** Updates done so far. */
+    this.updates = 0;
+    this.reset();
+  }
+
+  /** Back to the start: default inputs, every layer at its entry (entered on the next update). */
+  reset() {
+    for (const input of this.data.inputs) {
+      for (let k = 0; k < input.default.length; k++) this.values[input.slot + k] = input.default[k];
+    }
+    this.triggerStamp.fill(-1);
+    this.layers = this.data.layers.map((data) => ({ data, current: null, transition: null }));
+    this.started = false;
+  }
+
+  /**
+   * Listens for `stateEnter(layer, state)`, `stateExit(layer, state)`,
+   * `transitionStart(layer, from, to)`, `transitionEnd(layer, from, to)` and
+   * `event(layer, state, event)` (names; `event` shaped as AnimationState's). Returns a remover.
+   */
+  addListener(listener) {
+    this.listeners.push(listener);
+    return () => {
+      const i = this.listeners.indexOf(listener);
+      if (i >= 0) this.listeners.splice(i, 1);
+    };
+  }
+
+  notify(kind, a, b, c) {
+    for (const l of this.listeners) l[kind]?.(a, b, c);
+  }
+
+  /** Compiled data of an input, or null. */
+  input(name) {
+    const i = this.data.inputIndex.get(name);
+    return i === undefined ? null : this.data.inputs[i];
+  }
+
+  /**
+   * Sets an input: true/false, a number (clamped to its range), an enum value's name, [x, y], or
+   * true for a trigger (same as `fire`). Returns false, changing nothing, for an unknown input or
+   * a value of the wrong kind.
+   */
+  set(name, value) {
+    const input = this.input(name);
+    if (!input) return false;
+    switch (input.type) {
+      case INPUT.bool:
+        if (typeof value !== 'boolean') return false;
+        break;
+      case INPUT.number:
+        if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+        break;
+      case INPUT.trigger:
+        return value === true ? this.fire(name) : false;
+      case INPUT.enum:
+        if (!input.values.includes(value)) return false;
+        break;
+      case INPUT.vector2:
+        if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return false;
+        break;
+    }
+    const v = inputValue(input, value);
+    for (let k = 0; k < v.length; k++) this.values[input.slot + k] = v[k];
+    return true;
+  }
+
+  /** An input's value as `set` takes it (a trigger: whether it is set); undefined if unknown. */
+  get(name) {
+    const input = this.input(name);
+    if (!input) return undefined;
+    const v = this.values[input.slot];
+    switch (input.type) {
+      case INPUT.bool:
+      case INPUT.trigger:
+        return v !== 0;
+      case INPUT.enum:
+        return input.values[v];
+      case INPUT.vector2:
+        return [v, this.values[input.slot + 1]];
+      default:
+        return v;
+    }
+  }
+
+  /** Fires a trigger: it stays set until the end of the next update. False if not a trigger. */
+  fire(name) {
+    const input = this.input(name);
+    if (!input || input.type !== INPUT.trigger) return false;
+    this.values[input.slot] = 1;
+    this.triggerStamp[input.slot] = this.updates;
+    return true;
+  }
+
+  /** Name of a layer's current state (the target while a transition blends). */
+  currentState(layer = 0) {
+    const l = this.layerAt(layer);
+    if (!l) return null;
+    return l.current ? l.current.state.name : l.data.states[l.data.entry].name;
+  }
+
+  /** The transition blending on a layer, or null: { from, to, progress (0..1) }. */
+  transitionOf(layer = 0) {
+    const l = this.layerAt(layer);
+    const t = l?.transition;
+    if (!t) return null;
+    return { from: t.sourceState.name, to: l.current.state.name, progress: Math.min(1, t.elapsed / t.duration) };
+  }
+
+  /** A layer by index or name. */
+  layerAt(layer) {
+    return typeof layer === 'number' ? this.layers[layer] : this.layers.find((l) => l.data.name === layer);
+  }
+
+  /** A layer's weight now: its weight times its weight input (clamped to 0..1). */
+  layerWeight(l) {
+    const d = l.data;
+    if (d.weightInput < 0) return d.weight;
+    const v = this.values[this.data.inputs[d.weightInput].slot];
+    return d.weight * (v < 0 ? 0 : v > 1 ? 1 : v);
+  }
+
+  /** Advances by `dt` seconds: plays states, fires events and takes transitions. */
+  update(dt) {
+    if (!this.started) {
+      this.started = true;
+      for (const l of this.layers) this.enter(l, l.data.entry, 0);
+    }
+    for (const l of this.layers) {
+      const name = l.data.name;
+      const tr = l.transition;
+      // 1. Advance.
+      this.advance(l.current, dt);
+      if (tr) {
+        tr.elapsed += dt;
+        if (!tr.frozen) this.advance(tr.source, dt);
+      }
+      // 2. Events: the source's, then the target's.
+      if (this.layerWeight(l) > 0) {
+        if (tr && !tr.frozen) this.fireEvents(name, tr.source);
+        this.fireEvents(name, l.current);
+      } else {
+        if (tr) tr.source.fresh = false;
+        l.current.fresh = false;
+      }
+      // 3. Finish.
+      if (tr && tr.elapsed >= tr.duration) {
+        l.transition = null;
+        this.notify('transitionEnd', name, tr.sourceState.name, l.current.state.name);
+        this.exit(l, tr.sourceState);
+      }
+      // 4. Choose.
+      const next = this.choose(l);
+      if (next) this.take(l, next);
+    }
+    // Triggers set before this update reset now.
+    for (const input of this.data.inputs) {
+      if (input.type !== INPUT.trigger) continue;
+      const stamp = this.triggerStamp[input.slot];
+      if (stamp >= 0 && stamp <= this.updates) {
+        this.values[input.slot] = 0;
+        this.triggerStamp[input.slot] = -1;
+      }
+    }
+    this.updates++;
+  }
+
+  /** Makes state `state` (index) current on layer `l`, at normalised time `offset`. */
+  enter(l, state, offset) {
+    const track = new StateTrack(l.data.states[state]);
+    this.weigh(track);
+    this.seek(track, offset);
+    l.current = track;
+    this.notify('stateEnter', l.data.name, track.state.name);
+    this.runActions(track.state.enter, l.data.name, track.state.name);
+    return track;
+  }
+
+  exit(l, state) {
+    this.notify('stateExit', l.data.name, state.name);
+    this.runActions(state.exit, l.data.name, state.name);
+  }
+
+  /** The first transition of layer `l` that may fire now, or null. */
+  choose(l) {
+    const d = l.data;
+    const current = l.current;
+    const active = l.transition;
+    const check = (list, track, limit = list.length) => {
+      for (let i = 0; i < limit; i++) {
+        const tr = d.transitions[list[i]];
+        if (active && tr === active.tr) continue;
+        if (this.canTake(tr, current.state, track)) return tr;
+      }
+      return null;
+    };
+    let found = check(d.any, current);
+    if (found) return found;
+    if (!active) {
+      for (const g of current.state.groups) if ((found = check(d.groups[g].transitions, current))) return found;
+      return check(current.state.transitions, current);
+    }
+    // While blending, only what the transition's interruption source allows.
+    const source = () => {
+      if (active.frozen) return null;
+      const list = active.sourceState.transitions;
+      const at = list.indexOf(active.tr.index);
+      return check(list, active.source, active.tr.ordered && at >= 0 ? at : list.length);
+    };
+    const target = () => check(current.state.transitions, current);
+    switch (active.tr.interrupt) {
+      case INTERRUPT.source:
+        return source();
+      case INTERRUPT.target:
+        return target();
+      case INTERRUPT.sourceThenTarget:
+        return source() ?? target();
+      case INTERRUPT.targetThenSource:
+        return target() ?? source();
+      default:
+        return null;
+    }
+  }
+
+  /** Whether transition `tr` may fire: its conditions and exit time (measured on `track`) hold. */
+  canTake(tr, currentState, track) {
+    if (tr.from < 0 && !tr.self && tr.to === currentState.index) return false;
+    for (const c of tr.conditions) if (!conditionHolds(c, this.values)) return false;
+    if (tr.exitTime >= 0) {
+      const e = tr.exitTime;
+      if (track.state.loop && e < 1) return Math.floor(track.n0 - e) < Math.floor(track.n1 - e);
+      return track.n1 >= e;
+    }
+    return true;
+  }
+
+  /** Starts transition `tr` on layer `l`. */
+  take(l, tr) {
+    const name = l.data.name;
+    const from = l.current;
+    const old = l.transition;
+    if (old) {
+      // Interrupted: the old transition ends now and its source stops.
+      l.transition = null;
+      this.notify('transitionEnd', name, old.sourceState.name, from.state.name);
+      this.exit(l, old.sourceState);
+    }
+    const to = l.data.states[tr.to];
+    this.notify('transitionStart', name, from.state.name, to.name);
+    this.runActions(tr.actions, name, from.state.name);
+    const duration = tr.normalizedDuration ? tr.duration * trackLength(this.sk, from) : tr.duration;
+    this.enter(l, tr.to, tr.offset);
+    if (duration > 0) {
+      l.transition = { tr, source: from, sourceState: from.state, elapsed: 0, duration, frozen: old !== null };
+    } else {
+      this.notify('transitionEnd', name, from.state.name, to.name);
+      this.exit(l, from.state);
+    }
+  }
+
+  runActions(actions, layer, state) {
+    for (const a of actions) {
+      if (a.type === ACTION.event) {
+        const key = { name: a.name, time: 0, int: a.int, float: a.float, string: a.string };
+        this.notify('event', layer, state, eventData(this.sk, key, 0));
+        continue;
+      }
+      const input = this.data.inputs[a.input];
+      for (let k = 0; k < a.value.length; k++) this.values[input.slot + k] = a.value[k];
+      // Fired during this update: set until the end of the next one.
+      if (a.type === ACTION.fire) this.triggerStamp[input.slot] = this.updates + 1;
+    }
+  }
+
+  /** Blend weights of a track's points from the current input values. */
+  weigh(track) {
+    const st = track.state;
+    const w = track.weights;
+    if (st.type === STATE.blend1d) blend1dWeights(st.points, this.values[this.data.inputs[st.input].slot], w);
+    else if (st.type === STATE.direct) {
+      let sum = 0;
+      for (let i = 0; i < w.length; i++) {
+        const v = this.values[this.data.inputs[st.points[i].input].slot];
+        sum += w[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+      }
+      if (sum > 1) for (let i = 0; i < w.length; i++) w[i] /= sum;
+    }
+  }
+
+  /** Puts a new track at normalised time `n`. */
+  seek(track, n) {
+    const st = track.state;
+    const length = trackLength(this.sk, track);
+    track.phase = track.lastPhase = n;
+    track.time = track.lastTime = n * length;
+    if (st.points.length && st.sync === SYNC.none) {
+      track.pointTimes = st.points.map((p) => n * this.duration(p.animation));
+      track.lastPointTimes = track.pointTimes.slice();
+    }
+    track.n0 = track.n1 = n;
+  }
+
+  duration(animation) {
+    return this.sk.animations[animation]?.duration ?? 0;
+  }
+
+  /** A state's speed now: its speed times its speed input. */
+  speedOf(st) {
+    return st.speedInput < 0 ? st.speed : st.speed * this.values[this.data.inputs[st.speedInput].slot];
+  }
+
+  advance(track, dt) {
+    const st = track.state;
+    this.weigh(track);
+    const step = dt * this.speedOf(st);
+    track.n0 = track.n1;
+    track.lastTime = track.time;
+    track.lastPhase = track.phase;
+    track.time += step;
+    const length = trackLength(this.sk, track);
+    if (st.points.length && st.sync !== SYNC.none) {
+      if (length > 0) track.phase += step / length;
+      track.n1 = length > 0 ? track.phase : 1;
+      return;
+    }
+    if (st.points.length) {
+      for (let i = 0; i < track.pointTimes.length; i++) {
+        track.lastPointTimes[i] = track.pointTimes[i];
+        track.pointTimes[i] += step;
+      }
+    }
+    track.n1 = length > 0 ? track.time / length : 1;
+  }
+
+  /** Fires a track's event keys passed in the last update. Blend states fire from their heaviest point. */
+  fireEvents(layer, track) {
+    const st = track.state;
+    const fresh = track.fresh;
+    track.fresh = false;
+    let animation;
+    let from;
+    let to;
+    if (st.type === STATE.animation) {
+      animation = st.animation;
+      from = track.lastTime;
+      to = track.time;
+    } else if (st.points.length) {
+      const i = heaviest(track.weights);
+      if (i < 0) return;
+      animation = st.points[i].animation;
+      if (st.sync === SYNC.none) {
+        from = track.lastPointTimes[i];
+        to = track.pointTimes[i];
+      } else {
+        const d = this.duration(animation);
+        from = track.lastPhase * d;
+        to = track.phase * d;
+      }
+    } else return;
+    const anim = this.sk.animations[animation];
+    // Playing backwards fires nothing, as with AnimationState.
+    if (!anim || anim.events.length === 0 || to < from) return;
+    const d = anim.duration;
+    const fire = (t0, t1, loop, inclusive) => {
+      for (const e of anim.events) {
+        if ((e.time > t0 || (inclusive && e.time === t0)) && e.time <= t1) this.notify('event', layer, st.name, eventData(this.sk, e, loop));
+      }
+    };
+    if (!st.loop || d <= 0) {
+      fire(from, Math.min(to, d), 0, fresh);
+      return;
+    }
+    const startLoop = Math.floor(Math.max(from, 0) / d);
+    const endLoop = Math.floor(to / d);
+    for (let loop = startLoop; loop <= endLoop; loop++) {
+      const t0 = loop === startLoop ? from - loop * d : 0;
+      const t1 = loop === endLoop ? to - loop * d : d;
+      fire(t0, t1, loop, loop === startLoop ? fresh : true);
+    }
+  }
+}
+
+/** Index of the largest weight (the first on a tie), or -1 when every weight is 0. */
+function heaviest(w) {
+  let best = -1;
+  for (let i = 0; i < w.length; i++) if (w[i] > 0 && (best < 0 || w[i] > w[best])) best = i;
+  return best;
+}
+
+/** 1D blend weights for input `x` over points sorted by `at`, written into `out`. */
+export function blend1dWeights(points, x, out) {
+  out.fill(0);
+  const n = points.length;
+  if (x <= points[0].at) {
+    out[0] = 1;
+    return out;
+  }
+  if (x >= points[n - 1].at) {
+    out[n - 1] = 1;
+    return out;
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const a = points[i].at;
+    const b = points[i + 1].at;
+    if (x === a) {
+      out[i] = 1;
+      return out;
+    }
+    if (x < b) {
+      const t = (x - a) / (b - a);
+      out[i] = 1 - t;
+      out[i + 1] = t;
+      return out;
+    }
+  }
+  out[n - 1] = 1;
+  return out;
+}
+
+/** Length in seconds of a playing state: its animation's, or its points' weighted average. */
+export function trackLength(sk, track) {
+  const st = track.state;
+  if (st.type === STATE.animation) return sk.animations[st.animation]?.duration ?? 0;
+  let sum = 0;
+  let wsum = 0;
+  for (let i = 0; i < st.points.length; i++) {
+    const w = track.weights[i];
+    if (w > 0) {
+      sum += w * (sk.animations[st.points[i].animation]?.duration ?? 0);
+      wsum += w;
+    }
+  }
+  return wsum > 0 ? sum / wsum : 0;
 }

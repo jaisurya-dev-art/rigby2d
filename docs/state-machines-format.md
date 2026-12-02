@@ -217,25 +217,40 @@ This section is what every runtime implements identically. `t` is seconds.
 
 `update(dt)` runs these steps:
 
+0. **Start** (first update after creating or resetting the machine only). Each layer, in order,
+   enters its `entry` state at time 0: `stateEnter`, then the state's enter actions.
 1. For each layer, in order:
-   1. **Advance.** The current state (and, during a transition, the source too) advances by
-      `dt × speed`. Transition progress advances by `dt`.
-   2. **Events.** Event keys passed during the advance fire, then completions. During a transition the
-      source's fire first, then the target's. A blend state fires only from its point with the highest
-      weight (lowest index on a tie). A layer whose effective weight is 0 fires no event keys.
+   1. **Advance.** The current state (and, during a transition, the source too, unless it is frozen)
+      advances by `dt × speed`, with blend weights computed from the inputs now. Transition progress
+      advances by `dt`.
+   2. **Events.** Event keys passed during the advance fire: the source's first, then the target's.
+      A key exactly at the time a state started from fires on that state's first advance. A blend
+      state fires only from its point with the highest weight (lowest index on a tie). A layer whose
+      effective weight is 0 fires no event keys. A state playing backwards fires none.
    3. **Finish.** A transition whose progress reached 1 ends: `transitionEnd`, then `stateExit` of the
-      source.
+      source, then its exit actions.
    4. **Choose.** At most one transition fires per layer per update. The candidates, in order: the
       layer's `any` transitions, then those from the groups containing the current state (outermost
       group first), then those from the current state, each list in file order. While a transition
-      is blending, only the ones its `interrupt` allows are candidates, plus `any` transitions. The
-      first candidate whose conditions and exit time hold fires: `transitionStart`, the transition's
-      actions, `stateEnter` of the target, then the target state's enter actions. If it switched at
-      once (`duration 0`) the source exits now: `stateExit`, then its exit actions.
+      is blending, the candidates are the `any` transitions, then the ones its `interrupt` allows:
+      `source` means the source state's transitions (with `orderedInterruption`, only those listed
+      before the blending one), `target` the current state's; the blending transition itself is never
+      a candidate. The first candidate whose conditions and exit time hold fires (exit time measured
+      on the source for source transitions, else on the current state):
+      1. if a transition was blending, it is interrupted: `transitionEnd`, `stateExit` of its source
+         and the source's exit actions. The pose it had reached is frozen and is the new source;
+      2. `transitionStart`, then the transition's actions;
+      3. the target becomes current at time `offset`: `stateEnter`, then its enter actions;
+      4. with a duration of 0 (a cut), it ends at once: `transitionEnd`, `stateExit` of the source,
+         then the source's exit actions.
 2. Every trigger set before this update resets.
 
-A transition never fires to the state that is already current unless it comes from `any` or a group
-with `self: true`.
+A transition from `any` or from a group does not fire to the state that is already current unless
+it has `self: true`. A transition written from a state to that same state always may: it restarts
+the state.
+
+Callbacks name the layer and the state. An event action reports the state it belongs to (for a
+transition's actions, the state being left).
 
 ### Blend weights
 

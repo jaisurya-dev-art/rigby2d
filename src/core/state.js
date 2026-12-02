@@ -233,7 +233,7 @@ export class AnimationState {
 }
 
 /** An event key merged with its definition (keys override the definition's values). */
-function eventData(sk, key, loop) {
+export function eventData(sk, key, loop) {
   const def = sk.events.find((e) => e.name === key.name) ?? {};
   return {
     name: key.name,
