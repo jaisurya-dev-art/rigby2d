@@ -9,6 +9,8 @@ import { parseAtlas } from '../core/atlas.js';
 import { isSkeletonBinary, readSkeletonBinary, writeSkeletonBinary } from '../core/binary.js';
 import { listConstraints } from '../core/constraintdata.js';
 import { isSkeletonJson, readSkeletonJson, writeSkeletonJson } from '../core/interop.js';
+import { formatProblems, hasStateMachines, validateStateMachines } from '../core/machinedata.js';
+import { lintStateMachines } from '../core/machinelint.js';
 import { Skeleton } from '../core/model.js';
 import { Pose } from '../core/pose.js';
 import { atlasLookup, imageLookup } from '../core/draw.js';
@@ -384,6 +386,16 @@ function validate(p) {
     if (!timelineCount(a)) warnings.push(`Animation '${a.name}' has no keys.`);
   }
 
+  // State machines: what runtimes refuse is an error; lint warnings (lint_state_machines has more).
+  let machines = 'none';
+  if (hasStateMachines(doc.stateMachines)) {
+    const problems = formatProblems(validateStateMachines(doc.stateMachines, doc));
+    for (const p of problems) errors.push(`State machine ${p}.`);
+    const lint = lintStateMachines(doc.stateMachines, doc).filter((f) => f.severity === 'warning');
+    for (const f of lint) warnings.push(`State machine ${f.path}: ${f.message}`);
+    machines = problems.length ? 'failed' : lint.length ? 'warnings' : 'ok';
+  }
+
   let roundTrip = 'ok';
   try {
     const { json } = writeSkeletonJson(doc, { version: '4.3' });
@@ -411,7 +423,7 @@ function validate(p) {
     valid: errors.length === 0,
     errors,
     warnings,
-    checks: { structure: structure ? 'failed' : 'ok', images: p.images ? (missingImages.length ? 'missing' : 'ok') : 'not checked', jsonRoundTrip: roundTrip, binaryExport },
+    checks: { structure: structure ? 'failed' : 'ok', images: p.images ? (missingImages.length ? 'missing' : 'ok') : 'not checked', jsonRoundTrip: roundTrip, binaryExport, stateMachines: machines },
   };
 }
 
@@ -663,7 +675,7 @@ export function createTools(ws) {
     {
       name: 'validate_project',
       title: 'Validate project',
-      description: 'Check a project for problems: structure, images missing from its work file, atlas or images folder, animations without keys, whether skeleton JSON 4.3 round-trips the data exactly, and whether binary .skel export is possible.',
+      description: 'Check a project for problems: structure, images missing from its work file, atlas or images folder, animations without keys, state machines runtimes would refuse (and lint warnings about them), whether skeleton JSON 4.3 round-trips the data exactly, and whether binary .skel export is possible.',
       inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'], additionalProperties: false },
       annotations: READ_ONLY,
       handler: async ({ path: p }) => validate(await load(p)),

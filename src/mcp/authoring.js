@@ -8,6 +8,8 @@ import { setKey } from '../core/animation.js';
 import { listConstraints } from '../core/constraintdata.js';
 import { compileConstraints } from '../core/constraints.js';
 import { constraintChannels, setConstraintCurve, setConstraintKey, setIkKey } from '../core/constraintkeys.js';
+import { formatProblems, validateStateMachines } from '../core/machinedata.js';
+import { lintStateMachines } from '../core/machinelint.js';
 import { LINEAR } from '../core/curve.js';
 import { normalizeWeights } from '../core/meshgeom.js';
 import { MESH_DEFAULTS, generateMesh } from '../core/meshgen.js';
@@ -504,6 +506,38 @@ export function authoringReadTools(ws) {
         const { doc } = await load(args.path);
         const warnings = lintAnimations(doc, { animation: args.animation ?? null, loop: args.loop ?? null, fps: args.fps ?? 30, jumpThreshold: args.jump_threshold ?? 80, rotationThreshold: args.rotation_threshold ?? 45 });
         return { warnings, count: warnings.length };
+      },
+    },
+    {
+      name: 'lint_state_machines',
+      title: 'Lint state machines',
+      description:
+        "Check a project's state machines. 'problems' are what runtimes refuse (fix these first; a machine with problems is not linted). 'findings' are what they accept but is likely a mistake: states no transition reaches, transitions that can never fire (contradicting conditions, or an earlier transition that always fires first), conditions that overlap so only the order decides, once states with no way out, layers that change nothing, unused inputs. Each finding has a severity (warning or info), a code, a path and its target (state, transition index from 0, input or layer).",
+      inputSchema: {
+        type: 'object',
+        properties: { path: PATH, machine: { type: 'string', description: 'One state machine (default all).' } },
+        required: ['path'],
+        additionalProperties: false,
+      },
+      annotations: READ_ONLY,
+      handler: async (args) => {
+        const { doc } = await load(args.path);
+        const sm = doc.stateMachines;
+        const names = (sm?.machines ?? []).map((m) => m?.name).filter((n) => typeof n === 'string');
+        if (args.machine !== undefined && !names.includes(args.machine)) {
+          throw new ToolError(names.length ? `No state machine '${args.machine}'. State machines: ${names.join(', ')}` : 'The project has no state machines.');
+        }
+        const mine = (path) => args.machine === undefined || path === args.machine || path.startsWith(`${args.machine} ›`);
+        const problems = formatProblems(validateStateMachines(sm, doc).filter((p) => mine(p.path)));
+        const findings = lintStateMachines(sm, doc)
+          .filter((f) => args.machine === undefined || f.machine === args.machine)
+          .map(({ severity, code, path, message, target }) => ({ severity, code, path, message, target }));
+        return {
+          machines: args.machine === undefined ? names : [args.machine],
+          problems,
+          findings,
+          count: { problems: problems.length, warnings: findings.filter((f) => f.severity === 'warning').length, info: findings.filter((f) => f.severity === 'info').length },
+        };
       },
     },
   ];

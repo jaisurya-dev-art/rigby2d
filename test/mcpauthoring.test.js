@@ -109,3 +109,37 @@ test('mcp authoring: bake physics into keys, and lint animations', async () => {
   const quiet = await tools.lint_animations({ path: file, animation: 'hold', loop: false, jump_threshold: 1e6, rotation_threshold: 1e6 });
   assert.equal(quiet.warnings.filter((w) => w.code === 'frame_jump').length, 0);
 });
+
+test('mcp lint_state_machines and validate_project check state machines', async () => {
+  const { tmp, tools } = await project();
+  const { machineRigJson, heroMachines } = await import('./fixtures/machine-rig.js');
+  const sm = heroMachines();
+  // A transition that can never fire, and a state only it reaches.
+  const base = sm.machines[0].layers[0];
+  base.states.push({ name: 'dash', type: 'animation', animation: 'run' });
+  base.transitions.push({ from: 'locomotion', to: 'dash', conditions: [{ input: 'speed', op: '>', value: 2 }] });
+  const file = path.join(tmp, 'hero.json');
+  await fs.writeFile(file, JSON.stringify({ ...machineRigJson(), stateMachines: sm }));
+  const lint = await tools.lint_state_machines({ path: file });
+  assert.deepEqual(lint.machines, ['hero']);
+  assert.deepEqual(lint.problems, []);
+  assert.deepEqual(
+    lint.findings.filter((f) => f.severity === 'warning').map((f) => [f.code, f.path, f.target]),
+    [
+      ['contradiction', 'hero › base › transition 4', { kind: 'transition', index: 3 }],
+      ['unreachable', "hero › base › state 'dash'", { kind: 'state', name: 'dash' }],
+    ],
+  );
+  assert.deepEqual(lint.count, { problems: 0, warnings: 2, info: 2 });
+  await assert.rejects(tools.lint_state_machines({ path: file, machine: 'nope' }), /No state machine 'nope'. State machines: hero/);
+  const report = await tools.validate_project({ path: file });
+  assert.equal(report.checks.stateMachines, 'warnings');
+  assert.ok(report.warnings.some((w) => w.startsWith('State machine hero › base › transition 4: Transition 4 (locomotion → dash) can never fire')));
+  // What runtimes refuse is an error, and the machine is not linted.
+  base.entry = 'nowhere';
+  await fs.writeFile(file, JSON.stringify({ ...machineRigJson(), stateMachines: sm }));
+  const broken = await tools.lint_state_machines({ path: file });
+  assert.equal(broken.count.problems, 1);
+  assert.deepEqual(broken.findings, []);
+  assert.equal((await tools.validate_project({ path: file })).checks.stateMachines, 'failed');
+});

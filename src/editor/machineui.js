@@ -10,6 +10,7 @@
 // look back at any moment, step it a frame at a time, and save the session to replay or test later.
 
 import { ANY, formatProblems, validateStateMachines } from '../core/machinedata.js';
+import { lintStateMachines } from '../core/machinelint.js';
 import { BlendPad } from './blendpad.js';
 import { t, tn } from './i18n.js';
 import {
@@ -79,6 +80,19 @@ const INPUT_TYPES = [
   ['vector2', tn('Vector 2')],
 ];
 const OPS = ['==', '!=', '<', '<=', '>', '>='];
+
+/** Lint findings' texts (machinelint.js LINT_TEXT), to translate. */
+const LINT_TEXT = {
+  unreachable: tn("No transition reaches '{state}'; only travel or setState can."),
+  contradiction: tn("Transition {transition} can never fire: no value of '{input}' meets all its conditions."),
+  shadowed: tn('Transition {transition} can never fire: transition {by} is checked first and holds whenever it does.'),
+  overlap: tn('Transitions {first} and {second} can both hold ({when}); transition {winner} wins because it is checked first.'),
+  immediate: tn('Transition {transition} has no condition and no exit time, so it fires as soon as it can.'),
+  noExit: tn("'{state}' plays once and then holds its last frame: no transition leaves it."),
+  masked: tn("Layer '{layer}' is masked away everywhere, so it changes nothing."),
+  silent: tn("Layer '{layer}' has weight 0 and no weight input, so it changes nothing."),
+  unusedInput: tn("Input '{input}' is not used by any condition, blend, layer or action."),
+};
 
 /** Applies an edit to the document: the panel is rebuilt with the next frame. */
 function edit(app, fn) {
@@ -1103,16 +1117,59 @@ function maskSection(app, layer) {
   ]);
 }
 
-function problemsSection(app, m) {
+/**
+ * Problems the runtimes refuse (they block export), then lint: what they accept but is likely a
+ * mistake. A lint finding selects what it is about.
+ */
+function problemsSection(app, m, findings) {
   const all = formatProblems(validateStateMachines(app.doc.stateMachines, app.doc));
   const mine = all.filter((p) => p.startsWith(`${m.name} ›`) || p.startsWith(`${m.name}:`));
   const other = all.filter((p) => !mine.includes(p) && !app.doc.stateMachines.machines.some((x) => x !== m && (p.startsWith(`${x.name} ›`) || p.startsWith(`${x.name}:`))));
   const list = [...mine, ...other];
-  return section(
-    list.length ? t('Problems ({count})', { count: list.length }) : t('Problems'),
-    list.length ? list.map((p) => h('div', { class: 'sm-problem' }, uiIcon('triangle-alert', 'sm'), h('span', null, p))) : h('div', { class: 'sm-dim sm-ok' }, uiIcon('check', 'sm'), t('Ready to export')),
-    { id: 'sm-problems' },
-  );
+  const warnings = findings.filter((f) => f.severity === 'warning').length;
+  const notes = findings.length - warnings;
+  const lintRow = (f) =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: `sm-problem sm-lint sm-lint-${f.severity}`,
+        title: f.path,
+        onclick: () => {
+          const li = m.layers.findIndex((l) => l.name === f.layer);
+          if (li >= 0) ui.layer = li;
+          const tg = f.target;
+          selectItem(tg.kind === 'layer' ? null : tg.kind === 'transition' ? { kind: 'transition', index: tg.index } : { kind: tg.kind, name: tg.name });
+          if (tg.kind === 'state' || tg.kind === 'transition') graph.reveal?.(ui.sel);
+        },
+      },
+      uiIcon(f.severity === 'info' ? 'info' : 'triangle-alert', 'sm'),
+      h('span', null, f.layer && m.layers.length > 1 ? `${f.layer}: ` : '', t(LINT_TEXT[f.code], f.params)),
+    );
+  const body = [];
+  if (list.length) body.push(...list.map((p) => h('div', { class: 'sm-problem sm-error' }, uiIcon('triangle-alert', 'sm'), h('span', null, p))));
+  else body.push(h('div', { class: 'sm-dim sm-ok' }, uiIcon('check', 'sm'), findings.length ? t('Ready to export; worth a look:') : t('Ready to export')));
+  body.push(...findings.filter((f) => f.severity === 'warning').map(lintRow), ...findings.filter((f) => f.severity === 'info').map(lintRow));
+  const title = list.length
+    ? t('Problems ({count})', { count: list.length + warnings })
+    : warnings
+      ? t('Warnings ({count})', { count: warnings })
+      : notes
+        ? t('Notes ({count})', { count: notes })
+        : t('Problems');
+  return section(title, body, { id: 'sm-problems' });
+}
+
+/** What the graph marks for lint findings on `layer`. */
+function graphLint(findings, layer) {
+  const states = new Map();
+  const dead = new Set();
+  for (const f of findings) {
+    if (f.layer !== layer.name) continue;
+    if (f.target.kind === 'state') states.set(f.target.name, f.code === 'unreachable' ? 'unreachable' : f.severity);
+    if (f.code === 'contradiction' || f.code === 'shadowed') dead.add(f.target.index);
+  }
+  return { states, dead };
 }
 
 /** Shows the moment after update `frame` of the recorded session (the preview pauses there). */
@@ -1277,6 +1334,8 @@ export function render(app, el) {
   }
   const sel = selected(m, layer);
   if (ui.sel && !sel) ui.sel = null;
+  const findings = lintStateMachines(app.doc.stateMachines, app.doc).filter((f) => f.machine === m.name);
+  graph.lint = graphLint(findings, layer);
   graph.show(layer, `${m.name}\u0000${layer.name}`, ui.sel);
   let props;
   if (ui.sel?.kind === 'state') props = stateProps(app, m, layer, sel);
@@ -1285,7 +1344,7 @@ export function render(app, el) {
   else if (ui.sel?.kind === 'input') props = [inputProps(app, m, sel), layerProps(app, m, layer)[0]];
   else if (ui.sel?.kind === 'any') props = [hint(t('Transitions from Any state can fire whatever state the layer is in.')), transitionsOut(app, layer, ANY)];
   else props = layerProps(app, m, layer);
-  sideEl.replaceChildren(...[previewSection(app, m), inputsSection(app, m), h('div', { class: 'sm-props' }, props), problemsSection(app, m)].filter(Boolean));
+  sideEl.replaceChildren(...[previewSection(app, m), inputsSection(app, m), h('div', { class: 'sm-props' }, props), problemsSection(app, m, findings)].filter(Boolean));
   sideEl.scrollTop = scrolled;
 }
 

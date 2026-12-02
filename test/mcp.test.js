@@ -135,7 +135,7 @@ test('mcp tools: validate finds no problems in the shipped files and reports mis
     const report = await tools.validate_project({ path: p });
     assert.equal(report.valid, true, p);
     assert.deepEqual(report.warnings, [], p);
-    assert.deepEqual(report.checks, { structure: 'ok', images: 'ok', jsonRoundTrip: 'ok', binaryExport: 'ok' }, p);
+    assert.deepEqual(report.checks, { structure: 'ok', images: 'ok', jsonRoundTrip: 'ok', binaryExport: 'ok', stateMachines: 'none' }, p);
   }
   // Without its atlas the images cannot be checked; with an atlas missing a region they are missing.
   const lone = path.join(tmp, 'lone.json');
@@ -264,7 +264,7 @@ test('mcp server: answers over stdio', async () => {
   await new Promise((resolve) => child.on('close', resolve));
   const byId = new Map(lines.map((m) => [m.id, m]));
   assert.equal(byId.get(1).result.serverInfo.name, 'rigby2d');
-  assert.equal(byId.get(2).result.tools.length, 61);
+  assert.equal(byId.get(2).result.tools.length, 62);
   assert.equal(byId.get(3).result.structuredContent.counts.bones, 11);
   assert.equal(byId.get(null).error.code, ErrorCode.PARSE_ERROR);
   assert.equal(lines.length, 4);

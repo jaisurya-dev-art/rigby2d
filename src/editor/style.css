@@ -6048,6 +6048,27 @@ input[type='range'] {
   flex: none;
   margin-top: 1px;
 }
+.sm-error {
+  color: var(--danger);
+}
+/* A lint finding: a row that selects what it is about. */
+.sm-lint {
+  width: 100%;
+  padding: 2px 4px;
+  margin: 1px -4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sm-lint:hover {
+  background: var(--surface-hover);
+}
+.sm-lint-info {
+  color: var(--fg-muted);
+}
 .sm-ok {
   display: flex;
   gap: 6px;

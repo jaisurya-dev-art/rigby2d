@@ -91,6 +91,8 @@ export class MachineGraph {
     this.key = '';
     /** While the preview runs: { state, transition: { from, to, progress }, time } for this layer. */
     this.live = null;
+    /** Lint on the layer shown: { states: Map(name → 'unreachable' | 'warning' | 'info'), dead: Set(transition index) }, or null. */
+    this.lint = null;
     this.drag = null;
     this.hover = null;
     this.dirty = true;
@@ -364,6 +366,29 @@ export class MachineGraph {
     this.dirty = true;
   }
 
+  /** Scrolls a state or transition (a selection) into view, when it is outside it. */
+  reveal(sel) {
+    if (!sel || !this.layer) return;
+    const boxes = this.boxes();
+    let at = null;
+    if (sel.kind === 'state') at = boxes.find((b) => b.kind === 'state' && b.name === sel.name);
+    else if (sel.kind === 'transition') {
+      const a = this.arrows(boxes).find((x) => x.index === sel.index);
+      at = a && (a.loop ? a.box : { x: (a.a.x + a.b.x) / 2, y: (a.a.y + a.b.y) / 2 });
+    }
+    if (!at) return;
+    const v = this.view;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const sx = at.x * v.zoom + v.x;
+    const sy = at.y * v.zoom + v.y;
+    if (sx >= 40 && sx <= w - 40 && sy >= 30 && sy <= h - 30) return;
+    v.x = w / 2 - at.x * v.zoom;
+    v.y = h / 2 - at.y * v.zoom;
+    v.fresh = false;
+    this.dirty = true;
+  }
+
   // ---- Drawing ----
 
   /** Draws when something changed (or always while `live`). */
@@ -446,6 +471,9 @@ export class MachineGraph {
     const isLeaving = live?.transition?.from === b.name;
     const x = b.x - b.w / 2;
     const y = b.y - b.h / 2;
+    const flag = b.kind === 'state' ? this.lint?.states.get(b.name) : undefined;
+    // A state no transition reaches is drawn faded.
+    if (flag === 'unreachable' && !isActive) ctx.globalAlpha = 0.45;
     if (isActive) {
       ctx.shadowColor = c.active;
       ctx.shadowBlur = 16;
@@ -495,6 +523,14 @@ export class MachineGraph {
         ctx.fillRect(x + 6, y + b.h - 4, (b.w - 12) * f, 2);
       }
     }
+    ctx.globalAlpha = 1;
+    // A lint finding: a dot in the corner (Problems lists what it is).
+    if (flag) {
+      ctx.beginPath();
+      ctx.arc(x + b.w - 7, y + 7, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = flag === 'info' ? c.dim : c.warn;
+      ctx.fill();
+    }
     // The port: drag from it to make a transition.
     if (selected || this.hoverName === b.name) {
       ctx.beginPath();
@@ -528,8 +564,11 @@ export class MachineGraph {
     const selected = this.sel?.kind === 'transition' && this.sel.index === a.index;
     const live = this.live?.transition;
     const running = live && live.to === tr.to && (live.from === tr.from || tr.from === ANY);
-    const color = selected ? c.accent : running ? c.active : c.dim;
+    // A transition lint says can never fire: dashed, in the warning colour.
+    const dead = !selected && !running && this.lint?.dead.has(a.index);
+    const color = selected ? c.accent : running ? c.active : dead ? c.warn : c.dim;
     const width = selected || running ? 2 : 1.25;
+    if (dead) ctx.setLineDash([5, 4]);
     const text = arrowText(tr);
     const label = text || t('always');
     if (a.loop) {
@@ -541,10 +580,12 @@ export class MachineGraph {
       ctx.beginPath();
       ctx.arc(b.x, cy, r, Math.PI * 0.85, Math.PI * 2.15);
       ctx.stroke();
+      ctx.setLineDash([]);
       this.label(ctx, c, label, b.x, cy - r - 8, selected, !text);
       return;
     }
     this.line(ctx, a.a, a.b, color, width, true);
+    ctx.setLineDash([]);
     if (running) {
       // How far the blend has gone.
       const k = live.progress;

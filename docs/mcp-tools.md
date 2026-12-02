@@ -49,7 +49,7 @@ Evaluate the skeleton with the Rigby2D runtime: the setup pose, or an animation 
 
 ### `validate_project`
 
-Check a project for problems: structure, images missing from its work file, atlas or images folder, animations without keys, whether skeleton JSON 4.3 round-trips the data exactly, and whether binary .skel export is possible. *Read only.*
+Check a project for problems: structure, images missing from its work file, atlas or images folder, animations without keys, state machines runtimes would refuse (and lint warnings about them), whether skeleton JSON 4.3 round-trips the data exactly, and whether binary .skel export is possible. *Read only.*
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -865,5 +865,14 @@ Check animations for common motion problems. Warnings: frame_jump (a bone moves 
 | `fps` | number |  |
 | `jump_threshold` | number |  |
 | `rotation_threshold` | number |  |
+
+### `lint_state_machines`
+
+Check a project's state machines. 'problems' are what runtimes refuse (fix these first; a machine with problems is not linted). 'findings' are what they accept but is likely a mistake: states no transition reaches, transitions that can never fire (contradicting conditions, or an earlier transition that always fires first), conditions that overlap so only the order decides, once states with no way out, layers that change nothing, unused inputs. Each finding has a severity (warning or info), a code, a path and its target (state, transition index from 0, input or layer). *Read only.*
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `machine` | string | One state machine (default all). |
 
 <!-- /generated:mcp-tools -->
