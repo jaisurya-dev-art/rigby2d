@@ -1415,6 +1415,14 @@ namespace Rigby2D
             return output;
         }
 
+        /// <summary>Moves the events reported since the last call into output (cleared first), without allocating.</summary>
+        public void DrainEvents(List<MachineEvent> output)
+        {
+            output.Clear();
+            output.AddRange(events);
+            events.Clear();
+        }
+
         int InputIndex(string name) => Data.Inputs.FindIndex(i => i.Name == name);
 
         /// <summary>Sets an input. False, changing nothing, for an unknown input or a value of the wrong kind. A trigger takes Bool(true) (the same as Fire).</summary>

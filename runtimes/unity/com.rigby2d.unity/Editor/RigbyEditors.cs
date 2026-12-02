@@ -42,6 +42,7 @@ namespace Rigby2D.Unity.Editor
             Pickers.Names(serializedObject.FindProperty("animationName"), "Animation", data?.Animations.Select(a => a.Name).ToArray());
             EditorGUILayout.PropertyField(serializedObject.FindProperty("loop"));
             Pickers.Names(serializedObject.FindProperty("skinName"), "Skin", data?.Skins.Select(s => s.Name).ToArray(), "default");
+            Pickers.Names(serializedObject.FindProperty("stateMachineName"), "State Machine", data != null ? MachineData.Names(data).ToArray() : null);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("timeScale"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("updateMode"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("color"));

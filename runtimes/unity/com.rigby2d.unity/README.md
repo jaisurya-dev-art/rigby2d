@@ -101,6 +101,23 @@ as an export, ready to drop in.
 | `PoseUpdated` | Runs after posing and before drawing: change `Pose.Local` and call `Pose.UpdateWorld()` for procedural touches (look-at, aiming). |
 | `State`, `Pose`, `Data` | The underlying `PlaybackState`, `SkeletonPose` and `SkeletonData` of the core runtime. |
 | `ResetPhysics()` | Restarts physics from the current pose (after teleporting the character). |
+| `UseStateMachine(name)`, `StopStateMachine()`, `Machine` | A state machine of the skeleton plays it instead of the tracks (also *State Machine* in the inspector); `Play`, `SetAnimation` and `Stop` go back to them. `StateMachineNames` lists them. |
+| `SetInput(name, bool / float / string / Vector2)`, `Fire(trigger)` | Drive it. Returns false for an unknown input or a value of the wrong kind. |
+| `Travel(layer, state)`, `SetState(layer, state, duration)`, `CurrentState(layer)` | Move a layer to a state, or read where it is. |
+| `StateEntered`, `StateExited`, `TransitionStarted`, `TransitionEnded` | C# events of the state machine; its event keys come through `AnimationEvent` and *On Event*. |
+
+```csharp
+var hero = GetComponent<RigbySkeleton>();
+hero.UseStateMachine("hero");
+hero.StateEntered += (skeleton, layer, state) => Debug.Log($"{layer}: {state}");
+
+void Update()
+{
+    hero.SetInput("speed", Mathf.Abs(moveInput.x) * runSpeed);
+    hero.SetInput("grounded", grounded);
+    if (Input.GetButtonDown("Jump")) hero.Fire("jump");
+}
+```
 
 ## Why it is fast and stays out of your way
 

@@ -9,6 +9,10 @@
 //   hero.AddAnimation(0, "idle", loop: true, mix: 0.3f); // after walk ends
 //   hero.AnimationEvent += (skeleton, e) => { if (e.Name == "footstep") step.Play(); };
 //   gun.position = hero.GetBoneWorldPosition("gun-tip");
+//
+//   hero.UseStateMachine("hero");                       // or set State Machine in the Inspector
+//   hero.SetInput("speed", 3f);
+//   hero.Fire("jump");
 
 using System;
 using System.Collections.Generic;
@@ -55,6 +59,8 @@ namespace Rigby2D.Unity
         [SerializeField] bool updateWhenInvisible;
         [Tooltip("Play the animation in the Scene view while not in Play mode.")]
         [SerializeField] bool previewInEditMode;
+        [Tooltip("State machine that plays the skeleton instead of the animation (empty: none). Drive it with SetInput and Fire.")]
+        [SerializeField] string stateMachineName = "";
         [Tooltip("Called with the event name when an animation passes an event key.")]
         [SerializeField] RigbyStringEvent onEvent = new RigbyStringEvent();
 
@@ -66,6 +72,14 @@ namespace Rigby2D.Unity
         public event Action<RigbySkeleton, int, string> AnimationCompleted;
         /// <summary>An animation stopped affecting the pose (replaced, faded out or cleared).</summary>
         public event Action<RigbySkeleton, int, string> AnimationEnded;
+        /// <summary>The state machine entered a state: (skeleton, layer, state).</summary>
+        public event Action<RigbySkeleton, string, string> StateEntered;
+        /// <summary>The state machine left a state: (skeleton, layer, state).</summary>
+        public event Action<RigbySkeleton, string, string> StateExited;
+        /// <summary>A transition began blending: (skeleton, layer, from, to).</summary>
+        public event Action<RigbySkeleton, string, string, string> TransitionStarted;
+        /// <summary>A transition finished or was interrupted: (skeleton, layer, from, to).</summary>
+        public event Action<RigbySkeleton, string, string, string> TransitionEnded;
         /// <summary>After the pose is computed and before the mesh is built: adjust bones here (look-at, IK targets, ragdoll blends).</summary>
         public event Action<RigbySkeleton> PoseUpdated;
 
@@ -74,6 +88,7 @@ namespace Rigby2D.Unity
         RigbyMeshWriter writer;
         readonly MeshBuilder builder = new MeshBuilder();
         readonly List<StateEvent> drained = new List<StateEvent>();
+        readonly List<MachineEvent> machineDrained = new List<MachineEvent>();
         SkeletonData data;
         int assetVersion = -1;
         bool dirty = true;
@@ -83,6 +98,8 @@ namespace Rigby2D.Unity
 
         /// <summary>The playing animation state (tracks, queues, speed). Null until the skeleton is loaded.</summary>
         public PlaybackState State { get; private set; }
+        /// <summary>The state machine playing the skeleton (see UseStateMachine), or null when the animation tracks do.</summary>
+        public StateMachine Machine { get; private set; }
         /// <summary>The evaluated pose: bone transforms (skeleton units, Y up), slot colors, attachments. Null until loaded.</summary>
         public SkeletonPose Pose { get; private set; }
         public SkeletonData Data => data;
@@ -167,6 +184,7 @@ namespace Rigby2D.Unity
             {
                 Pose = null;
                 State = null;
+                Machine = null;
                 writer.Mesh.Clear();
                 assignedMaterials = new Material[0];
                 meshRenderer.sharedMaterials = assignedMaterials;
@@ -195,6 +213,22 @@ namespace Rigby2D.Unity
         void StartDefaultAnimation()
         {
             if (State == null) return;
+            Machine = null;
+            if (!string.IsNullOrEmpty(stateMachineName))
+            {
+                try
+                {
+                    Machine = new StateMachine(data, stateMachineName);
+                    State.Stop();
+                    Pose.ResetPhysics();
+                    dirty = true;
+                    return;
+                }
+                catch (LoadException e)
+                {
+                    Debug.LogWarning($"Rigby2D: '{name}': state machine '{stateMachineName}': {e.Message}", this);
+                }
+            }
             State.ClearTrack(0);
             if (!string.IsNullOrEmpty(animationName) && State.SetAnimation(data, 0, animationName, loop, 0.0) == null)
                 Debug.LogWarning($"Rigby2D: '{name}' has no animation '{animationName}'", this);
@@ -212,6 +246,7 @@ namespace Rigby2D.Unity
         {
             if (State == null) Initialize(false);
             if (State == null) return null;
+            StopStateMachine();
             var e = State.SetAnimation(data, track, animation, loop, mix);
             if (e == null) Debug.LogWarning($"Rigby2D: '{name}' has no animation '{animation}'", this);
             dirty = true;
@@ -237,9 +272,69 @@ namespace Rigby2D.Unity
         /// <summary>Stops every track: the skeleton returns to its setup pose.</summary>
         public void Stop()
         {
+            StopStateMachine();
             State?.Stop();
             dirty = true;
         }
+
+        // ---- state machines ----------------------------------------------------------------------
+
+        /// <summary>Names of the skeleton's state machines.</summary>
+        public List<string> StateMachineNames => data != null ? MachineData.Names(data) : new List<string>();
+
+        /// <summary>
+        /// Lets state machine name (the skeleton's first when null or empty) play the skeleton instead
+        /// of the animation tracks. False if there is no such machine or it is not valid. Play,
+        /// SetAnimation and Stop go back to the tracks.
+        /// </summary>
+        public bool UseStateMachine(string machine = null)
+        {
+            if (State == null) Initialize(false);
+            if (State == null) return false;
+            if (string.IsNullOrEmpty(machine))
+            {
+                var names = StateMachineNames;
+                machine = names.Count > 0 ? names[0] : "";
+            }
+            stateMachineName = machine;
+            StartDefaultAnimation();
+            return Machine != null;
+        }
+
+        /// <summary>Back to the animation tracks.</summary>
+        public void StopStateMachine()
+        {
+            if (Machine == null) return;
+            Machine = null;
+            stateMachineName = "";
+            dirty = true;
+        }
+
+        /// <summary>Sets a bool input (true on a trigger fires it). False for an unknown input or one of another kind.</summary>
+        public bool SetInput(string input, bool value) => Machine != null && Machine.Set(input, MachineValue.Bool(value));
+        /// <summary>Sets a number input (clamped to its range).</summary>
+        public bool SetInput(string input, float value) => Machine != null && Machine.Set(input, MachineValue.Number(value));
+        /// <summary>Sets an enum input to the value named value.</summary>
+        public bool SetInput(string input, string value) => Machine != null && Machine.Set(input, MachineValue.Enum(value));
+        /// <summary>Sets a 2D vector input.</summary>
+        public bool SetInput(string input, Vector2 value) => Machine != null && Machine.Set(input, MachineValue.Vector(value.x, value.y));
+
+        /// <summary>Fires a trigger: it stays set until the end of the next update.</summary>
+        public bool Fire(string trigger) => Machine != null && Machine.Fire(trigger);
+
+        /// <summary>Walks the shortest path of transitions on layer to state, taking each as soon as its conditions allow.</summary>
+        public bool Travel(string layer, string state) => Machine != null && Machine.Travel(layer, state);
+
+        /// <summary>Jumps to state on layer, crossfading over duration seconds.</summary>
+        public bool SetState(string layer, string state, float duration = 0f)
+        {
+            if (Machine == null || !Machine.SetState(data, layer, state, duration)) return false;
+            dirty = true;
+            return true;
+        }
+
+        /// <summary>The current state on a layer (the target while a transition blends), or null.</summary>
+        public string CurrentState(int layer = 0) => Machine?.CurrentState(layer);
 
         /// <summary>Name of the animation playing on track (null when none).</summary>
         public string CurrentAnimation(int track = 0)
@@ -257,7 +352,8 @@ namespace Rigby2D.Unity
         public void Advance(float seconds)
         {
             if (State == null) return;
-            State.Update(data, seconds);
+            if (Machine != null) Machine.Update(data, seconds);
+            else State.Update(data, seconds);
             dirty = true;
             Refresh();
         }
@@ -289,8 +385,16 @@ namespace Rigby2D.Unity
         {
             try
             {
-                State.Update(data, frameDt);
-                if (frameDraw) State.Apply(data, Pose);
+                if (Machine != null)
+                {
+                    Machine.Update(data, frameDt);
+                    if (frameDraw) Machine.Apply(data, Pose);
+                }
+                else
+                {
+                    State.Update(data, frameDt);
+                    if (frameDraw) State.Apply(data, Pose);
+                }
             }
             catch (Exception e)
             {
@@ -368,7 +472,8 @@ namespace Rigby2D.Unity
             lastEditorTime = now;
             if (previewInEditMode && State != null)
             {
-                State.Update(data, dt * timeScale);
+                if (Machine != null) Machine.Update(data, dt * timeScale);
+                else State.Update(data, dt * timeScale);
                 dirty = true;
                 UnityEditor.SceneView.RepaintAll();
             }
@@ -391,7 +496,8 @@ namespace Rigby2D.Unity
                 return;
             }
             dirty = false;
-            State.Apply(data, Pose);
+            if (Machine != null) Machine.Apply(data, Pose);
+            else State.Apply(data, Pose);
             PoseUpdated?.Invoke(this);
             RaiseEvents();
             RigbyMeshWriter.Configure(builder, Scale, flipX, flipY);
@@ -434,6 +540,39 @@ namespace Rigby2D.Unity
                 catch (Exception ex)
                 {
                     // A broken listener must not stop the animation or the other listeners.
+                    Debug.LogException(ex, this);
+                }
+            }
+            if (Machine == null) return;
+            var machine = Machine;
+            machine.DrainEvents(machineDrained);
+            foreach (var e in machineDrained)
+            {
+                var layer = machine.Data.Layers[e.Layer];
+                try
+                {
+                    switch (e.Kind)
+                    {
+                        case MachineEventKind.StateEnter:
+                            StateEntered?.Invoke(this, layer.Name, layer.States[e.State].Name);
+                            break;
+                        case MachineEventKind.StateExit:
+                            StateExited?.Invoke(this, layer.Name, layer.States[e.State].Name);
+                            break;
+                        case MachineEventKind.TransitionStart:
+                            TransitionStarted?.Invoke(this, layer.Name, layer.States[e.From].Name, layer.States[e.To].Name);
+                            break;
+                        case MachineEventKind.TransitionEnd:
+                            TransitionEnded?.Invoke(this, layer.Name, layer.States[e.From].Name, layer.States[e.To].Name);
+                            break;
+                        case MachineEventKind.Event:
+                            AnimationEvent?.Invoke(this, e.Event);
+                            onEvent?.Invoke(e.Event.Name);
+                            break;
+                    }
+                }
+                catch (Exception ex)
+                {
                     Debug.LogException(ex, this);
                 }
             }
