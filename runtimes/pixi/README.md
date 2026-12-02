@@ -121,6 +121,26 @@ share it and its textures, so a crowd costs one load.
 Events: `'start'`, `'end'` and `'complete'` (with the track entry) and `'event'` (entry, event with
 `name`, `int`, `float`, `string`, `audio`, `volume`, `balance`).
 
+### State machines
+
+```js
+const machine = hero.useStateMachine('hero'); // hero.stateMachineNames lists them
+hero.on('stateEnter', (layer, state) => console.log(layer, state));
+hero.on('event', (source, e) => sounds[e.name]?.play()); // source: { layer, state }
+
+app.ticker.add(() => {
+  machine.set('speed', player.speed);
+  machine.set('aim', [aimX, aimY]); // a 2D input
+  if (jumpPressed) machine.fire('jump');
+});
+```
+
+The machine plays the skeleton instead of the tracks until `play()` or `stop()`. It also has `get`,
+`travel(layer, state)`, `setState(layer, state, duration)`, `currentState(layer)` and
+`transitionOf(layer)`. Events: `'stateEnter'` and `'stateExit'` (layer, state),
+`'transitionStart'` and `'transitionEnd'` (layer, from, to). State machines need the JavaScript
+core (not the WebAssembly mode).
+
 For clicks, set `eventMode = 'static'`: hit testing uses the meshes' bounds. `getBounds()` and
 `getLocalBounds()` work as for any container, for example `hero.scale.set(200 / hero.getLocalBounds().height)`.
 

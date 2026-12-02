@@ -81,6 +81,28 @@ Events: `'start'`, `'end'` and `'complete'` (with the track entry) and `'event'`
 `setInteractive()` uses the setup pose's bounds as the hit area. Skeletons loaded under the same key
 share their data and textures.
 
+### State machines
+
+A state machine made in the editor plays the skeleton instead of the tracks; the game only sets its
+inputs:
+
+```js
+const hero = this.add.rigby(400, 550, 'hero');
+const machine = hero.useStateMachine('hero'); // hero.stateMachineNames lists them
+hero.on('stateEnter', (layer, state) => console.log(layer, state));
+hero.on('event', (source, e) => this.sound.play(e.name)); // source: { layer, state }
+
+// In update():
+machine.set('speed', Math.abs(body.velocity.x) / 200);
+machine.set('grounded', body.blocked.down);
+if (jumpPressed) machine.fire('jump');
+```
+
+`machine` also has `get`, `travel(layer, state)`, `setState(layer, state, duration)`,
+`currentState(layer)` and `transitionOf(layer)`. Events: `'stateEnter'` and `'stateExit'` (layer,
+state), `'transitionStart'` and `'transitionEnd'` (layer, from, to). `play()` goes back to the
+tracks.
+
 ## Notes
 
 - WebGL only. The Canvas renderer draws nothing for skeletons.

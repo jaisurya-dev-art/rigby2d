@@ -182,6 +182,48 @@ export interface AnimationState {
   apply(skeleton: SkeletonData, pose: Pose): void;
 }
 
+/** A state machine input's value: a bool, a number, an enum value's name or a 2D vector. */
+export type MachineValue = boolean | number | string | [number, number];
+
+/** Callbacks for a StateMachine (layer and state names). */
+export interface MachineListener {
+  stateEnter?(layer: string, state: string): void;
+  stateExit?(layer: string, state: string): void;
+  transitionStart?(layer: string, from: string, to: string): void;
+  transitionEnd?(layer: string, from: string, to: string): void;
+  event?(layer: string, state: string, event: SkeletonEvent): void;
+}
+
+/** Plays a skeleton by states, transitions and inputs (the shared core's StateMachine). */
+export interface StateMachine {
+  /** Sets an input (a trigger: `true`). Returns false for an unknown input or a value of the wrong kind. */
+  set(name: string, value: MachineValue): boolean;
+  /** An input's value, or `undefined` for an unknown input. */
+  get(name: string): MachineValue | undefined;
+  /** Fires a trigger: it stays set until the end of the next update. */
+  fire(name: string): boolean;
+  /** Name of a layer's current state (by layer index or name; the target while a transition blends). */
+  currentState(layer?: number | string): string | null;
+  /** The transition blending on a layer, or `null`. */
+  transitionOf(layer?: number | string): { from: string; to: string; progress: number } | null;
+  /** Walks the shortest path of transitions to `state`, taking each as soon as its conditions allow. */
+  travel(layer: number | string, state: string): boolean;
+  /** Jumps to `state`, crossfading over `duration` seconds. */
+  setState(layer: number | string, state: string, duration?: number): boolean;
+  /** Back to the default inputs and entry states. */
+  reset(): void;
+  /** Adds a listener; returns a function that removes it. */
+  addListener(listener: MachineListener): () => void;
+  update(dt: number): void;
+  apply(pose: Pose): void;
+}
+
+/** Where a state machine event came from (the second argument is the event). */
+export interface MachineEventSource {
+  layer: string;
+  state: string;
+}
+
 /** A skeleton's current pose (the shared core's Pose). */
 export interface Pose {
   /** World transform of every bone. */
@@ -328,6 +370,17 @@ export interface RigbySkeleton extends Container {
   queue(name: string, loop?: boolean, mix?: number, track?: number, delay?: number | null): TrackEntry | null | undefined;
   /** Stops every track and goes back to the setup pose. */
   stop(): this;
+  /** The state machine playing the skeleton (see `useStateMachine`), or `null`. */
+  readonly machine: StateMachine | null;
+  /** Names of the skeleton's state machines. */
+  readonly stateMachineNames: string[];
+  /**
+   * Lets state machine `name` (the first when omitted) play the skeleton instead of the tracks,
+   * and returns it. Emits `'stateEnter'` and `'stateExit'` (layer, state), `'transitionStart'` and
+   * `'transitionEnd'` (layer, from, to) and `'event'` (MachineEventSource, event). `play()` and
+   * `stop()` go back to the tracks. Throws with WebAssembly.
+   */
+  useStateMachine(name?: string): StateMachine;
   setSkin(name: string | null): this;
   /** Advances by `seconds`, poses and redraws. */
   update(seconds: number): void;

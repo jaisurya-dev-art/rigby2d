@@ -21,10 +21,12 @@ import {
   drawSkeletonGeometry,
   geometryCache,
   isSkeletonBinary,
+  machineNames,
   parseAtlas,
   Pose,
   readSkeletonBinary,
   readSkeletonJson,
+  StateMachine,
   type AtlasEntry,
   type CoreBlend,
   type GeometryCache,
@@ -46,6 +48,7 @@ import type {
   RigbyWasmExports,
   SkeletonData,
   SkeletonSource,
+  StateMachine as StateMachineType,
   TrackEntry,
   TrackSnapshot,
   WasmSource,
@@ -394,6 +397,7 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
    * A playing skeleton: a PixiJS Container whose children are the meshes of the skeleton's
    * attachments. `state` is its AnimationState (tracks, crossfades, queues), `pose` the current pose.
    * Emits 'start', 'end', 'complete' (entry) and 'event' (entry, event) as its animations play.
+   * With useStateMachine(), a state machine plays it instead.
    */
   class RigbySkeleton extends Container {
     /** The loaded data this skeleton was made from (from loadRigby or parseRigby). */
@@ -401,6 +405,8 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
     skeleton: SkeletonData;
     pose: PoseType;
     state: AnimationStateType;
+    /** The state machine playing the skeleton (see useStateMachine), or null. */
+    machine: StateMachineType | null = null;
     timeScale: number;
     physicsMovement: number;
     roundPixels: boolean;
@@ -482,6 +488,7 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
     /** Plays `name` on `track` (0 by default), crossfading over `mix` seconds. Returns the track entry. */
     play(name: string, loop = true, mix = 0, track = 0): TrackEntry | null | undefined {
       this._check(name);
+      this.machine = null;
       if (this._w) return void wasm!.setAnimation(this._w, track, name, loop, mix);
       return this.state.setAnimation(this.skeleton, track, name, loop, mix);
     }
@@ -495,11 +502,40 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
 
     /** Stops every track and goes back to the setup pose. */
     stop(): this {
+      this.machine = null;
       if (this._w) wasm!.stop(this._w);
       this.state.stop();
       this.pose.setToSetup(this.skeleton);
       this.update(0);
       return this;
+    }
+
+    /**
+     * Lets state machine `name` (the skeleton's first when omitted) play the skeleton instead of
+     * the animation tracks, and returns it. Drive it with its inputs: `machine.set('speed', 3)`,
+     * `machine.fire('jump')`. Emits 'stateEnter' and 'stateExit' (layer, state), 'transitionStart'
+     * and 'transitionEnd' (layer, from, to) and 'event' ({ layer, state }, event) for keyed events.
+     * play() and stop() go back to the tracks. Not with WebAssembly.
+     */
+    useStateMachine(name?: string): StateMachineType {
+      this._jsTracks('useStateMachine()');
+      const machine = new StateMachine(this.skeleton, name);
+      const live = () => this.machine === machine;
+      machine.addListener({
+        stateEnter: (layer, state) => live() && this.emit('stateEnter', layer, state),
+        stateExit: (layer, state) => live() && this.emit('stateExit', layer, state),
+        transitionStart: (layer, from, to) => live() && this.emit('transitionStart', layer, from, to),
+        transitionEnd: (layer, from, to) => live() && this.emit('transitionEnd', layer, from, to),
+        event: (layer, state, event) => live() && this.emit('event', { layer, state }, event),
+      });
+      this.state.stop();
+      this.machine = machine;
+      return machine;
+    }
+
+    /** Names of the skeleton's state machines. */
+    get stateMachineNames(): string[] {
+      return machineNames(this.skeleton);
     }
 
     private _check(name: string): void {
@@ -591,7 +627,8 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
       }
       this._withSkin(() => {
         this.pose.setToSetup(this.skeleton);
-        this.state.apply(this.skeleton, this.pose);
+        if (this.machine) this.machine.apply(this.pose);
+        else this.state.apply(this.skeleton, this.pose);
       });
       this._draw();
     }
@@ -624,8 +661,13 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
       }
       this._withSkin(() => {
         this._place();
-        this.state.update(this.skeleton, dt);
-        this.state.apply(this.skeleton, this.pose);
+        if (this.machine) {
+          this.machine.update(dt);
+          this.machine.apply(this.pose);
+        } else {
+          this.state.update(this.skeleton, dt);
+          this.state.apply(this.skeleton, this.pose);
+        }
       });
       this._draw();
       this._follow();
@@ -797,6 +839,7 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
 
     override destroy(options?: DestroyOptions): void {
       this.autoUpdate = false;
+      this.machine = null;
       this.state.stop();
       this.state.listeners.length = 0;
       if (this._w) wasm!.free(this._w);

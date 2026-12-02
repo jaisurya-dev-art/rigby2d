@@ -5,7 +5,7 @@
 // The bundler inlines the core into the runtime's build.
 
 import type { Texture } from 'pixi.js';
-import type { Affine as AffineShape, AnimationState as AnimationStateShape, Atlas, Pose as PoseShape, SkeletonData } from './types.js';
+import type { Affine as AffineShape, AnimationState as AnimationStateShape, Atlas, Pose as PoseShape, SkeletonData, StateMachine as StateMachineShape } from './types.js';
 
 // @ts-expect-error TS7016: src/core is untyped JavaScript
 import { parseAtlas as parseAtlasJs } from '../../src/core/atlas.js';
@@ -21,6 +21,8 @@ import { Affine as AffineJs } from '../../src/core/math.js';
 import { Pose as PoseJs } from '../../src/core/pose.js';
 // @ts-expect-error TS7016: src/core is untyped JavaScript
 import { AnimationState as AnimationStateJs } from '../../src/core/state.js';
+// @ts-expect-error TS7016: src/core is untyped JavaScript
+import { StateMachine as StateMachineJs, machineNames as machineNamesJs } from '../../src/core/statemachine.js';
 
 /** A slot blend mode as the core names it. */
 export type CoreBlend = 'normal' | 'additive' | 'multiply' | 'screen';
@@ -64,3 +66,5 @@ export const drawSkeletonGeometry = drawSkeletonGeometryJs as (
 export const Affine = AffineJs as new () => AffineShape;
 export const Pose = PoseJs as new (skeleton: SkeletonData) => PoseShape;
 export const AnimationState = AnimationStateJs as new () => AnimationStateShape;
+export const StateMachine = StateMachineJs as new (skeleton: SkeletonData, name?: string) => StateMachineShape;
+export const machineNames = machineNamesJs as (skeleton: SkeletonData) => string[];

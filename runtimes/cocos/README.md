@@ -65,6 +65,23 @@ export class Hero extends Component {
 - Node events: `RigbySkeleton.EVENT` (a `RigbyEvent`), `START`, `END`, `COMPLETE` (animation, track)
 - `skeleton`, `pose` and `state`: the Rigby2D runtime's own objects, for everything else
 
+**State machines**: set **State Machine** in the Inspector (or call `useStateMachine('hero')`) and the
+machine plays the skeleton instead of **Animation**. Scripts set its inputs:
+
+```ts
+const rigby = this.getComponent(RigbySkeleton)!;
+const machine = rigby.useStateMachine('hero');
+this.node.on(RigbySkeleton.STATE_ENTER, (layer: string, state: string) => console.log(layer, state));
+// Every frame:
+machine.set('speed', this.speed);
+if (this.jumped) machine.fire('jump');
+```
+
+`machine` also has `get`, `travel(layer, state)`, `setState(layer, state, duration)` and
+`currentState(layer)`. Node events: `STATE_ENTER`, `STATE_EXIT` (layer, state),
+`TRANSITION_START`, `TRANSITION_END` (layer, from, to), and `EVENT` for event keys (with `layer`
+and `state` set). `setAnimation` goes back to the tracks.
+
 **RigbyBoneFollower**: add it to a child node of the skeleton, set **Bone**, and the node follows that
 bone (its rotation and scale too, if you like).
 

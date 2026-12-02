@@ -35,7 +35,7 @@ import {
 } from 'cc';
 import { EDITOR } from 'cc/env';
 // The Rigby2D runtime (src/core), bundled into one module by runtimes/cocos/build.mjs.
-import { AnimationState, atlasLookup, drawSkeletonGeometry, isSkeletonBinary, parseAtlas, Pose, readSkeletonBinary, readSkeletonJson } from './rigby2d-core';
+import { AnimationState, atlasLookup, drawSkeletonGeometry, isSkeletonBinary, machineNames, parseAtlas, Pose, readSkeletonBinary, readSkeletonJson, StateMachine } from './rigby2d-core';
 
 const { ccclass, property, executeInEditMode, menu, help, disallowMultiple } = _decorator;
 
@@ -49,9 +49,12 @@ export interface RigbyEvent {
   int: number;
   float: number;
   string: string;
-  /** The animation that fired it, and its track. */
+  /** The animation that fired it, and its track (with a state machine: the state, and track 0). */
   animation: string;
   track: number;
+  /** With a state machine: the layer and state that fired it. */
+  layer?: string;
+  state?: string;
 }
 
 /** Blend states for premultiplied output, by slot blend mode. */
@@ -103,6 +106,12 @@ export class RigbySkeleton extends UIRenderer {
   static readonly START = 'rigby-start';
   static readonly END = 'rigby-end';
   static readonly COMPLETE = 'rigby-complete';
+  /** Node events of a state machine: listeners get (layer, state). */
+  static readonly STATE_ENTER = 'rigby-state-enter';
+  static readonly STATE_EXIT = 'rigby-state-exit';
+  /** Node events of a state machine's transitions: listeners get (layer, from, to). */
+  static readonly TRANSITION_START = 'rigby-transition-start';
+  static readonly TRANSITION_END = 'rigby-transition-end';
 
   // ---------------------------------------------------------------- skeleton data
 
@@ -133,6 +142,9 @@ export class RigbySkeleton extends UIRenderer {
   @property({ tooltip: 'Loop the starting animation.' })
   loop = true;
 
+  @property({ type: CCString, tooltip: 'State machine to play when the scene starts, instead of the animation (its inputs are set from scripts).' })
+  stateMachine = '';
+
   @property({ type: CCString, tooltip: 'Skin to show (empty: the default skin).' })
   skin = '';
 
@@ -151,6 +163,8 @@ export class RigbySkeleton extends UIRenderer {
   skeleton: any = null;
   pose: any = null;
   state: any = null;
+  /** The state machine playing the skeleton (see useStateMachine), or null. */
+  machine: any = null;
 
   private lookup: ((name: string) => any) | null = null;
   private rigbyMaterials = new Map<string, Material>();
@@ -164,6 +178,7 @@ export class RigbySkeleton extends UIRenderer {
   setAnimation(track: number, name: string, loop = true, mix = 0) {
     this.ensureLoaded();
     if (!this.skeleton?.animations.some((a: any) => a.name === name)) throw new Error(`Rigby2D: no animation '${name}'`);
+    this.machine = null;
     this.state.setAnimation(this.skeleton, track, name, loop, mix);
     return this.state.tracks[track];
   }
@@ -177,6 +192,37 @@ export class RigbySkeleton extends UIRenderer {
   /** Stops `track`. */
   clearTrack(track: number) {
     this.state?.clearTrack(track);
+  }
+
+  /**
+   * Lets state machine `name` (the skeleton's first when omitted) play the skeleton instead of
+   * the animation tracks, and returns it. Drive it with its inputs: `machine.set('speed', 3)`,
+   * `machine.fire('jump')`. Emits STATE_ENTER, STATE_EXIT, TRANSITION_START, TRANSITION_END and
+   * EVENT. setAnimation() goes back to the tracks.
+   */
+  useStateMachine(name?: string) {
+    this.ensureLoaded();
+    if (!this.skeleton) throw new Error('Rigby2D: no skeleton loaded');
+    const machine = new StateMachine(this.skeleton, name || undefined);
+    const live = () => this.machine === machine;
+    machine.addListener({
+      stateEnter: (layer: string, state: string) => live() && this.node.emit(RigbySkeleton.STATE_ENTER, layer, state),
+      stateExit: (layer: string, state: string) => live() && this.node.emit(RigbySkeleton.STATE_EXIT, layer, state),
+      transitionStart: (layer: string, from: string, to: string) => live() && this.node.emit(RigbySkeleton.TRANSITION_START, layer, from, to),
+      transitionEnd: (layer: string, from: string, to: string) => live() && this.node.emit(RigbySkeleton.TRANSITION_END, layer, from, to),
+      event: (layer: string, state: string, e: any) =>
+        live() &&
+        this.node.emit(RigbySkeleton.EVENT, { name: e.name, time: e.time, int: e.int ?? 0, float: e.float ?? 0, string: e.string ?? '', animation: state, track: 0, layer, state } as RigbyEvent),
+    });
+    this.state.stop();
+    this.machine = machine;
+    return machine;
+  }
+
+  /** The names of the skeleton's state machines. */
+  get stateMachineNames(): string[] {
+    this.ensureLoaded();
+    return this.skeleton ? machineNames(this.skeleton) : [];
   }
 
   /** Shows skin `name` (null or '' for the default skin). */
@@ -226,8 +272,13 @@ export class RigbySkeleton extends UIRenderer {
     if (!this.skeleton || !this.effectAsset()) return;
     if (EDITOR && !this.previewInEditor) dt = 0;
     if ((this.skeleton.skin ?? '') !== (this.skin || '')) this.skeleton.skin = this.skin || null;
-    this.state.update(this.skeleton, dt * this.timeScale);
-    this.state.apply(this.skeleton, this.pose);
+    if (this.machine) {
+      this.machine.update(dt * this.timeScale);
+      this.machine.apply(this.pose);
+    } else {
+      this.state.update(this.skeleton, dt * this.timeScale);
+      this.state.apply(this.skeleton, this.pose);
+    }
     this.rebuild();
     this.markForUpdateRenderData();
   }
@@ -304,7 +355,9 @@ export class RigbySkeleton extends UIRenderer {
     this.skeleton.skin = this.skin || null;
     this.pose.setToSetup(this.skeleton);
     this.pose.updateWorld(this.skeleton);
-    if (this.animation && this.skeleton.animations.some((a: any) => a.name === this.animation)) this.state.setAnimation(this.skeleton, 0, this.animation, this.loop, 0);
+    this.machine = null;
+    if (this.stateMachine && machineNames(this.skeleton).includes(this.stateMachine)) this.useStateMachine(this.stateMachine);
+    else if (this.animation && this.skeleton.animations.some((a: any) => a.name === this.animation)) this.state.setAnimation(this.skeleton, 0, this.animation, this.loop, 0);
   }
 
   // ---------------------------------------------------------------- drawing

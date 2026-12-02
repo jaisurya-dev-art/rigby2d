@@ -16,6 +16,7 @@ import { isSkeletonBinary, readSkeletonBinary } from '../../src/core/binary.js';
 import { readSkeletonJson } from '../../src/core/interop.js';
 import { Pose } from '../../src/core/pose.js';
 import { AnimationState } from '../../src/core/state.js';
+import { StateMachine, machineNames } from '../../src/core/statemachine.js';
 import { WebGLRenderer } from '../../src/webgl/renderer.js';
 
 const CACHE = 'rigby2d';
@@ -41,7 +42,7 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
   /**
    * A playing skeleton. `state` is its AnimationState (tracks, crossfades, queues), `skeleton` the
    * skeleton data and `pose` the current pose. Emits 'start', 'end', 'complete' (entry) and 'event'
-   * (entry, event) as its animations play.
+   * (entry, event) as its animations play. With useStateMachine(), a state machine plays it instead.
    */
   class RigbySkeleton extends Phaser.GameObjects.Extern {
     constructor(scene, x, y, key, animation, loop = true) {
@@ -55,6 +56,8 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
       this.state = new AnimationState();
       /** Speed multiplier for this skeleton's animations (1 = real time). */
       this.timeScale = 1;
+      /** The state machine playing the skeleton (see useStateMachine), or null. */
+      this.machine = null;
       this.setPosition(x, y);
       this.state.addListener({
         start: (entry) => this.emit('start', entry),
@@ -72,6 +75,7 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
     /** Plays `name` on track 0, crossfading over `mix` seconds. Returns the track entry. */
     play(name, loop = true, mix = 0) {
       if (!this.skeleton.animations.some((a) => a.name === name)) throw new Error(`Rigby2D: '${this.key}' has no animation '${name}'`);
+      this.machine = null;
       this.state.setAnimation(this.skeleton, 0, name, loop, mix);
       return this.state.tracks[0];
     }
@@ -79,6 +83,32 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
     /** Queues `name` after the current animation on `track`. */
     queue(name, loop = true, mix = 0.2, track = 0, delay = null) {
       return this.state.addAnimation(this.skeleton, track, name, loop, mix, delay);
+    }
+
+    /**
+     * Lets state machine `name` (the skeleton's first when omitted) play the skeleton instead of
+     * the animation tracks, and returns it. Drive it with its inputs: `machine.set('speed', 3)`,
+     * `machine.fire('jump')`. Emits 'stateEnter' and 'stateExit' (layer, state), 'transitionStart'
+     * and 'transitionEnd' (layer, from, to) and 'event' ({ layer, state }, event) for keyed events.
+     * play() goes back to the tracks.
+     */
+    useStateMachine(name) {
+      const machine = new StateMachine(this.skeleton, name);
+      machine.addListener({
+        stateEnter: (layer, state) => this.machine === machine && this.emit('stateEnter', layer, state),
+        stateExit: (layer, state) => this.machine === machine && this.emit('stateExit', layer, state),
+        transitionStart: (layer, from, to) => this.machine === machine && this.emit('transitionStart', layer, from, to),
+        transitionEnd: (layer, from, to) => this.machine === machine && this.emit('transitionEnd', layer, from, to),
+        event: (layer, state, event) => this.machine === machine && this.emit('event', { layer, state }, event),
+      });
+      this.state.stop();
+      this.machine = machine;
+      return machine;
+    }
+
+    /** Names of the skeleton's state machines. */
+    get stateMachineNames() {
+      return machineNames(this.skeleton);
     }
 
     /** Names of the skeleton's animations and skins. */
@@ -143,6 +173,11 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
 
     preUpdate(time, delta) {
       const dt = (delta / 1000) * this.timeScale;
+      if (this.machine) {
+        this.machine.update(dt);
+        this.machine.apply(this.pose);
+        return;
+      }
       this.state.update(this.skeleton, dt);
       this.state.apply(this.skeleton, this.pose);
     }
@@ -181,6 +216,7 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
     }
 
     preDestroy() {
+      this.machine = null;
       this.state.stop();
       this.state.listeners.length = 0;
     }
