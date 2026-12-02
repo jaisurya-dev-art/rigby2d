@@ -23,17 +23,13 @@ import { sounds } from './audio.js';
 import { openLipSync } from './lipsyncui.js';
 import { joinStatus, statusMessage, t, tn } from './i18n.js';
 import { colorButton } from './colorpicker.js';
-import { machineInspector } from './machineui.js';
 
 export function render(app, el) {
   const b = selBone(app.sel);
   const s = selSlot(app.sel);
   const k = app.sel?.constraint;
-  // A state, transition, input or layer selected in the State machine panel.
-  const machine = app.sel?.machine ? machineInspector(app, app.sel.machine) : null;
-  const [kind, selection] = machine
-    ? [machine[0], () => machine[1]]
-    : k !== undefined
+  const [kind, selection] =
+    k !== undefined
       ? [t('Constraint'), () => constraintUi(app, k)]
       : app.sel?.skin !== undefined
         ? [t('Skin'), () => skinUi(app, app.sel.skin)]

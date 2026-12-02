@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // The State machine panel (View ▸ Panels ▸ State machine): build a character's state machines
-// (docs/state-machines-format.md) and try them. The Inputs column is on the left; the graph shows one
-// layer's states and transitions (machinegraph.js); the column on the right shows, while previewing,
-// what the machine does, and the problems the runtimes would refuse.
+// (docs/state-machines-format.md) and try them. Laid out like the animator windows of game engines,
+// kept in one panel so nothing is far from the graph:
 //
-// Like everything else in the editor, what is selected in the graph (a state, a transition, a group,
-// an input or a layer) is the editor's selection, `app.sel = { machine: { machine, layer, kind, ... } }`,
-// and its properties show in the Inspector (machineInspector, called from inspector.js).
+//   toolbar:  machine, layers, status (problems drop down from it), add state, preview
+//   left:     the Inputs (what the game sets; the live controls while previewing)
+//   centre:   the graph of one layer (machinegraph.js) and, while previewing, the debugger bar
+//             under it: transport, what each layer does, and the recorded session (machinehistory.js)
+//   right:    the properties of what is selected (the layer when nothing is), resizable
 //
 // Edits go through machineedit.js and app.changed(), so they are undone like any other. The preview
 // (machinepreview.js) runs the machine on the document; App.pose shows its pose while it runs. While
@@ -61,12 +62,25 @@ import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './wid
 export const preview = new MachinePreview();
 
 /** What the panel shows: machine (name), layer (index) and the selection in the graph. */
-const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null, problemsOpen: null, focusName: false };
+const ui = { machine: null, layer: 0, sel: null, input: null, inputsOpen: null, problemsOpen: false, logOpen: false, focusName: false };
+
+/** The properties column's width (px), kept on this machine. */
+const SIDE_KEY = 'rigby.machine.sideWidth';
+const SIDE_DEFAULT = 300;
+const SIDE_MIN = 240;
+const SIDE_MAX = 560;
 
 let root = null;
 let graph = null;
 let toolbarEl = null;
 let sideEl = null;
+/** The debugger bar under the graph (transport and live status) with the session timeline. */
+let debugEl = null;
+let debugBar = null;
+/** The preview's event log, over the graph's top right corner. */
+let logEl = null;
+/** The problems, dropped down from the toolbar status. */
+let problemsEl = null;
 /** The Inputs column, left of the graph (what the game sets; live controls while previewing). */
 let inputsEl = null;
 /** How to start, over an empty graph. */
@@ -120,41 +134,19 @@ function refresh() {
   if (lastApp && lastEl) render(lastApp, lastEl);
 }
 
-/** The panel's part of a machine selection (what the graph highlights). */
-const selPart = (s) => (s.kind === 'transition' ? { kind: 'transition', index: s.index } : s.kind === 'any' ? { kind: 'any' } : { kind: s.kind, name: s.name });
-
 /**
- * Makes `sel` ({ kind: 'state' | 'transition' | 'group' | 'any' | 'input' | 'layer', name | index },
- * or null) the editor's selection, in the machine and layer shown. Null clears a machine selection
- * and leaves any other (a bone, say) as it is.
+ * Selects `sel` ({ kind: 'state' | 'transition' | 'group' | 'any' | 'input', name | index }) in the
+ * graph or the inputs; null (or the layer) selects nothing, and the properties show the layer.
  */
 function setSel(sel) {
   ui.sel = sel && sel.kind !== 'layer' ? sel : null;
-  const app = lastApp;
-  if (!app) return;
-  if (sel) {
-    app.sel = { machine: { machine: ui.machine, layer: ui.layer, ...sel } };
-    app.multi.clear();
-  } else if (app.sel?.machine) app.sel = null;
 }
 
-/** Follows the editor's selection: a machine selection shows its machine and layer. */
-function adopt(app) {
-  const s = app.sel?.machine;
-  if (!s) {
-    setSel(null);
-    return;
-  }
-  ui.machine = s.machine;
-  ui.layer = s.layer ?? 0;
-  ui.sel = s.kind === 'layer' ? null : selPart(s);
-}
-
-/** Selects something in the panel (see setSel); the Inspector shows it. */
+/** Selects something and shows its properties. */
 export function selectItem(sel) {
   setSel(sel);
   if (sel?.kind === 'input') ui.input = sel.name;
-  lastApp?.changed();
+  refresh();
 }
 
 /** The machine and layer shown, fixing the panel's choice when they are gone. */
@@ -221,12 +213,77 @@ function ensureRoot(app, el) {
   const canvas = h('canvas', { class: 'sm-canvas', 'aria-label': t('State machine graph') });
   graphHint = h('div', { class: 'sm-graph-hint' });
   const wrap = h('div', { class: 'sm-graph' }, canvas, graphHint);
-  sideEl = h('div', { class: 'sm-side scroll' });
+  logEl = h('div', { class: 'sm-log-pop scroll', hidden: true });
+  wrap.append(logEl);
+  sideEl = h('div', { class: 'sm-side sm-props scroll' });
+  sideEl.style.width = `${sideWidth()}px`;
   inputsEl = h('div', { class: 'sm-inputs-col scroll' });
   history = new MachineHistory({ onSeek: (f) => seek(f) });
-  root = h('div', { class: 'sm-root' }, toolbarEl, h('div', { class: 'sm-body' }, inputsEl, h('div', { class: 'sm-main' }, wrap, history.el), sideEl));
+  debugBar = h('div', { class: 'sm-debug-bar' });
+  debugEl = h('div', { class: 'sm-debug', hidden: true }, debugBar, history.el);
+  problemsEl = h('div', { class: 'sm-problems-pop scroll', hidden: true });
+  root = h(
+    'div',
+    { class: 'sm-root' },
+    toolbarEl,
+    h('div', { class: 'sm-body' }, inputsEl, h('div', { class: 'sm-main' }, wrap, debugEl), splitter(), sideEl),
+    problemsEl,
+  );
   el.replaceChildren(root);
   graph = new MachineGraph(canvas, graphHandlers(app));
+  // The problems close on a click elsewhere or Escape, like a menu.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!ui.problemsOpen || problemsEl.contains(e.target) || e.target.closest?.('.sm-status')) return;
+      ui.problemsOpen = false;
+      problemsEl.hidden = true;
+      toolbarEl.querySelector('.sm-status')?.classList.remove('active');
+    },
+    true,
+  );
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ui.problemsOpen) {
+      ui.problemsOpen = false;
+      refresh();
+    }
+  });
+}
+
+function sideWidth() {
+  const w = Number(globalThis.localStorage?.getItem(SIDE_KEY));
+  return Number.isFinite(w) && w >= SIDE_MIN ? Math.min(SIDE_MAX, w) : SIDE_DEFAULT;
+}
+
+/** The handle between the graph and the properties: drag to resize, double-click to reset. */
+function splitter() {
+  const el = h('div', { class: 'sm-split', title: t('Drag to resize · double-click to reset') });
+  const set = (w, keep) => {
+    const width = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
+    sideEl.style.width = `${width}px`;
+    if (keep) globalThis.localStorage?.setItem(SIDE_KEY, String(width));
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const x0 = e.clientX;
+    const w0 = sideEl.getBoundingClientRect().width;
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('active');
+    const move = (ev) => set(w0 - (ev.clientX - x0), false);
+    const up = (ev) => {
+      set(w0 - (ev.clientX - x0), true);
+      el.classList.remove('active');
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
+  el.addEventListener('dblclick', () => set(SIDE_DEFAULT, true));
+  return el;
 }
 
 function graphHandlers() {
@@ -442,7 +499,7 @@ function toolbar(app, list, m, layer, report) {
             'button',
             {
               type: 'button',
-              class: `sm-layer${i === ui.layer ? ' active' : ''}${i === ui.layer && app.sel?.machine?.kind === 'layer' ? ' selected' : ''}`,
+              class: `sm-layer${i === ui.layer ? ' active' : ''}`,
               role: 'tab',
               'aria-selected': String(i === ui.layer),
               title: t('Layer {name}', { name: l.name }),
@@ -988,10 +1045,10 @@ function transitionProps(app, m, layer, tr) {
   );
   const warn = !tr.conditions?.length && tr.exitTime === undefined ? hint(t('No condition and no exit time: it fires at once.'), { tone: 'warning' }) : null;
   return [
-    section(t('Conditions'), [conds.length ? conds : hint(t('All must hold. Several transitions between the same states act as “or”.')), addCond, warn], {
+    section(t('Transition'), fields(...rows), {
       actions: iconButton('trash-2', { size: 'sm', title: t('Delete transition'), onclick: () => removeSelection(app, m, layer, ui.sel) }),
     }),
-    section(t('Transition'), fields(...rows)),
+    section(t('Conditions'), [conds.length ? conds : hint(t('All must hold. Several transitions between the same states act as “or”.')), addCond, warn]),
     actionsSection(app, m, tr, false),
   ];
 }
@@ -1247,6 +1304,7 @@ function problemsSection(app, m, report) {
           const li = m.layers.findIndex((l) => l.name === f.layer);
           if (li >= 0) ui.layer = li;
           const tg = f.target;
+          ui.problemsOpen = false;
           selectItem(tg.kind === 'layer' ? null : tg.kind === 'transition' ? { kind: 'transition', index: tg.index } : { kind: tg.kind, name: tg.name });
           if (tg.kind === 'state' || tg.kind === 'transition') graph.reveal?.(ui.sel);
         },
@@ -1258,15 +1316,7 @@ function problemsSection(app, m, report) {
   if (list.length) body.push(...list.map((p) => h('div', { class: 'sm-problem sm-error' }, uiIcon('octagon-x', 'sm'), h('span', null, p))));
   else body.push(h('div', { class: 'sm-dim sm-ok' }, uiIcon('check', 'sm'), findings.length ? t('Ready to export; worth a look:') : t('Ready to export')));
   body.push(...findings.filter((f) => f.severity === 'warning').map(lintRow), ...findings.filter((f) => f.severity === 'info').map(lintRow));
-  const close = iconButton('x', {
-    size: 'sm',
-    title: t('Close'),
-    onclick: () => {
-      ui.problemsOpen = false;
-      refresh();
-    },
-  });
-  return section(list.length || findings.length ? report.title : t('Problems'), body, { id: 'sm-problems', actions: close });
+  return [h('div', { class: 'sm-pop-title' }, report.title), ...body];
 }
 
 /** What the graph marks for lint findings on `layer`. */
@@ -1326,16 +1376,20 @@ async function loadSession(app) {
   refresh();
 }
 
-function previewSection(app, m) {
-  if (!preview.on || preview.machine !== m.name) return null;
-  const status = h('div', { class: 'sm-live' });
+/** The debugger bar: transport, where the session is, what each layer does, and the log. */
+function previewBar(app, m) {
+  const on = preview.on && preview.machine === m.name;
+  if (!on) {
+    live = null;
+    return [];
+  }
+  const status = h('span', { class: 'sm-live' });
   const log = h('div', { class: 'sm-log' });
   live = { status, log, logCount: -1, values: '', cursor: h('span', { class: 'sm-dim sm-cursor' }) };
+  logEl.replaceChildren(h('div', { class: 'sm-pop-title' }, t('Log')), log);
   updateLive();
   const back = preview.cursor !== null;
-  const controls = h(
-    'div',
-    { class: 'sm-preview-controls' },
+  const items = [
     iconButton(preview.paused ? 'play' : 'pause', {
       size: 'sm',
       title: preview.paused ? (back ? t('Resume from here (drops what came after)') : t('Resume')) : t('Pause'),
@@ -1347,12 +1401,7 @@ function previewSection(app, m) {
     }),
     iconButton('step-back', { size: 'sm', title: t('Previous update'), disabled: !preview.frames || preview.cursor === 0, onclick: () => seek((preview.cursor ?? preview.frames) - 1) }),
     iconButton('step-forward', { size: 'sm', title: t('Next update'), disabled: !back || preview.cursor >= preview.frames, onclick: () => seek(preview.cursor + 1) }),
-    iconButton('skip-forward', {
-      size: 'sm',
-      title: t('Go to the end'),
-      disabled: !back,
-      onclick: () => seek(preview.frames),
-    }),
+    iconButton('skip-forward', { size: 'sm', title: t('Go to the end'), disabled: !back, onclick: () => seek(preview.frames) }),
     iconButton('rotate-ccw', {
       size: 'sm',
       title: t('Restart (a new session)'),
@@ -1368,13 +1417,27 @@ function previewSection(app, m) {
         preview.speed = v;
       },
     ),
+    h('span', { class: 'sm-sep' }),
+    live.cursor,
+    preview.error
+      ? h('span', { class: 'sm-problem sm-error sm-bar-text' }, uiIcon('triangle-alert', 'sm'), h('span', null, t('Not running: {problem}', { problem: preview.error[0] })))
+      : back
+        ? h('span', { class: 'sm-bar-text sm-dim' }, t('Looking back: set an input or resume to go on from here.'))
+        : status,
     h('span', { class: 'sm-grow' }),
+    iconButton('scroll-text', {
+      size: 'sm',
+      title: t('Log'),
+      active: ui.logOpen,
+      onclick: () => {
+        ui.logOpen = !ui.logOpen;
+        refresh();
+      },
+    }),
     iconButton('save', { size: 'sm', title: t('Save session…'), disabled: !preview.frames, onclick: () => saveSession(app) }),
     iconButton('folder-open', { size: 'sm', title: t('Load session…'), onclick: () => loadSession(app) }),
-  );
-  const err = preview.error ? h('div', { class: 'sm-problem' }, uiIcon('triangle-alert', 'sm'), h('span', null, t('Not running: {problem}', { problem: preview.error[0] }))) : null;
-  const note = back ? hint(t('Looking back: set an input or resume to go on from here.')) : null;
-  return section(t('Preview'), [controls, live.cursor, note, err, status, log], { id: 'sm-preview' });
+  ];
+  return items;
 }
 
 /** Updates the preview's status and log in place (every frame while it runs). */
@@ -1387,11 +1450,12 @@ function updateLive() {
       const what = tr ? `${tr.from} → ${tr.to} ${Math.round(tr.progress * 100)}%` : l.state;
       return `${l.name}: ${what}${l.weight < 1 ? ` (${Math.round(l.weight * 100)}%)` : ''}`;
     })
-    .join('\n');
+    .join('  ·  ');
   if (live.status.textContent !== text) live.status.textContent = text;
   const at = preview.cursor ?? preview.frames;
+  live.cursor.title = preview.frames ? t('update {n} of {count}', { n: at, count: preview.frames }) : '';
   const cursor = preview.frames
-    ? `${preview.timeAt(at).toFixed(2)} s · ${t('update {n} of {count}', { n: at, count: preview.frames })}${preview.full ? ` · ${t('recording full')}` : ''}`
+    ? `${preview.timeAt(at).toFixed(2)} s${preview.full ? ` · ${t('recording full')}` : ''}`
     : '';
   if (live.cursor.textContent !== cursor) live.cursor.textContent = cursor;
   // Looking back, the log ends at the moment shown.
@@ -1413,12 +1477,9 @@ export function render(app, el) {
   lastApp = app;
   lastEl = el;
   ensureRoot(app, el);
-  adopt(app);
   const { list, m, layer } = current(app);
   if (preview.on && !list.some((x) => x.name === preview.machine)) preview.stop();
   const report = m && layer ? problemReport(app, m) : null;
-  // Problems open by themselves when there is something to fix.
-  if (report && ui.problemsOpen === null) ui.problemsOpen = report.list.length + report.warnings > 0;
   toolbar(app, list, m, layer, report);
   showHistory(m);
   live = null;
@@ -1429,7 +1490,8 @@ export function render(app, el) {
   inputsEl.hidden = !m || !layer || !ui.inputsOpen;
   if (!m || !layer) {
     graph.show(null, '', null);
-    sideEl.hidden = false;
+    problemsEl.hidden = true;
+    logEl.hidden = true;
     sideEl.replaceChildren(
       h(
         'div',
@@ -1464,51 +1526,38 @@ export function render(app, el) {
     inputsEl.replaceChildren(...inputsSection(app, m));
     inputsEl.scrollTop = inputsScrolled;
   }
-  const side = [previewSection(app, m), ui.problemsOpen ? problemsSection(app, m, report) : null].filter(Boolean);
-  sideEl.hidden = !side.length;
-  sideEl.replaceChildren(...side);
+  debugBar.replaceChildren(...previewBar(app, m));
+  logEl.hidden = !live || !ui.logOpen;
+  problemsEl.hidden = !ui.problemsOpen;
+  if (ui.problemsOpen) problemsEl.replaceChildren(...problemsSection(app, m, report));
+  const props = propsColumn(app, m, layer);
+  sideEl.replaceChildren(...props);
   sideEl.scrollTop = scrolled;
-}
-
-/** The Inspector's title for each kind of machine selection. */
-const KIND_TITLES = { state: tn('State'), transition: tn('Transition'), group: tn('Group'), any: tn('Any state'), input: tn('Input'), layer: tn('Layer') };
-
-/**
- * The Inspector's view of a selection in a state machine (`app.sel.machine`): [title, content], or
- * null when what it names is gone (the Inspector then shows the project).
- */
-export function machineInspector(app, s) {
-  const m = app.doc.stateMachines?.machines?.find((x) => x?.name === s.machine);
-  const layer = Array.isArray(m?.layers) ? m.layers[s.layer] : null;
-  if (!m || !layer || !KIND_TITLES[s.kind]) return null;
-  lastApp ??= app;
-  ui.machine = m.name;
-  ui.layer = s.layer;
-  ui.sel = s.kind === 'layer' ? null : selPart(s);
-  pad = null;
-  const item = s.kind === 'layer' ? layer : selected(m, layer);
-  if (!item) return null;
-  let content;
-  if (s.kind === 'state') content = stateProps(app, m, layer, item);
-  else if (s.kind === 'transition') content = transitionProps(app, m, layer, item);
-  else if (s.kind === 'group') content = groupProps(app, m, layer, item);
-  else if (s.kind === 'input') content = [inputProps(app, m, item)];
-  else if (s.kind === 'any') content = [hint(t('Transitions from Any state can fire whatever state the layer is in.')), transitionsOut(app, layer, ANY)];
-  else content = layerProps(app, m, layer);
-  const el = h('div', { class: 'sm-inspector' }, h('div', { class: 'sm-where' }, uiIcon('workflow', 'sm'), h('span', null, m.layers.length > 1 && s.kind !== 'input' ? `${m.name} › ${layer.name}` : m.name)), content);
   // A double-click in the graph starts renaming.
   if (ui.focusName) {
     ui.focusName = false;
-    requestAnimationFrame(() => el.querySelector('input[type=text]')?.select());
+    sideEl.querySelector('input[type=text]')?.select();
   }
-  return [t(KIND_TITLES[s.kind]), el];
+}
+
+/** The properties column: what is selected, or the layer (and its machine) when nothing is. */
+function propsColumn(app, m, layer) {
+  pad = null;
+  const kind = ui.sel?.kind;
+  const item = selected(m, layer);
+  if (kind === 'state' && item) return stateProps(app, m, layer, item);
+  if (kind === 'transition' && item) return transitionProps(app, m, layer, item);
+  if (kind === 'group' && item) return groupProps(app, m, layer, item);
+  if (kind === 'input' && item) return [inputProps(app, m, item)];
+  if (kind === 'any') return [section(t('Any state'), hint(t('Transitions from Any state can fire whatever state the layer is in.'))), transitionsOut(app, layer, ANY)];
+  return layerProps(app, m, layer);
 }
 
 /** Shows the timeline under the graph while machine `m` is previewed, and redraws it when it changed. */
 function showHistory(m) {
   if (!history) return;
   const on = preview.on && !!m && preview.machine === m.name;
-  if (history.el.hidden === on) history.el.hidden = !on;
+  if (debugEl.hidden === on) debugEl.hidden = !on;
   if (on) history.update(preview, (m.layers ?? []).map((l) => l.name));
 }
 
