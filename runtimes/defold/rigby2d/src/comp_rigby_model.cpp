@@ -11,6 +11,10 @@
 //   rigby.set_skin(url, skin)            rigby.set_tint(url, vmath.vector4)
 //   rigby.bone(url, name) -> position (vector3, game object space), rotation (degrees) | nil
 //   rigby.on_event(url, callback | nil)  callback(self, event): every playback event
+//   rigby.use_state_machine(url, [name]) -> true | false   (play and stop go back to the tracks)
+//   rigby.set_input(url, input, value)   rigby.fire(url, trigger)   rigby.get_input(url, input)
+//   rigby.travel(url, layer, state)      rigby.set_state(url, layer, state, [duration])
+//   rigby.current_state(url, [layer]) -> state[, from, to, progress]
 //   go.get / go.set(url, "animation" | "skin" | "playback_rate")
 //
 // The editor previews the same component through pluginsrc/plugin.cpp, which shares the geometry
@@ -32,6 +36,7 @@
 #include <vector>
 
 #include <rigby_defold.h>
+#include <rigby_lua.h>
 #include "rigby2d_ddf.h"  // generated from commonsrc/rigby2d_ddf.proto
 
 namespace rigby_model {
@@ -175,6 +180,7 @@ struct Component {
     Matrix4 world;
     ModelResource* resource;
     rigby::ModelInstance* model;
+    rigby::StateMachine* machine;  // plays the model instead of its tracks when set
     std::vector<TrackCallback> track_callbacks;  // by track
     dmScript::LuaCallbackInfo* listener;
     std::vector<dmScript::LuaCallbackInfo*> retired;  // released after the current dispatch
@@ -224,8 +230,14 @@ static void SetTrackCallback(Component* c, size_t track, uint64_t entry, dmScrip
     c->track_callbacks[track].callback = cb;
 }
 
+static void DropMachine(Component* c) {
+    delete c->machine;
+    c->machine = 0;
+}
+
 static bool Play(Component* c, size_t track, const char* name, bool loop, double mix, bool queue, rigby::Opt<double> delay, dmScript::LuaCallbackInfo* cb) {
     const rigby::ModelData& d = Data(c);
+    if (!queue) DropMachine(c);
     rigby::Opt<uint64_t> id = queue ? c->model->state.add_animation(d.sk, track, name, loop, mix, delay) : c->model->state.set_animation(d.sk, track, name, loop, mix);
     if (!id.has) {
         if (cb) dmScript::DestroyCallback(cb);
@@ -281,6 +293,30 @@ static void Invoke(dmScript::LuaCallbackInfo* cb, const rigby::SkeletonData& sk,
     PushEvent(L, sk, e);
     dmScript::PCall(L, 2, 0);
     dmScript::TeardownCallback(cb);
+}
+
+static void InvokeMachine(dmScript::LuaCallbackInfo* cb, const rigby::MachineData& data, const rigby::MachineEvent& e) {
+    if (!dmScript::IsCallbackValid(cb)) return;
+    lua_State* L = dmScript::GetCallbackLuaContext(cb);
+    DM_LUA_STACK_CHECK(L, 0);
+    if (!dmScript::SetupCallback(cb)) return;
+    rigby_lua::push_machine_event(L, data, e);
+    dmScript::PCall(L, 2, 0);
+    dmScript::TeardownCallback(cb);
+}
+
+// Sends this frame's state machine events to the listener.
+static void DispatchMachineEvents(Component* c) {
+    std::vector<rigby::MachineEvent> events = c->machine->drain_events();
+    if (events.empty() || !c->listener) return;
+    std::shared_ptr<const rigby::MachineData> data = c->machine->data;  // a callback may drop the machine
+    c->dispatching++;
+    for (size_t i = 0; i < events.size() && c->listener; i++) InvokeMachine(c->listener, *data, events[i]);
+    c->dispatching--;
+    if (!c->dispatching) {
+        for (size_t i = 0; i < c->retired.size(); i++) dmScript::DestroyCallback(c->retired[i]);
+        c->retired.clear();
+    }
 }
 
 // Runs the callbacks for this frame's playback events: the track's (for its own entry) and the listener.
@@ -343,6 +379,7 @@ static dmGameObject::CreateResult Create(const dmGameObject::ComponentCreatePara
     c->world = Matrix4::identity();
     c->resource = resource;
     c->model = new rigby::ModelInstance(resource->data->sk);
+    c->machine = 0;
     c->listener = 0;
     c->vertex_start = c->vertex_count = 0;
     c->dispatching = 0;
@@ -369,6 +406,7 @@ static dmGameObject::CreateResult Destroy(const dmGameObject::ComponentDestroyPa
         if (c->track_callbacks[i].callback) dmScript::DestroyCallback(c->track_callbacks[i].callback);
     if (c->listener) dmScript::DestroyCallback(c->listener);
     for (size_t i = 0; i < c->retired.size(); i++) dmScript::DestroyCallback(c->retired[i]);
+    delete c->machine;
     delete c->model;
     delete c;
     world->components.Free(index, true);
@@ -388,6 +426,13 @@ static dmGameObject::UpdateResult LateUpdate(const dmGameObject::ComponentsUpdat
         Component* c = components[i];
         if (!c->enabled || !c->added_to_update) continue;
         c->world = dmGameObject::GetWorldMatrix(c->instance) * dmTransform::ToMatrix4(c->transform);
+        if (c->machine) {
+            // The model's playback rate scales the machine's time too.
+            c->machine->update(Data(c).sk, dt * c->model->state.speed);
+            c->machine->apply(Data(c).sk, c->model->pose);
+            DispatchMachineEvents(c);
+            continue;
+        }
         c->model->update(Data(c), dt);
         DispatchEvents(c);
     }
@@ -635,6 +680,7 @@ static int ScriptQueue(lua_State* L) { return PlayOrQueue(L, true); }
 static int ScriptStop(lua_State* L) {
     DM_LUA_STACK_CHECK(L, 0);
     Component* c = CheckComponent(L);
+    DropMachine(c);
     if (lua_isnoneornil(L, 2)) {
         c->model->state.stop();
         for (size_t i = 0; i < c->track_callbacks.size(); i++) SetTrackCallback(c, i, 0, 0);
@@ -679,6 +725,74 @@ static int ScriptBone(lua_State* L) {
     return 2;
 }
 
+static int ScriptUseStateMachine(lua_State* L) {
+    DM_LUA_STACK_CHECK(L, 1);
+    Component* c = CheckComponent(L);
+    rigby::StateMachine* m = new rigby::StateMachine();
+    std::string err;
+    if (!m->init(Data(c).sk, luaL_optstring(L, 2, ""), err)) {
+        dmLogWarning("rigby.use_state_machine: %s", err.c_str());
+        delete m;
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    DropMachine(c);
+    c->model->state.stop();
+    for (size_t i = 0; i < c->track_callbacks.size(); i++) SetTrackCallback(c, i, 0, 0);
+    c->machine = m;
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+static rigby::StateMachine* CheckMachine(lua_State* L, Component* c) {
+    if (!c->machine) luaL_error(L, "rigby: no state machine (call rigby.use_state_machine first)");
+    return c->machine;
+}
+
+static int ScriptSetInput(lua_State* L) {
+    DM_LUA_STACK_CHECK(L, 1);
+    Component* c = CheckComponent(L);
+    rigby::StateMachine* m = CheckMachine(L, c);
+    rigby::MachineValue v;
+    lua_pushboolean(L, rigby_lua::machine_value(L, 3, v) && m->set(luaL_checkstring(L, 2), v));
+    return 1;
+}
+
+static int ScriptGetInput(lua_State* L) {
+    Component* c = CheckComponent(L);
+    rigby::MachineValue v;
+    if (!CheckMachine(L, c)->get(luaL_checkstring(L, 2), v)) return 0;
+    rigby_lua::push_machine_value(L, v);
+    return 1;
+}
+
+static int ScriptFire(lua_State* L) {
+    DM_LUA_STACK_CHECK(L, 1);
+    Component* c = CheckComponent(L);
+    lua_pushboolean(L, CheckMachine(L, c)->fire(luaL_checkstring(L, 2)));
+    return 1;
+}
+
+static int ScriptTravel(lua_State* L) {
+    DM_LUA_STACK_CHECK(L, 1);
+    Component* c = CheckComponent(L);
+    lua_pushboolean(L, CheckMachine(L, c)->travel(luaL_checkstring(L, 2), luaL_checkstring(L, 3)));
+    return 1;
+}
+
+static int ScriptSetState(lua_State* L) {
+    DM_LUA_STACK_CHECK(L, 1);
+    Component* c = CheckComponent(L);
+    lua_pushboolean(L, CheckMachine(L, c)->set_state(Data(c).sk, luaL_checkstring(L, 2), luaL_checkstring(L, 3), luaL_optnumber(L, 4, 0.0)));
+    return 1;
+}
+
+static int ScriptCurrentState(lua_State* L) {
+    Component* c = CheckComponent(L);
+    rigby::StateMachine* m = CheckMachine(L, c);
+    return rigby_lua::push_current_state(L, *m, rigby_lua::layer_arg(L, 2, *m->data));
+}
+
 static int ScriptOnEvent(lua_State* L) {
     DM_LUA_STACK_CHECK(L, 0);
     Component* c = CheckComponent(L);
@@ -695,6 +809,13 @@ static const luaL_reg SCRIPT_FUNCTIONS[] = {
     {"set_tint", ScriptSetTint},
     {"bone", ScriptBone},
     {"on_event", ScriptOnEvent},
+    {"use_state_machine", ScriptUseStateMachine},
+    {"set_input", ScriptSetInput},
+    {"get_input", ScriptGetInput},
+    {"fire", ScriptFire},
+    {"travel", ScriptTravel},
+    {"set_state", ScriptSetState},
+    {"current_state", ScriptCurrentState},
     {0, 0},
 };
 

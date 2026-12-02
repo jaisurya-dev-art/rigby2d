@@ -189,9 +189,34 @@ function Player:set_tint(r, g, b, a)
 	self.skeleton:set_tint(r, g, b, a)
 end
 
+--- Lets state machine `name` (the skeleton's first when nil) play the skeleton instead of its
+-- tracks, until play, set_animation or stop. Returns true, or nil and the reason.
+function Player:use_state_machine(name)
+	local ok, err = self.skeleton:use_state_machine(name)
+	if not ok then
+		print("rigby2d: " .. tostring(err))
+	end
+	return ok, err
+end
+
+--- Sets a state machine input: a boolean, a number, an enum value's name, or a vector3 or
+-- { x = .., y = .. } for a 2D vector (true fires a trigger). False for an unknown input.
+function Player:set_input(name, value) return self.skeleton:set_input(name, value) end
+function Player:get_input(name) return self.skeleton:get_input(name) end
+--- Fires a trigger: it stays set until the end of the next update.
+function Player:fire(name) return self.skeleton:fire(name) end
+--- Walks a layer to `state` along the fewest transitions, as their conditions allow.
+function Player:travel(layer, state) return self.skeleton:travel(layer, state) end
+--- Switches a layer to `state` now, crossfading over `duration` seconds.
+function Player:set_state(layer, state, duration) return self.skeleton:set_state(layer, state, duration) end
+--- A layer's current state (the first layer when nil), and while a transition blends: from, to, progress.
+function Player:current_state(layer) return self.skeleton:current_state(layer) end
+function Player:state_machines() return self.data:state_machines() end
+
 --- Calls fn(event) for every playback event: event.kind is "start", "end", "complete" or "event"
 -- (an event key: name, time, int, float, string, audio, volume, balance); track and animation
--- name are always set.
+-- name are always set. With a state machine, kind is "state_enter", "state_exit",
+-- "transition_start", "transition_end" or "event", with layer and state (or from and to).
 function Player:on_event(fn)
 	table.insert(self.listeners, fn)
 end

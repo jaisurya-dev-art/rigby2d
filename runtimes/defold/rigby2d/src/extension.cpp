@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <rigby.h>
+#include <rigby_lua.h>
 
 // The rigbymodel component's script functions (comp_rigby_model.cpp).
 void rigby_model_register(lua_State* L);
@@ -51,6 +52,7 @@ struct Skeleton {
     int data_ref;  // keeps the data userdata alive
     rigby::Pose* pose;
     rigby::AnimationState* state;
+    rigby::StateMachine* machine;  // plays the skeleton instead of `state` when set
     Geometry* geo;
     double tint[4];
 };
@@ -154,6 +156,18 @@ int data_animations(lua_State* L) {
     return 1;
 }
 
+// data:state_machines() -> names
+int data_state_machines(lua_State* L) {
+    Data* d = check_data(L, 1);
+    std::vector<std::string> names = rigby::machine_names(d->sk);
+    lua_createtable(L, (int)names.size(), 0);
+    for (size_t i = 0; i < names.size(); i++) {
+        lua_pushstring(L, names[i].c_str());
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    return 1;
+}
+
 int data_events(lua_State* L) {
     Data* d = check_data(L, 1);
     push_names(L, d->sk.events.size(), event_name, d->sk);
@@ -219,6 +233,7 @@ int skeleton_gc(lua_State* L) {
     if (!s->pose) return 0;
     delete s->pose;
     delete s->state;
+    delete s->machine;
     delete s->geo;
     s->pose = 0;
     luaL_unref(L, LUA_REGISTRYINDEX, s->data_ref);
@@ -243,9 +258,15 @@ int push_entry(lua_State* L, const rigby::Opt<uint64_t>& id) {
     return 1;
 }
 
-// skeleton:set_animation(track, name, loop, mix) -> entry id | nil
+void drop_machine(Skeleton* s) {
+    delete s->machine;
+    s->machine = 0;
+}
+
+// skeleton:set_animation(track, name, loop, mix) -> entry id | nil. Leaves the state machine.
 int skeleton_set_animation(lua_State* L) {
     Skeleton* s = live_skeleton(L);
+    drop_machine(s);
     size_t track = check_track(L, 2);
     const char* name = luaL_checkstring(L, 3);
     bool looping = lua_toboolean(L, 4) != 0;
@@ -273,8 +294,83 @@ int skeleton_clear_track(lua_State* L) {
 }
 
 int skeleton_stop(lua_State* L) {
-    live_skeleton(L)->state->stop();
+    Skeleton* s = live_skeleton(L);
+    drop_machine(s);
+    s->state->stop();
     return 0;
+}
+
+// skeleton:use_state_machine([name]) -> true | nil, error. State machine `name` (the first when
+// omitted) plays the skeleton instead of the tracks until set_animation or stop.
+int skeleton_use_state_machine(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    rigby::StateMachine* m = new rigby::StateMachine();
+    std::string err;
+    if (!m->init(s->data->sk, luaL_optstring(L, 2, ""), err)) {
+        delete m;
+        lua_pushnil(L);
+        lua_pushstring(L, err.c_str());
+        return 2;
+    }
+    drop_machine(s);
+    s->state->stop();
+    s->machine = m;
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+rigby::StateMachine* check_machine(lua_State* L, Skeleton* s) {
+    if (!s->machine) luaL_error(L, "rigby: no state machine (call use_state_machine first)");
+    return s->machine;
+}
+
+// skeleton:set_input(name, value) -> true | false. value: a boolean, a number, an enum value's
+// name, or a vector3 / { x, y } for a 2D vector; true fires a trigger.
+int skeleton_set_input(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    rigby::StateMachine* m = check_machine(L, s);
+    rigby::MachineValue v;
+    bool ok = rigby_lua::machine_value(L, 3, v) && m->set(luaL_checkstring(L, 2), v);
+    lua_pushboolean(L, ok);
+    return 1;
+}
+
+// skeleton:get_input(name) -> value | nil
+int skeleton_get_input(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    rigby::MachineValue v;
+    if (!check_machine(L, s)->get(luaL_checkstring(L, 2), v)) return 0;
+    rigby_lua::push_machine_value(L, v);
+    return 1;
+}
+
+// skeleton:fire(trigger) -> true | false
+int skeleton_fire(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    lua_pushboolean(L, check_machine(L, s)->fire(luaL_checkstring(L, 2)));
+    return 1;
+}
+
+// skeleton:travel(layer, state) -> true | false. Walks the fewest transitions to `state`.
+int skeleton_travel(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    lua_pushboolean(L, check_machine(L, s)->travel(luaL_checkstring(L, 2), luaL_checkstring(L, 3)));
+    return 1;
+}
+
+// skeleton:set_state(layer, state, [duration]) -> true | false. Jumps to `state`, crossfading.
+int skeleton_set_state(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    bool ok = check_machine(L, s)->set_state(s->data->sk, luaL_checkstring(L, 2), luaL_checkstring(L, 3), luaL_optnumber(L, 4, 0.0));
+    lua_pushboolean(L, ok);
+    return 1;
+}
+
+// skeleton:current_state([layer]) -> state[, from, to, progress] | nil
+int skeleton_current_state(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    rigby::StateMachine* m = check_machine(L, s);
+    return rigby_lua::push_current_state(L, *m, rigby_lua::layer_arg(L, 2, *m->data));
 }
 
 // skeleton:current(track) -> animation name, time | nil
@@ -343,10 +439,24 @@ const char* kind_name(rigby::StateEventKind kind) {
 
 // skeleton:update(dt) -> events | nil. Advances playback and poses the skeleton. Each event is
 // { kind = "start" | "end" | "complete" | "event", track, animation, entry } plus, for "event",
-// name, time, int, float, string, audio, volume, balance.
+// name, time, int, float, string, audio, volume, balance. With a state machine: { kind =
+// "state_enter" | "state_exit" | "transition_start" | "transition_end" | "event", layer, state
+// or from and to } plus the same fields for "event".
 int skeleton_update(lua_State* L) {
     Skeleton* s = live_skeleton(L);
     const rigby::SkeletonData& sk = s->data->sk;
+    if (s->machine) {
+        s->machine->update(sk, luaL_checknumber(L, 2));
+        s->machine->apply(sk, *s->pose);
+        std::vector<rigby::MachineEvent> events = s->machine->drain_events();
+        if (events.empty()) return 0;
+        lua_createtable(L, (int)events.size(), 0);
+        for (size_t i = 0; i < events.size(); i++) {
+            rigby_lua::push_machine_event(L, *s->machine->data, events[i]);
+            lua_rawseti(L, -2, (int)i + 1);
+        }
+        return 1;
+    }
     s->state->update(sk, luaL_checknumber(L, 2));
     s->state->apply(sk, *s->pose);
     std::vector<rigby::StateEvent> events = s->state->drain_events();
@@ -365,29 +475,7 @@ int skeleton_update(lua_State* L) {
         }
         lua_pushnumber(L, (lua_Number)e.entry);
         lua_setfield(L, -2, "entry");
-        if (e.kind == rigby::EventKeyed) {
-            const rigby::Event& ev = e.event;
-            lua_pushstring(L, ev.name.c_str());
-            lua_setfield(L, -2, "name");
-            lua_pushnumber(L, ev.time);
-            lua_setfield(L, -2, "time");
-            lua_pushnumber(L, (lua_Number)ev.int_value);
-            lua_setfield(L, -2, "int");
-            lua_pushnumber(L, ev.float_value);
-            lua_setfield(L, -2, "float");
-            if (ev.string.has) {
-                lua_pushstring(L, ev.string.value.c_str());
-                lua_setfield(L, -2, "string");
-            }
-            if (ev.audio.has) {
-                lua_pushstring(L, ev.audio.value.c_str());
-                lua_setfield(L, -2, "audio");
-            }
-            lua_pushnumber(L, ev.volume);
-            lua_setfield(L, -2, "volume");
-            lua_pushnumber(L, ev.balance);
-            lua_setfield(L, -2, "balance");
-        }
+        if (e.kind == rigby::EventKeyed) rigby_lua::set_event_fields(L, e.event);
         lua_rawseti(L, -2, (int)i + 1);
     }
     return 1;
@@ -846,6 +934,7 @@ const luaL_reg data_methods[] = {
     {"skins", data_skins},
     {"animations", data_animations},
     {"events", data_events},
+    {"state_machines", data_state_machines},
     {"duration", data_duration},
     {"pages", data_pages},
     {0, 0},
@@ -857,6 +946,13 @@ const luaL_reg skeleton_methods[] = {
     {"clear_track", skeleton_clear_track},
     {"stop", skeleton_stop},
     {"current", skeleton_current},
+    {"use_state_machine", skeleton_use_state_machine},
+    {"set_input", skeleton_set_input},
+    {"get_input", skeleton_get_input},
+    {"fire", skeleton_fire},
+    {"travel", skeleton_travel},
+    {"set_state", skeleton_set_state},
+    {"current_state", skeleton_current_state},
     {"set_track_alpha", skeleton_set_track_alpha},
     {"set_track_time_scale", skeleton_set_track_time_scale},
     {"set_speed", skeleton_set_speed},

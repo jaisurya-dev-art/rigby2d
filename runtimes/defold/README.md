@@ -91,6 +91,11 @@ end
 | `rigby.set_tint(url, vmath.vector4(r, g, b, a))` | Multiplies every color. |
 | `rigby.bone(url, name)` | A bone's position (`vmath.vector3`, in the game object's space) and rotation in degrees, to attach things to it. |
 | `rigby.on_event(url, callback)` | `callback(self, event)` for every playback event; nil removes it. |
+| `rigby.use_state_machine(url, [name])` | Lets a state machine of the skeleton (the first when no name) play the model instead of its tracks, until `rigby.play` or `rigby.stop`. Its events reach `on_event` with `kind` `"state_enter"`, `"state_exit"` (`layer`, `state`), `"transition_start"`, `"transition_end"` (`layer`, `from`, `to`) or `"event"` (an event key, with `layer` and `state`). |
+| `rigby.set_input(url, input, value)` | Sets an input: a boolean, a number, an enum value's name, or a `vmath.vector3` / `{ x = .., y = .. }` for a 2D input. Returns false for an unknown input or a value of the wrong kind. `rigby.get_input(url, input)` reads one. |
+| `rigby.fire(url, trigger)` | Fires a trigger: set until the end of the next update. |
+| `rigby.travel(url, layer, state)`, `rigby.set_state(url, layer, state, [duration])` | Walks a layer to a state along its transitions, or switches it now with a crossfade. |
+| `rigby.current_state(url, [layer])` | The layer's state, and while a transition blends: from, to and progress. |
 | `go.get` / `go.set(url, "animation" | "skin" | "playback_rate")` | The animation on track 0 and the skin (hashes), and the playback speed. Setting `animation` plays it looping. |
 
 Events are tables with `kind` (`"start"`, `"end"`, `"complete"` or `"event"`), `track`,
@@ -153,6 +158,9 @@ object's z.
 | `player:bone(name)` | A bone's `x, y, rotation, scale_x, scale_y` in the game object's space, to attach things to it. |
 | `player:set_bone(name, x, y)` | Moves a bone for this frame (aiming, dragging): `update(dt, true)`, then `set_bone`, then `draw()`. |
 | `player:animations()`, `skins()`, `bones()`, `events()`, `duration(name)` | What the skeleton has. |
+| `player:use_state_machine(name)` | A state machine plays the skeleton instead of its tracks (until `play` or `stop`); `player:state_machines()` lists them. `on_event` gets its events, as for the model component. |
+| `player:set_input(name, value)`, `player:fire(trigger)`, `player:get_input(name)` | Drive it. |
+| `player:travel(layer, state)`, `player:set_state(layer, state, duration)`, `player:current_state(layer)` | Move a layer to a state, or read where it is. |
 | `player:delete()` | Removes the pieces and releases resources. |
 
 ### Scenes
