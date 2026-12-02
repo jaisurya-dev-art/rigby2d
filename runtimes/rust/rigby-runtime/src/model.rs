@@ -444,6 +444,14 @@ pub struct Animation {
     pub constraints: Vec<ConstraintTimeline>,
     /// True when the file has transform, path, physics or slider keys (gates their sampling).
     pub has_constraint_keys: bool,
+    /// Timeline markers (stored in the state machine block), for sync markers.
+    pub markers: Vec<Marker>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Marker {
+    pub time: f64,
+    pub name: String,
 }
 
 // ---- skeleton -----------------------------------------------------------------------------------
@@ -463,6 +471,8 @@ pub struct SkeletonData {
     pub name_ids: HashMap<String, NameId>,
     /// Format warnings found while reading.
     pub warnings: Vec<String>,
+    /// The `stateMachines` block, as stored (see `machine::compile_machine`), without `markers`.
+    pub state_machines: Option<crate::json::Json>,
 }
 
 impl SkeletonData {

@@ -42,14 +42,15 @@ pub(crate) fn unsupported<T>(what: impl std::fmt::Display) -> Result<T, LoadErro
     Err(LoadError(format!("{what} is not supported in .skel files yet; use skeleton JSON for this skeleton")))
 }
 
-/// Checks the Rigby extension blocks after the skeleton data (docs/state-machines-format.md:
-/// "RGBY", a kind byte, a varint length, the payload) and skips them. State machines (kind 1) are
-/// not played by this runtime yet. Anything else after the data is an error, as before.
-pub(crate) fn skip_blocks(bytes: &[u8], mut p: usize) -> Result<(), LoadError> {
+/// Reads the Rigby extension blocks after the skeleton data (docs/state-machines-format.md:
+/// "RGBY", a kind byte, a varint length, the payload) into the skeleton JSON `out`: kind 1 is the
+/// state machine block. Unknown kinds are skipped; anything else after the data is an error.
+pub(crate) fn read_blocks(bytes: &[u8], mut p: usize, out: &mut Json) -> Result<(), LoadError> {
     while p < bytes.len() {
         if bytes.len() - p < 5 || &bytes[p..p + 4] != b"RGBY" {
             return Err(LoadError(format!("unexpected data after the animations ({} bytes)", bytes.len() - p)));
         }
+        let kind = bytes[p + 4];
         p += 5;
         let (mut length, mut shift) = (0u32, 0u32);
         loop {
@@ -64,6 +65,11 @@ pub(crate) fn skip_blocks(bytes: &[u8], mut p: usize) -> Result<(), LoadError> {
         let length = length as usize;
         if bytes.len() - p < length {
             return bad("unexpected end of .skel data");
+        }
+        if kind == 1 {
+            let text = std::str::from_utf8(&bytes[p..p + length]).map_err(|_| LoadError("invalid state machine block in .skel data".into()))?;
+            let value = Json::parse(text).map_err(|e| LoadError(format!("invalid state machine block in .skel data: {e}")))?;
+            out.set("stateMachines", value);
         }
         p += length;
     }
@@ -434,7 +440,7 @@ pub fn read_skeleton_binary(bytes: &[u8]) -> Result<Json, LoadError> {
         let Some(n) = animation_names.get(i) else { return bad("invalid animation index in .skel data") };
         c.set("animation", s(n));
     }
-    skip_blocks(bytes, r.p)?;
+    read_blocks(bytes, r.p, &mut out)?;
     out.set("bones", Json::Arr(bones));
     out.set("slots", Json::Arr(slots));
     if !constraints.is_empty() {

@@ -4,6 +4,8 @@
 //! in, and more can be given with the `RIGBY_GOLDEN_DIR` environment variable.
 
 use rigby_runtime::json::Json;
+use rigby_runtime::machine::{MachineEvent, StateMachine, Value};
+use rigby_runtime::reader::read_skeleton_json;
 use rigby_runtime::scene::{load_scene, scene_draw_list};
 use rigby_runtime::{load_skeleton, AnimationState, Pose, SkeletonData, StateEventKind};
 use std::path::{Path, PathBuf};
@@ -170,8 +172,8 @@ fn matches_the_javascript_runtime() {
     let mut failures = Vec::new();
     for file in files {
         let golden = Json::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        if golden.has("scene") {
-            continue; // see scenes_match_the_javascript_runtime
+        if golden.has("scene") || golden.has("machine") {
+            continue; // see scenes_match_the_javascript_runtime and machines_match_the_javascript_runtime
         }
         let label = golden.str_or("label", "?").to_string();
         let source = root.join(golden.str_or("file", ""));
@@ -336,4 +338,174 @@ fn skel_extension_blocks_are_skipped() {
         short.extend_from_slice(b"RGBY\x01\x10{");
         assert!(load_skeleton(&short).is_err(), "{file}: a cut block must fail");
     }
+}
+
+fn base64(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let (mut acc, mut bits) = (0u32, 0);
+    for c in text.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        } as u32;
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    out
+}
+
+/// Replays machine.mjs's script, comparing every frame with `frames`.
+fn replay_machine(sk: &SkeletonData, golden: &Json, frames: &[Json], label: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut machine = match StateMachine::new(sk, golden.get("machine").as_str()) {
+        Ok(m) => m,
+        Err(e) => return vec![format!("{label}: {e}")],
+    };
+    let data = machine.data.clone();
+    let mut pose = Pose::new(sk);
+    let dt = golden.num("dt", DT);
+    let (mut world_worst, mut pos_worst, mut color_worst) = (0.0f64, 0.0f64, 0.0f64);
+    let mut world_at = String::new();
+    for (f, expected) in frames.iter().enumerate() {
+        for op in golden.get("script").as_array() {
+            let op = op.as_array();
+            if op[0].as_f64() != Some(f as f64) {
+                continue;
+            }
+            let name = op[2].as_str().unwrap_or("");
+            let ok = match op[1].as_str().unwrap_or("") {
+                "set" => {
+                    let value = match &op[3] {
+                        Json::Bool(b) => Value::Bool(*b),
+                        Json::Num(n) => Value::Number(*n),
+                        Json::Str(s) => Value::Enum(s.clone()),
+                        Json::Arr(a) => Value::Vector([a[0].as_f64().unwrap(), a[1].as_f64().unwrap()]),
+                        _ => panic!("bad value"),
+                    };
+                    machine.set(name, value)
+                }
+                "fire" => machine.fire(name),
+                "travel" => machine.travel(name, op[3].as_str().unwrap_or("")),
+                _ => machine.set_state(sk, name, op[3].as_str().unwrap_or(""), op[4].as_f64().unwrap_or(0.0)),
+            };
+            if !ok {
+                problems.push(format!("{label}: script op failed at frame {f}"));
+            }
+        }
+        machine.update(sk, golden.get("steps").get(&f.to_string()).as_f64().unwrap_or(dt));
+        machine.apply(sk, &mut pose);
+        let at = format!("{label} frame {f}");
+        let log: Vec<String> = machine
+            .drain_events()
+            .into_iter()
+            .map(|e| {
+                let layer = |l: usize| &data.layers[l];
+                match e {
+                    MachineEvent::StateEnter { layer: l, state } => format!("enter {}/{}", layer(l).name, layer(l).states[state].name),
+                    MachineEvent::StateExit { layer: l, state } => format!("exit {}/{}", layer(l).name, layer(l).states[state].name),
+                    MachineEvent::TransitionStart { layer: l, from, to } => format!("start {} {}>{}", layer(l).name, layer(l).states[from].name, layer(l).states[to].name),
+                    MachineEvent::TransitionEnd { layer: l, from, to } => format!("end {} {}>{}", layer(l).name, layer(l).states[from].name, layer(l).states[to].name),
+                    MachineEvent::Event { layer: l, state, event } => format!(
+                        "event {}/{} {} {} {} {} {}",
+                        layer(l).name,
+                        layer(l).states[state].name,
+                        event.name,
+                        event.int,
+                        js_number(event.float),
+                        event.string.unwrap_or_default(),
+                        event.loop_index
+                    ),
+                }
+            })
+            .collect();
+        let expected_log: Vec<String> = expected.get("log").as_array().iter().map(|v| v.as_str().unwrap_or("").to_string()).collect();
+        if log != expected_log {
+            problems.push(format!("{at}: callbacks {log:?}, expected {expected_log:?}"));
+        }
+        for (l, want) in expected.get("states").as_array().iter().enumerate() {
+            let want = want.as_str().unwrap_or("");
+            let parts: Vec<&str> = want.split(' ').collect();
+            let state = machine.current_state(l).unwrap_or("");
+            let ok = match machine.transition_of(l) {
+                None => parts.len() == 1 && parts[0] == state,
+                Some((from, to, p)) => parts.len() == 3 && parts[0] == state && parts[1] == format!("{from}>{to}") && (parts[2].parse::<f64>().unwrap_or(f64::NAN) - p).abs() < 1e-9,
+            };
+            if !ok {
+                problems.push(format!("{at}: layer {l} is '{state}' {:?}, expected '{want}'", machine.transition_of(l)));
+            }
+        }
+        let world: Vec<f64> = expected.get("world").as_array().iter().map(|v| v.as_f64().unwrap_or(f64::NAN)).collect();
+        for (b, m) in pose.world.iter().enumerate() {
+            for (k, v) in [m.a, m.b, m.c, m.d, m.tx, m.ty].into_iter().enumerate() {
+                let e = close(v, world[b * 6 + k], 1.0);
+                if e > world_worst {
+                    world_worst = e;
+                    world_at = format!("{at}, bone {} value {k}: rust {v} js {}", sk.bones[b].name, world[b * 6 + k]);
+                }
+            }
+        }
+        let order: Vec<usize> = expected.get("drawOrder").as_array().iter().map(|v| v.as_f64().unwrap() as usize).collect();
+        if order != pose.draw_order {
+            problems.push(format!("{at}: draw order {:?}, expected {order:?}", pose.draw_order));
+        }
+        let quads = pose.quads(sk);
+        let expected_quads = expected.get("quads").as_array();
+        if quads.len() != expected_quads.len() {
+            problems.push(format!("{at}: {} drawables, expected {}", quads.len(), expected_quads.len()));
+            continue;
+        }
+        for (q, e) in quads.iter().zip(expected_quads) {
+            if q.slot != e.num("slot", -1.0) as usize || sk.name(q.image) != e.str_or("image", "") {
+                problems.push(format!("{at}: slot {} shows '{}', expected '{}'", sk.slots[q.slot].name, sk.name(q.image), e.str_or("image", "")));
+                continue;
+            }
+            for (k, v) in q.positions.iter().enumerate() {
+                pos_worst = pos_worst.max(close(*v, e.get("positions").as_array()[k].as_f64().unwrap_or(f64::NAN), 1.0));
+            }
+            for (k, v) in q.color.iter().enumerate() {
+                color_worst = color_worst.max(close(*v, e.get("color").as_array()[k].as_f64().unwrap_or(f64::NAN), 1.0));
+            }
+        }
+    }
+    println!("{label}: max relative error world {world_worst:.2e}, positions {pos_worst:.2e}, color {color_worst:.2e}");
+    if world_worst > 1e-9 {
+        problems.push(format!("{label}: world error {world_worst:.2e} at {world_at}"));
+    }
+    if pos_worst > 1e-9 || color_worst > 1e-9 {
+        problems.push(format!("{label}: drawable error positions {pos_worst:.2e}, color {color_worst:.2e}"));
+    }
+    problems
+}
+
+#[test]
+fn machines_match_the_javascript_runtime() {
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for file in golden_files() {
+        let golden = Json::parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        if !golden.has("machine") {
+            continue;
+        }
+        checked += 1;
+        let label = file.file_name().unwrap().to_string_lossy().to_string();
+        match read_skeleton_json(golden.get("skeleton")) {
+            Ok(sk) => failures.extend(replay_machine(&sk, &golden, golden.get("frames").as_array(), &format!("{label} (json)"))),
+            Err(e) => failures.push(format!("{label}: load failed: {e}")),
+        }
+        match load_skeleton(&base64(golden.str_or("skel", ""))) {
+            Ok(sk) => failures.extend(replay_machine(&sk, &golden, golden.get("skelFrames").as_array(), &format!("{label} (skel)"))),
+            Err(e) => failures.push(format!("{label}: .skel load failed: {e}")),
+        }
+    }
+    assert!(checked > 0, "no machine golden files");
+    let shown: Vec<String> = failures.iter().take(12).cloned().collect();
+    assert!(failures.is_empty(), "\n{}\n({} problems)", shown.join("\n"), failures.len());
 }

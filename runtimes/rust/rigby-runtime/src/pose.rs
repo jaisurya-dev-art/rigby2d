@@ -211,6 +211,13 @@ impl Pose {
         self.apply_animation(sk, a, time, alpha, false);
     }
 
+    /// Applies animation `anim` at `time`, blended by `alpha`; with `add`, bone keys and mesh deform
+    /// add their change from the setup pose (state machine additive layers).
+    pub fn apply_mode(&mut self, sk: &SkeletonData, anim: usize, time: f64, alpha: f64, add: bool) {
+        let Some(a) = sk.animations.get(anim) else { return };
+        self.apply_animation(sk, a, time, alpha, add);
+    }
+
     /// Applies `anim` at `time`, blended by `alpha`. With `add` (additive slider constraints), bone
     /// keys and mesh deform add their change from the setup pose, times `alpha`, to the current pose
     /// instead of replacing it; other keys replace as usual.

@@ -17,12 +17,15 @@
 pub mod atlas;
 pub mod binary;
 mod binary42;
+pub mod blend2d;
 pub mod clipping;
 pub mod curve;
 pub mod json;
+pub mod machine;
 pub mod math;
 pub mod model;
 pub mod pose;
+pub mod posemix;
 pub mod reader;
 pub mod render;
 pub mod scene;
@@ -30,6 +33,7 @@ pub mod state;
 
 pub use atlas::Atlas;
 pub use model::SkeletonData;
+pub use machine::{MachineEvent, StateMachine};
 pub use pose::Pose;
 pub use reader::LoadError;
 pub use render::{Batch, RegionLookup, RenderOutput};

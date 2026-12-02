@@ -250,7 +250,7 @@ pub(crate) fn read_skeleton_42(r: &mut Reader, mut out: Json, nonessential: bool
         let anim = read_animation_42(r, &bones, &ik)?;
         animations.set(&name, anim);
     }
-    crate::binary::skip_blocks(&r.b[..len], r.p)?;
+    crate::binary::read_blocks(&r.b[..len], r.p, &mut out)?;
     out.set("bones", Json::Arr(bones));
     out.set("slots", Json::Arr(slots));
     for (key, list) in [("ik", ik), ("transform", transform), ("path", path)] {

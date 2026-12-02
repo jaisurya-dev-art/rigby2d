@@ -309,8 +309,31 @@ pub fn read_skeleton_json(obj: &Json) -> Result<SkeletonData, LoadError> {
         let anim = read_animation(&mut sk, &ctx, &ik_index, name, a)?;
         sk.animations.push(anim);
     }
+    read_state_machines(&mut sk, obj.get("stateMachines"));
     validate(&sk)?;
     Ok(sk)
+}
+
+/// Keeps the state machine block; its `markers` become the animations' markers.
+fn read_state_machines(sk: &mut SkeletonData, value: &Json) {
+    if !value.is_object() {
+        return;
+    }
+    let mut sm = value.clone();
+    if let Some(markers) = sm.remove("markers") {
+        for anim in sk.animations.iter_mut() {
+            let list = markers.get(&anim.name);
+            if !list.is_array() || !anim.markers.is_empty() {
+                continue;
+            }
+            anim.markers = list
+                .as_array()
+                .iter()
+                .filter_map(|m| m.get("time").as_f64().filter(|t| t.is_finite()).map(|time| crate::model::Marker { time, name: m.get("name").as_str().unwrap_or("").to_string() }))
+                .collect();
+        }
+    }
+    sk.state_machines = Some(sm);
 }
 
 fn validate(sk: &SkeletonData) -> Result<(), LoadError> {
