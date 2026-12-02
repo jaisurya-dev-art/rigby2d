@@ -11,6 +11,9 @@
 #     n "Hi! I'm Nila."                           # her mouth follows the words (and her voice)
 #     show nila wave happy                        # crossfades to waving, with a happy face
 #
+#     image hero = Rigby("images/hero", state_machine="hero")   # played by a state machine
+#     $ rigby.set_input("hero", "mood", "happy")
+#
 # See README.md for the guide.
 
 init -1500 python in rigby:
@@ -203,6 +206,8 @@ init -1500 python in rigby:
             self.sk = common.sk
             self.pose = _core.Pose(self.sk)
             self.state = _core.AnimationState(self.sk)
+            # The state machine playing the character instead of the tracks, or None.
+            self.machine = _core.StateMachine(self.sk, owner.state_machine) if owner.state_machine else None
             self.output = _core.RenderOutput()
             self.owner = None
             self.frame_time = None
@@ -482,14 +487,23 @@ init -1500 python in rigby:
                     self._fade(TRACK_TALK, 0.0, 1.0, 0.1)
                 elif viseme is None and talking is not None and TRACK_TALK not in self.fades:
                     self._fade(TRACK_TALK, None, 0.0, 0.15)
-            self.state.update(dt)
+            machine = self.machine
+            if machine is not None:
+                machine.update(dt * d.speed)
+            else:
+                self.state.update(dt)
             looking = self._apply_gaze(d, dt)
             if d.update_function is not None:
                 d.update_function(self, now)
             if d.physics is False:
                 self.pose.reset_physics()
                 self.state.physics_delta = 0.0
-            self.state.apply(self.pose)
+                if machine is not None:
+                    machine.physics_delta = 0.0
+            if machine is not None:
+                machine.apply(self.pose)
+            else:
+                self.state.apply(self.pose)
             if looking and self.common.pupils:
                 self._apply_pupils()
             self._apply_blink(d, now)
@@ -500,6 +514,10 @@ init -1500 python in rigby:
             for e in self.state.drain_events():
                 if e.kind == _core.EVENT:
                     d.on_animation_event(self, e.event)
+            if machine is not None:
+                for e in machine.drain_events():
+                    if e.kind == _MACHINE_EVENT:
+                        d.on_animation_event(self, e.event)
 
         def geometry(self, d):
             return self.output.build(self.pose, self.common.lookup, d.tint, d.transform)
@@ -593,6 +611,10 @@ init -1500 python in rigby:
             A function called with (tag, event) for every event key that plays.
         `event_sounds`
             Play the audio file of events that have one, on `sound_channel`.
+        `state_machine`
+            The name of a state machine of the skeleton that plays the character instead of the
+            motion, expression and overlay animations; drive it with rigby.set_input and
+            rigby.fire. Lip-sync mouth shapes, blinks and gaze still apply on top.
         """
 
         _duplicatable = True
@@ -601,12 +623,14 @@ init -1500 python in rigby:
         # Set by render: skeleton units to pixels (sx, ox, sy, oy), and the size in pixels.
         transform = None
         size = None
+        # Saves made before state machines have no such field.
+        state_machine = None
 
         def __init__(self, filename, zoom=None, height=1.0, animation=None, expressions=(), overlays=(), mix=0.25,
                      loop=True, speed=1.0, skin=None, lipsync=True, blink=True, look=None, physics=True, mouth=None,
                      visemes=None, talk=None, tint=(1.0, 1.0, 1.0, 1.0), atlas=None, on_event=None, event_sounds=False,
                      sound_channel="sound", sound_prefix="", once=(), update_function=None, flatten=False, motions=None, expression=None,
-                     used_overlays=None, sustain=False, **properties):
+                     used_overlays=None, sustain=False, state_machine=None, **properties):
             super(Rigby, self).__init__(**properties)
             self.filename = expand_filename(filename)
             self.atlas = atlas
@@ -638,6 +662,7 @@ init -1500 python in rigby:
             self.expression = expression
             self.overlays = used_overlays
             self.sustain = sustain
+            self.state_machine = state_machine
             self.properties = properties
             common = self.common
             for name in self.expressions + self.overlay_names + self.once + ((animation,) if animation else ()) + ((talk,) if talk else ()):
@@ -718,7 +743,8 @@ init -1500 python in rigby:
                        talk=self.talk_name, tint=self.tint, atlas=self.atlas, on_event=self.on_event, event_sounds=self.event_sounds,
                        sound_channel=self.sound_channel, sound_prefix=self.sound_prefix, once=self.once,
                        update_function=self.update_function, flatten=self.flatten, motions=used_motions,
-                       expression=expression, used_overlays=used_overlays, sustain=sustain, **self.properties)
+                       expression=expression, used_overlays=used_overlays, sustain=sustain,
+                       state_machine=self.state_machine, **self.properties)
             rv._duplicatable = False
             return rv
 
@@ -916,8 +942,10 @@ init -1500 python in rigby:
         return rts
 
     def play(tag, animation, track=0, loop=True, mix=0.25, layer=None):
-        """Plays `animation` on `track` of the Rigby image `tag` now, crossfading over `mix` seconds."""
+        """Plays `animation` on `track` of the Rigby image `tag` now, crossfading over `mix` seconds.
+        A state machine playing the image stops."""
         for rt in _runtimes_or_error(tag, layer):
+            rt.machine = None
             if rt.state.set_animation(track, animation, loop, mix) is None:
                 raise Exception("{} has no animation {!r}.".format(rt.common.filename, animation))
             if track == 0:
@@ -965,6 +993,63 @@ init -1500 python in rigby:
             sx, ox, sy, oy = d.transform
             return (m[4] * sx + ox, m[5] * sy + oy)
         return None
+
+    # ---- state machines -------------------------------------------------------------------------
+
+    from rigby2d.statemachine import MACHINE_EVENT as _MACHINE_EVENT
+
+    def _machines_or_error(tag, layer=None):
+        rts = [rt for rt in _runtimes_or_error(tag, layer) if rt.machine is not None]
+        if not rts:
+            raise Exception("No state machine plays the Rigby2D image {!r} (Rigby(..., state_machine=...) or rigby.use_state_machine).".format(tag))
+        return rts
+
+    def use_state_machine(tag, name=None, layer=None):
+        """Lets state machine `name` (the skeleton's first when None) play `tag` instead of its
+        animations, until rigby.play."""
+        for rt in _runtimes_or_error(tag, layer):
+            rt.machine = _core.StateMachine(rt.sk, name)
+
+    def state_machines(tag, layer=None):
+        """The names of the state machines of `tag`'s skeleton."""
+        for rt in _runtimes_or_error(tag, layer):
+            return _core.machine_names(rt.sk)
+
+    def set_input(tag, name, value, layer=None):
+        """Sets a state machine input of `tag`: True / False, a number, an enum value's name, or an
+        (x, y) pair (True fires a trigger)."""
+        for rt in _machines_or_error(tag, layer):
+            if not rt.machine.set(name, value):
+                raise Exception("{}: cannot set input {!r} to {!r}.".format(rt.common.filename, name, value))
+
+    def get_input(tag, name, layer=None):
+        for rt in _machines_or_error(tag, layer):
+            return rt.machine.get(name)
+
+    def fire(tag, trigger, layer=None):
+        """Fires a trigger of `tag`'s state machine: set until the end of its next update."""
+        for rt in _machines_or_error(tag, layer):
+            if not rt.machine.fire(trigger):
+                raise Exception("{}: no trigger {!r}.".format(rt.common.filename, trigger))
+
+    def travel(tag, machine_layer, state, layer=None):
+        """Walks `machine_layer` of `tag`'s state machine to `state` along the fewest transitions."""
+        for rt in _machines_or_error(tag, layer):
+            if not rt.machine.travel(machine_layer, state):
+                raise Exception("{}: no way to {!r} on layer {!r}.".format(rt.common.filename, state, machine_layer))
+
+    def set_state(tag, machine_layer, state, duration=0.0, layer=None):
+        """Switches `machine_layer` of `tag`'s state machine to `state` now, crossfading over `duration`."""
+        for rt in _machines_or_error(tag, layer):
+            if not rt.machine.set_state(machine_layer, state, duration):
+                raise Exception("{}: no state {!r} on layer {!r}.".format(rt.common.filename, state, machine_layer))
+
+    def current_state(tag, machine_layer=0, layer=None):
+        """The current state of `tag`'s state machine on a layer (its index or name)."""
+        for rt in _machines_or_error(tag, layer):
+            m = rt.machine
+            index = machine_layer if isinstance(machine_layer, int) else m.layer_index(machine_layer)
+            return m.current_state(index) if index is not None and index >= 0 else None
 
     def animations(tag, layer=None):
         for rt in _runtimes_or_error(tag, layer):

@@ -182,6 +182,26 @@ Functions in the `rigby` namespace work on a shown character by its tag:
 | `rigby.set_skin(tag, skin)` / `rigby.set_speed(tag, speed)` | Outfit and playback speed. |
 | `rigby.bone_position(tag, bone)` | Where a bone is, in pixels inside the image: anchor speech bubbles, props or effects to a hand or the head. |
 | `rigby.animations(tag)` | The skeleton's animation names. |
+| `rigby.use_state_machine(tag, name=None)` | Lets a state machine of the skeleton play the character instead of its animations, until `rigby.play`. Or show it with `Rigby(..., state_machine="name")`. |
+| `rigby.set_input(tag, input, value)` / `rigby.fire(tag, trigger)` | Drive it: True / False, a number, an enum value's name or an `(x, y)` pair. |
+| `rigby.travel(tag, machine_layer, state)` / `rigby.set_state(tag, machine_layer, state, duration=0)` | Move a layer of the machine to a state. |
+| `rigby.current_state(tag, machine_layer=0)` / `rigby.get_input(tag, input)` / `rigby.state_machines(tag)` | Where it is. |
+
+**State machines** suit characters that react on their own (an idle that fidgets, a mood that drifts),
+driven from the script:
+
+```renpy
+image hero = Rigby("images/hero", state_machine="hero")
+
+label start:
+    show hero
+    $ rigby.set_input("hero", "mood", "happy")
+    h "Look at this!"
+    $ rigby.fire("hero", "jump")
+```
+
+While a state machine plays, motion, expression and overlay attributes do not change what plays;
+lip-sync mouth shapes, blinks and gaze still apply on top.
 
 **Events** keyed in your animations (a footstep, a sparkle) can call a function and play their
 sound:
