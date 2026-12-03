@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>The road to Rigby2D 1.0</title>
-    <meta name="description" content="What Rigby2D 1.0 promises: a frozen file format, stable runtime APIs, long-term support and signed builds. The milestones from 0.7 to 1.0." />
+    <title>Rigby2D roadmap</title>
+    <meta name="description" content="What's on and what's next in Rigby2D: the projects in development, on hold and released, and the release schedule to 1.0 stable (LTS)." />
     <meta name="theme-color" content="#0a0a0b" />
-    <meta property="og:title" content="The road to Rigby2D 1.0" />
-    <meta property="og:description" content="A frozen file format, stable runtime APIs and long-term support. The milestones from 0.7 to 1.0." />
+    <meta property="og:title" content="Rigby2D roadmap" />
+    <meta property="og:description" content="What's on and what's next in Rigby2D, and the release schedule to 1.0 stable (LTS)." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://rigby2d.com/roadmap/" />
     <meta property="og:image" content="https://rigby2d.com/og.jpg" />
@@ -20,18 +20,306 @@
     <!--site-header:roadmap-->
 
     <main id="main">
-      <section class="page-head rt-hero">
+      <section class="rm-fund" aria-label="Support Rigby2D">
+        <div class="wrap rm-fund-grid">
+          <div class="rm-fund-copy">
+            <h2>Rigby2D is free for everyone, forever.</h2>
+            <p>Everything on this page is built by one developer, in the hours around a day job. <b>$250 a month buys Rigby2D Fridays:</b> one full day every week only on Rigby2D, and every project below moves faster.</p>
+          </div>
+          <div class="rm-fund-box goal" id="goal">
+            <div class="goal-top">
+              <span class="goal-title">Rigby2D Fridays</span>
+              <span class="goal-amount">Goal: $250 a month</span>
+            </div>
+            <div class="goal-bar" role="progressbar" aria-label="Progress toward the monthly goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+            <div class="rm-fund-actions">
+              <a class="btn primary" href="https://github.com/sponsors/jaisurya-dev-art" rel="noopener" data-goatcounter-click="site-roadmap-sponsor"><i data-icon="heart"></i> Sponsor monthly</a>
+              <a class="btn" href="https://ko-fi.com/rigby2d" rel="noopener" data-goatcounter-click="site-roadmap-kofi"><i data-icon="coffee"></i> Donate once</a>
+            </div>
+            <p class="rm-fund-fine">From $3 a month. For studios and engines: <a href="../partners/" data-goatcounter-click="site-roadmap-banner-partners">become a Runtime Partner</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-head rm-hero">
         <div class="wrap">
           <p class="eyebrow">Roadmap</p>
-          <h1>The road to <span class="rt-accent">Rigby2D 1.0.</span></h1>
+          <h1>What's on and what's next in <span class="rt-accent">Rigby2D.</span></h1>
           <p class="section-lede">
-            1.0 is a promise to studios: the files you make today open in every 1.x release, and the runtime you ship with
-            doesn't break under you. This page says what that means and how we get there.
+            Rigby2D is built in the open. This page shows what's being worked on, what's waiting and what already shipped. Ask for
+            something on <a href="https://discord.gg/PGgaTwbNH" rel="noopener">Discord</a> or in a
+            <a href="https://github.com/jaisurya-dev-art/rigby2d/issues" rel="noopener">GitHub issue</a>, and follow every change on GitHub.
           </p>
         </div>
       </section>
 
-      <section class="section">
+      <section class="section rm-schedule-section" id="schedule">
+        <div class="wrap">
+          <h2>Release schedule</h2>
+          <p class="section-lede">Dates are targets. A release ships when it's ready.</p>
+          <ol class="rm-schedule">
+            <li class="done">
+              <span class="rm-when">Out now</span>
+              <h3><span class="rm-ver">0.6</span> Mammoth</h3>
+              <p>Film effects, the 2.5D turn and nine runtimes. 0.6.2 is the latest.</p>
+            </li>
+            <li class="now">
+              <span class="rm-when">Next · January 2027</span>
+              <h3><span class="rm-ver">0.7</span> Mantis</h3>
+              <p>The last feature release before 1.0, with the 1.0 file format draft for review.</p>
+            </li>
+            <li>
+              <span class="rm-when">After 0.7</span>
+              <h3><span class="rm-ver">0.7.x</span> Patches</h3>
+              <p>Three or four patch releases. Fixes and polish only, no new features.</p>
+            </li>
+            <li class="is-goal">
+              <span class="rm-when">Q1 2027</span>
+              <h3><span class="rm-ver">1.0</span> Stable (LTS)</h3>
+              <p>A frozen file format, stable runtime APIs and two years of long-term support.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section alt" id="ongoing">
+        <div class="wrap">
+          <h2>Ongoing projects</h2>
+          <div class="rm-grid">
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="workflow"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Logic</p>
+                <h3>Animation state machines</h3>
+                <p>States, transitions and inputs built in the editor, with live preview, that every official runtime plays the same way.</p>
+                <div class="rm-meta"><span class="rm-status dev">In development</span><span class="rm-target">0.7</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-state-machines"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="video"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Animation</p>
+                <h3>Video to skeleton</h3>
+                <p>Film a move and turn it into clean, editable keys on your rig. It runs on your computer and nothing is uploaded.</p>
+                <div class="rm-meta"><span class="rm-status design">In design</span><span class="rm-target">0.7</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-video-to-skeleton"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="package-check"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Export</p>
+                <h3>Atlas packing options</h3>
+                <p>Page sizes, polygon packing, rotation, padding, bleed, extra scales and pixel formats, in the editor and the command line.</p>
+                <div class="rm-meta"><span class="rm-status ready">Ready</span><span class="rm-target">0.7</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-atlas"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="chart-spline"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Animation</p>
+                <h3>Graph editor for every property</h3>
+                <p>Curves for colours, constraints, deforms and every other animated property, not only bones.</p>
+                <div class="rm-meta"><span class="rm-status planned">Planned</span><span class="rm-target">0.7</span><a class="rm-issue" href="https://github.com/jaisurya-dev-art/rigby2d/issues/57" rel="noopener">#57</a></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-graph-editor"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="shapes"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Rigging</p>
+                <h3>Better weight tools</h3>
+                <p>Smooth, prune, exact values, a weight table for selected vertices, mirror and swap.</p>
+                <div class="rm-meta"><span class="rm-status planned">Planned</span><span class="rm-target">0.7</span><a class="rm-issue" href="https://github.com/jaisurya-dev-art/rigby2d/issues/55" rel="noopener">#55</a></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-weights"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="audio-lines"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Game</p>
+                <h3>Audio in Game mode</h3>
+                <p>Audio tracks in Game mode, exported as sound events that every runtime already plays.</p>
+                <div class="rm-meta"><span class="rm-status planned">Planned</span><span class="rm-target">0.7</span><a class="rm-issue" href="https://github.com/jaisurya-dev-art/rigby2d/issues/55" rel="noopener">#55</a></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-audio"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="folder-open"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Pipeline</p>
+                <h3>Open project folders and OCA</h3>
+                <p>Save a project as a plain folder that suits Git, reload images changed in other apps, and import OCA files.</p>
+                <div class="rm-meta"><span class="rm-status planned">Planned</span><span class="rm-target">0.7</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-folders"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="clapperboard"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Film</p>
+                <h3>Smart bones and a multiplane camera</h3>
+                <p>Bones that drive corrective poses as they turn, and a camera that moves through layers in depth.</p>
+                <div class="rm-meta"><span class="rm-status planned">Planned</span><span class="rm-target">0.7</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-film"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><i data-icon="file-lock"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Core</p>
+                <h3>The 1.0 file format</h3>
+                <p>The full project and export format, published as a draft with 0.7 so studios can review it before it freezes.</p>
+                <div class="rm-meta"><span class="rm-status design">In design</span><span class="rm-target">1.0</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-format"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="on-hold">
+        <div class="wrap">
+          <h2>On hold</h2>
+          <p class="section-lede">Wanted, but waiting for time, funding or 1.0.</p>
+          <div class="rm-grid four">
+            <article class="rm-card">
+              <div class="rm-art hold"><i data-icon="gamepad-2"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Runtimes</p>
+                <h3>Runtimes ready for consoles</h3>
+                <p>Runtimes checked for console games. It needs full-time hours, which is what funding buys.</p>
+                <div class="rm-meta"><span class="rm-status funding">Needs funding</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-consoles"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art hold"><i data-icon="crosshair"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Game</p>
+                <h3>Hitboxes and Play mode</h3>
+                <p>Hitboxes for game characters, and a mode to try a character with game controls inside the editor.</p>
+                <div class="rm-meta"><span class="rm-status hold">After 1.0</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-hitboxes"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art hold"><i data-icon="paw-print"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Animation</p>
+                <h3>Animal motion capture</h3>
+                <p>Video to skeleton for four-legged characters. People come first, in 0.7.</p>
+                <div class="rm-meta"><span class="rm-status hold">On hold</span></div>
+                <a class="rm-support" href="../fund/" data-goatcounter-click="roadmap-support-animals"><i data-icon="heart"></i> Show your support</a>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art hold"><i data-icon="languages"></i></div>
+              <div class="rm-body">
+                <p class="rm-area">Docs</p>
+                <h3>Documentation in more languages</h3>
+                <p>The manual in Chinese, Russian and more languages. The interface already speaks both.</p>
+                <div class="rm-meta"><span class="rm-status hold">On hold</span></div>
+                <a class="rm-support" href="https://github.com/jaisurya-dev-art/rigby2d/blob/develop/CONTRIBUTING.md" rel="noopener" data-goatcounter-click="roadmap-support-docs-i18n"><i data-icon="users"></i> Help translate</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section alt" id="completed">
+        <div class="wrap">
+          <h2>Completed projects</h2>
+          <div class="rm-grid">
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/devlog-release-0-6-2.jpg" alt="" loading="lazy" width="1600" height="900" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Import</p>
+                <h3>Open Spine 4.2 files</h3>
+                <p>Binary 4.2 .skel files open directly in the editor and in the Godot, Unity and Defold runtimes.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.6.2</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/script-editor.jpg" alt="" loading="lazy" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Scripting</p>
+                <h3>Scripting, for real</h3>
+                <p>A code editor with completion, a Python console, and an API that grew from 18 to 57 functions.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.6.2</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/ai-connect.jpg" alt="" loading="lazy" /></div>
+              <div class="rm-body">
+                <p class="rm-area">AI assistants</p>
+                <h3>60 tools for AI assistants</h3>
+                <p>The MCP server sets film effects, keys constraints, makes meshes, binds weights and checks animations.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.6.1</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/roadmap-turn.jpg" alt="" loading="lazy" width="1280" height="720" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Rigging</p>
+                <h3>2.5D turn</h3>
+                <p>Select a head's parts, press Make turnable, and one control bone turns and tilts it in depth.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.6</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/roadmap-film-effects.jpg" alt="" loading="lazy" width="1280" height="720" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Film</p>
+                <h3>Film effects</h3>
+                <p>Shadows, rim light, glow, blur, colour grades, particles, motion blur and depth of field, rendered on the GPU.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.6</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/runtime-defold-editor.jpg" alt="" loading="lazy" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Runtimes</p>
+                <h3>Live in the Defold editor</h3>
+                <p>Export a Defold model in one click and see it play inside the Defold editor.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.5.1</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/devlog-release-0-5-1-zh.jpg" alt="" loading="lazy" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Interface</p>
+                <h3>Chinese interface</h3>
+                <p>The whole editor in Simplified Chinese, followed by Russian in 0.6.2.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.5.1</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/devlog-sprite-sheet.jpg" alt="" loading="lazy" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Export</p>
+                <h3>Sprite sheet export</h3>
+                <p>A packed sheet with JSON for Phaser, PixiJS and Defold, rendered on the GPU.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.5</span></div>
+              </div>
+            </article>
+            <article class="rm-card">
+              <div class="rm-art"><img src="../../docs/images/runtime-godot.jpg" alt="" loading="lazy" /></div>
+              <div class="rm-body">
+                <p class="rm-area">Runtimes</p>
+                <h3>Godot, production-ready</h3>
+                <p>RigbySkeleton2D and RigbyScene2D are out of preview.</p>
+                <div class="rm-meta"><span class="rm-status released">Released in 0.5</span></div>
+              </div>
+            </article>
+          </div>
+          <p class="rm-more"><a href="../blog/">Every release in the devlog <i data-icon="arrow-right"></i></a></p>
+        </div>
+      </section>
+
+      <section class="section" id="one">
         <div class="wrap">
           <h2>What 1.0 guarantees</h2>
           <div class="st-cards">
@@ -52,53 +340,25 @@
               <p>Every official runtime matches the reference runtime frame by frame, including state machines, checked in public CI on every commit.</p>
             </div>
             <div class="st-card">
-              <h3>Signed builds</h3>
-              <p>Signed installers for Windows and macOS, built and checksummed by public CI, so IT departments can approve them.</p>
-            </div>
-            <div class="st-card">
               <h3>Complete documentation</h3>
               <p>Every editor tool, file field and runtime API documented, with migration guides for every supported source format.</p>
+            </div>
+            <div class="st-card">
+              <h3>Always maintained</h3>
+              <p>Rigby2D keeps going after 1.0: new features in 1.x releases, fixes on the LTS branch, and every change in public on GitHub.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="section alt">
-        <div class="wrap">
-          <h2>Milestones</h2>
-          <p class="section-lede">Dates are targets, not promises. Partner funding is what makes them realistic.</p>
-          <ol class="rm-steps">
-            <li class="done">
-              <span class="rm-when">October to December 2026</span>
-              <h3>0.1 to 0.6: the foundation</h3>
-              <p>The editor, AutoRig, the Film workspace, nine official runtimes and golden tests against the reference runtime.</p>
-            </li>
-            <li class="now">
-              <span class="rm-when">January 2027</span>
-              <h3>0.7: logic and polish</h3>
-              <p>The last feature release before 1.0: animation state machines that every runtime plays the same way, a graph editor for every animated property, audio in Game mode, better weight tools, and open project folders. The 1.0 file format and runtime APIs are published as a draft alongside it, for studios and partners to review.</p>
-            </li>
-            <li>
-              <span class="rm-when">After 0.7</span>
-              <h3>0.7.x: hardening</h3>
-              <p>Three or four patch releases and no new features. Fixes from real studio projects, feedback on the format draft, deprecations announced, signed builds on Windows and macOS, and the documentation completed.</p>
-            </li>
-            <li>
-              <span class="rm-when">Q1 2027</span>
-              <h3>1.0: stable (LTS)</h3>
-              <p>The format is frozen, the APIs are stable and the long-term support branch opens.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section class="section rt-cta">
+      <section class="section alt rt-cta">
         <div class="wrap">
           <h2>Help ship 1.0 sooner.</h2>
-          <p class="section-lede">Rigby2D stays free forever. Partners and supporters pay for the time it takes to make it stable.</p>
+          <p class="section-lede">Rigby2D stays free forever. Supporters and partners pay for the time it takes.</p>
           <div class="rt-hero-actions">
-            <a class="btn primary" href="../partners/" data-goatcounter-click="site-roadmap-partners">Become a partner</a>
-            <a class="btn" href="../fund/" data-goatcounter-click="site-roadmap-fund"><i data-icon="heart"></i> Support Rigby2D</a>
+            <a class="btn primary" href="https://github.com/sponsors/jaisurya-dev-art" rel="noopener" data-goatcounter-click="site-roadmap-cta-sponsor"><i data-icon="heart"></i> Sponsor monthly</a>
+            <a class="btn" href="https://ko-fi.com/rigby2d" rel="noopener" data-goatcounter-click="site-roadmap-cta-kofi"><i data-icon="coffee"></i> Donate once</a>
+            <a class="btn partner" href="../partners/" data-goatcounter-click="site-roadmap-partners"><i data-icon="handshake"></i> Become a Runtime Partner</a>
           </div>
         </div>
       </section>
