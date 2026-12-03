@@ -277,9 +277,9 @@ export class App {
     /**
      * Guides: visual aids drawn over the viewport. `realtime` guides trace a transform while a bone
      * is being rotated/translated/scaled/sheared; `static` are the ruler guides the user drops from
-     * the rulers. Each type has its own enable flag and color. `lines` holds the placed static
-     * guides. Session state (not persisted), toggled from the "Guides" toolbar button. Drawing is
-     * added by later features; this is the shared model and its options popover.
+     * the rulers. Each type has its own enable flag and color. These display options are session
+     * state, toggled from the "Guides" toolbar button. The placed guides themselves are part of the
+     * document (`doc.guides`), so moving one is an undo step and they are saved with the work file.
      */
     this.guides = {
       enabled: true,
@@ -295,8 +295,6 @@ export class App {
         diagonal: { enabled: true, color: [...GUIDES_DEFAULTS.diagonal] },
         antidiagonal: { enabled: true, color: [...GUIDES_DEFAULTS.antidiagonal] },
       },
-      /** Placed static guides: { axis: 'x' | 'y', pos: world coordinate }. */
-      lines: [],
     };
     /** Playback speed multiplier (1 = real time). */
     this.playSpeed = 1;

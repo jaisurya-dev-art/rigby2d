@@ -2,11 +2,11 @@
 // Guides UI: the "Guides" options popover (like the onion-skin one). It reads and writes the model
 // on app.guides (see app.js); the actual drawing of guides lives in the viewport overlay. The panel
 // has two sections: real-time transform guides and static ruler guides, each a row with an enable
-// checkbox, a color picker and a reset-to-default button.
+// checkbox, a color picker and a reset-to-default button, then a lock for the placed guides.
 
 import { GUIDES_DEFAULTS } from './app.js';
 import { h, popupMenu } from './widgets.js';
-import { t } from './i18n.js';
+import { statusMessage, t } from './i18n.js';
 import { colorButton } from './colorpicker.js';
 import { uiIcon } from './ui.js';
 
@@ -50,7 +50,14 @@ export function guidesPanel(app, x, y) {
   const g = app.guides;
   const D = GUIDES_DEFAULTS;
   const refresh = () => app.changed();
-  const placed = g.lines?.length ?? 0;
+  const lines = app.doc.guides;
+  const placed = lines.length;
+  const lock = h('input', { type: 'checkbox', checked: placed > 0 && lines.every((l) => l.locked) });
+  lock.addEventListener('change', () => {
+    for (const l of app.doc.guides) l.locked = lock.checked;
+    app.setStatus(statusMessage(lock.checked ? 'Locked the guides' : 'Unlocked the guides'));
+    refresh();
+  });
   const node = h(
     'div',
     { class: 'guides-panel', onpointerdown: (e) => e.stopPropagation() },
@@ -66,6 +73,8 @@ export function guidesPanel(app, x, y) {
     guideRow(t('Horizontal'), g.static.horizontal, D.horizontal, refresh),
     guideRow(t('Diagonal'), g.static.diagonal, D.diagonal, refresh),
     guideRow(t('Antidiagonal'), g.static.antidiagonal, D.antidiagonal, refresh),
+    placed ? h('div', { class: 'guides-sep' }) : null,
+    placed ? h('label', { class: 'guides-row guides-lock', title: t('Locked guides stay put: clicks go through them. Right-click a guide to lock it alone') }, lock, h('span', { class: 'guides-name' }, t('Lock guides'))) : null,
     placed
       ? h(
           'button',
@@ -73,7 +82,8 @@ export function guidesPanel(app, x, y) {
             class: 'guides-clear',
             type: 'button',
             onclick: () => {
-              g.lines.length = 0;
+              app.doc.guides.length = 0;
+              app.setStatus(statusMessage('Deleted guides'));
               refresh();
             },
           },

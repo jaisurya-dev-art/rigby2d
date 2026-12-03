@@ -13,7 +13,8 @@ button — in two groups:
 - **Real-time guides**: Rotate, Translate, Scale, Shear.
 - **Static guides**: Vertical, Horizontal, Diagonal, Antidiagonal.
 
-Each type keeps its own colour. Placed static guides can be cleared from the popover.
+Each type keeps its own colour. Once guides are placed, the popover can lock them all (**Lock
+guides**) or clear them.
 
 ![The Guides options popover: enable and colour for the Rotate, Translate, Scale and Shear guides and the Vertical, Horizontal, Diagonal and Antidiagonal static guides](images/guides-options.jpg "The Guides options")
 
@@ -25,8 +26,14 @@ With guides on, horizontal and vertical pixel rulers frame the viewport.
 - **Delete a guide**: drag it onto a ruler (a diagonal onto either ruler) — the ruler flashes with
   a trash icon while you hover it — or press <kbd>Delete</kbd> while dragging it.
 - **Ruler corner**: click where the two rulers meet for a menu to add a main-diagonal,
-  antidiagonal, vertical or horizontal guide (through the origin), or to delete the placed guides
-  by type (all vertical, horizontal, diagonal, antidiagonal, or all).
+  antidiagonal, vertical or horizontal guide (through the origin), to lock or unlock all guides,
+  or to delete the placed guides by type (all vertical, horizontal, diagonal, antidiagonal, or all).
+- **Lock a guide**: right-click it and choose **Lock guide**. A locked guide is drawn dotted and
+  can't be dragged: clicks go through it to the bones and images under it, so a guide marking a
+  contact point (a heel strike, a floor line) stays put. Right-click it again for **Unlock guide** or **Delete guide**.
+
+Placed guides belong to the project: they are saved in the `.rigby` work file (never in exports),
+and adding, moving, locking or deleting one is a step in the undo history.
 
 <figure><video src="videos/ruler-guides.mp4" poster="videos/ruler-guides.jpg" controls muted loop playsinline preload="none" aria-label="Pixel rulers, dragging out guides, the corner menu and deleting a guide on a ruler"></video><figcaption>Pixel rulers, dragging out guides, the corner menu and deleting a guide on a ruler (video by @maruccimauro)</figcaption></figure>
 

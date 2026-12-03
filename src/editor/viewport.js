@@ -773,7 +773,7 @@ export class Viewport {
   /** Draws the placed static guides, plus the one being created or moved (follows the cursor). */
   drawStaticGuides() {
     const d = this.guideDrag;
-    this.app.guides.lines.forEach((ln, i) => {
+    this.app.doc.guides.forEach((ln, i) => {
       if (d?.index === i) return; // the dragged guide is drawn at its live position below
       this.drawGuideLine(ln, false);
     });
@@ -804,6 +804,7 @@ export class Viewport {
     ctx.lineWidth = active ? 1.5 : 1;
     ctx.save();
     if (del) ctx.setLineDash([5, 4]);
+    else if (ln.locked) ctx.setLineDash([1, 3]); // locked: dotted, and clicks go through it
     ctx.beginPath();
     if (ln.axis === 'x') {
       const x = Math.round(this.toScreen([ln.pos, 0])[0]) + 0.5;
@@ -978,19 +979,22 @@ export class Viewport {
     }
     const idx = this.guideAt(pos);
     if (idx !== null) {
-      const ln = this.app.guides.lines[idx];
+      const ln = this.app.doc.guides[idx];
       this.guideDrag = { axis: ln.axis, origin: 'canvas', index: idx, pos: ln.pos, overRuler: false };
       return true;
     }
     return false;
   }
 
-  /** Index of the placed guide within grab distance of a screen position, or null. */
-  guideAt(pos) {
+  /** Index of the placed guide within grab distance of a screen position, or null. Locked guides
+   *  are skipped unless `locked` is true (the right-click menu still finds them). */
+  guideAt(pos, { locked = false } = {}) {
     const g = this.app.guides;
+    const lines = this.app.doc.guides;
     if (pos[0] < RULER_W || pos[1] < RULER_W) return null;
-    for (let i = g.lines.length - 1; i >= 0; i--) {
-      const ln = g.lines[i];
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const ln = lines[i];
+      if (ln.locked && !locked) continue;
       if (ln.axis === 'x') {
         if (g.static.vertical.enabled && Math.abs(pos[0] - this.toScreen([ln.pos, 0])[0]) <= GUIDE_GRAB) return i;
       } else if (ln.axis === 'y') {
@@ -1040,12 +1044,19 @@ export class Viewport {
       return;
     }
     const overRuler = d.axis === 'x' ? pos[0] < RULER_W : d.axis === 'y' ? pos[1] < RULER_W : pos[0] < RULER_W || pos[1] < RULER_W;
+    const lines = app.doc.guides;
     if (d.origin === 'ruler') {
-      if (!overRuler) app.guides.lines.push({ axis: d.axis, pos: this.posFor(d.axis, this.toWorld(pos)) });
+      if (overRuler) return void app.changed();
+      lines.push({ axis: d.axis, pos: this.posFor(d.axis, this.toWorld(pos)) });
+      app.setStatus(statusMessage('Added a guide'));
     } else if (overRuler) {
-      app.guides.lines.splice(d.index, 1);
+      lines.splice(d.index, 1);
+      app.setStatus(statusMessage('Deleted a guide'));
     } else {
-      app.guides.lines[d.index].pos = this.posFor(d.axis, this.toWorld(pos));
+      const to = this.posFor(d.axis, this.toWorld(pos));
+      if (to === lines[d.index].pos) return void app.changed();
+      lines[d.index].pos = to;
+      app.setStatus(statusMessage('Moved a guide'));
     }
     app.changed();
   }
@@ -1056,7 +1067,10 @@ export class Viewport {
     const d = this.guideDrag;
     if (!d || d.axis == null) return;
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-    if (d.origin === 'canvas') this.app.guides.lines.splice(d.index, 1);
+    if (d.origin === 'canvas') {
+      this.app.doc.guides.splice(d.index, 1);
+      this.app.setStatus(statusMessage('Deleted a guide'));
+    }
     this.guideDrag = null;
     this.app.changed();
     e.preventDefault();
@@ -1064,20 +1078,24 @@ export class Viewport {
   }
 
   /** Menu at the ruler intersection: add a guide (main diagonal / antidiagonal / vertical /
-   *  horizontal, through the origin) or delete the placed guides by type. */
+   *  horizontal, through the origin), lock or unlock them all, or delete the placed guides by type. */
   intersectionMenu(x, y) {
     const app = this.app;
-    const g = app.guides;
-    const add = (axis) => () => {
-      g.lines.push({ axis, pos: 0 });
+    const lines = () => app.doc.guides;
+    const done = (status) => {
+      app.setStatus(statusMessage(status));
       app.changed();
     };
-    const count = (axis) => g.lines.filter((l) => l.axis === axis).length;
+    const add = (axis) => () => {
+      lines().push({ axis, pos: 0 });
+      done('Added a guide');
+    };
+    const count = (axis) => lines().filter((l) => l.axis === axis).length;
     const remove = (label, axis) => ({
       label,
       action: () => {
-        g.lines = g.lines.filter((l) => l.axis !== axis);
-        app.changed();
+        app.doc.guides = lines().filter((l) => l.axis !== axis);
+        done('Deleted guides');
       },
     });
     const items = [
@@ -1087,22 +1105,56 @@ export class Viewport {
       { label: t('Add vertical guide'), action: add('x') },
       { label: t('Add horizontal guide'), action: add('y') },
     ];
+    if (lines().length) {
+      const allLocked = lines().every((l) => l.locked);
+      items.push('separator', {
+        label: allLocked ? t('Unlock guides') : t('Lock guides'),
+        action: () => {
+          for (const l of lines()) l.locked = !allLocked;
+          done(allLocked ? 'Unlocked the guides' : 'Locked the guides');
+        },
+      });
+    }
     const dels = [];
     if (count('x')) dels.push(remove(t('Delete all vertical ({count})', { count: count('x') }), 'x'));
     if (count('y')) dels.push(remove(t('Delete all horizontal ({count})', { count: count('y') }), 'y'));
     if (count('d')) dels.push(remove(t('Delete all diagonal ({count})', { count: count('d') }), 'd'));
     if (count('a')) dels.push(remove(t('Delete all antidiagonal ({count})', { count: count('a') }), 'a'));
-    if (g.lines.length) {
+    if (lines().length) {
       dels.push({
-        label: t('Delete all ({count})', { count: g.lines.length }),
+        label: t('Delete all ({count})', { count: lines().length }),
         action: () => {
-          g.lines.length = 0;
-          app.changed();
+          lines().length = 0;
+          done('Deleted guides');
         },
       });
     }
     if (dels.length) items.push('separator', ...dels);
     popupMenu(x, y, items);
+  }
+
+  /** Right-click menu of one placed guide: lock or unlock it, or delete it. */
+  guideMenu(index, x, y) {
+    const app = this.app;
+    const ln = app.doc.guides[index];
+    popupMenu(x, y, [
+      {
+        label: ln.locked ? t('Unlock guide') : t('Lock guide'),
+        action: () => {
+          ln.locked = !ln.locked;
+          app.setStatus(statusMessage(ln.locked ? 'Locked the guide' : 'Unlocked the guide'));
+          app.changed();
+        },
+      },
+      {
+        label: t('Delete guide'),
+        action: () => {
+          app.doc.guides.splice(app.doc.guides.indexOf(ln), 1);
+          app.setStatus(statusMessage('Deleted a guide'));
+          app.changed();
+        },
+      },
+    ]);
   }
 
   drawOverlay() {
@@ -1175,6 +1227,8 @@ export class Viewport {
   contextMenu(pos, x, y) {
     const app = this.app;
     if (app.pick || this.meshTool.active || this.shapeTool.active || this.warpTool.active) return;
+    const guide = app.guides.enabled ? this.guideAt(pos, { locked: true }) : null;
+    if (guide !== null) return this.guideMenu(guide, x, y);
     const hit = this.hitTest(app.pose(), pos);
     if (!hit) return;
     app.select(hit);

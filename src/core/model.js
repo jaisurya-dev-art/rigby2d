@@ -171,6 +171,12 @@ export class Skeleton {
      * object as read, or null. Exported with the skeleton.
      */
     this.stateMachines = null;
+    /**
+     * Ruler guides placed in the viewport: { axis: 'x' | 'y' | 'd' | 'a', pos, locked? }. 'x' is a
+     * vertical line at world x = pos, 'y' a horizontal one, 'd' the diagonal y = x + pos, 'a' the
+     * antidiagonal y = -x + pos. Locked guides can't be dragged. Work files only.
+     */
+    this.guides = [];
   }
 
   static fromJson(json) {
@@ -643,6 +649,14 @@ function writeAttachment(a) {
   return o;
 }
 
+/** Placed ruler guides of a work file; anything malformed is dropped. */
+function readGuides(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((g) => g && ['x', 'y', 'd', 'a'].includes(g.axis) && Number.isFinite(g.pos))
+    .map((g) => (g.locked === true ? { axis: g.axis, pos: g.pos, locked: true } : { axis: g.axis, pos: g.pos }));
+}
+
 function readSkeleton(o) {
   if (o === null || typeof o !== 'object') throw new LoadError('json', 'expected an object');
   const sk = new Skeleton();
@@ -752,6 +766,7 @@ function readSkeleton(o) {
   sk.workspace = oneOf(o.workspace, ['game', 'film'], null);
   sk.scene = readScene(o.scene);
   sk.film = readFilm(o.film);
+  sk.guides = readGuides(o.guides);
   sk.audio = arr(o.audio, 'audio')
     .filter((t) => t && typeof t.sound === 'string' && typeof t.animation === 'string')
     .map((t) => ({ sound: t.sound, animation: t.animation, offset: Number.isFinite(t.offset) ? t.offset : 0, volume: Number.isFinite(t.volume) ? Math.max(0, t.volume) : 1 }));
@@ -894,5 +909,6 @@ function writeSkeleton(sk) {
   if (sk.scene) out.scene = raw(sk.scene);
   if (sk.film) out.film = raw(sk.film);
   if (hasStateMachines(sk.stateMachines)) out.stateMachines = raw(sk.stateMachines);
+  if (sk.guides.length) out.guides = sk.guides.map((g) => (g.locked ? { axis: g.axis, pos: g.pos, locked: true } : { axis: g.axis, pos: g.pos }));
   return out;
 }

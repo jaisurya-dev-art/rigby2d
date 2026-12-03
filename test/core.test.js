@@ -198,3 +198,16 @@ test('deform keys interpolate between keys along their curve', async () => {
   const v = pose.worldVertices(sk, 0, sk.slots[0].attachments[0]);
   assert.deepEqual(v.map((x) => Math.round(x * 1e6) / 1e6), [0, 0, 12, 4, 0, 10]);
 });
+
+test('placed guides round-trip through the work file, malformed ones are dropped', () => {
+  const sk = new Skeleton();
+  sk.addBone(makeBone('root', null, transform(), 0));
+  sk.guides.push({ axis: 'x', pos: 12.5, locked: true }, { axis: 'a', pos: -4, locked: false });
+  const out = sk.toObject();
+  assert.deepEqual(out.guides, [{ axis: 'x', pos: 12.5, locked: true }, { axis: 'a', pos: -4 }]);
+  const back = Skeleton.fromObject({ ...out, guides: [...out.guides, { axis: 'z', pos: 1 }, { axis: 'y', pos: 'no' }, null] });
+  assert.deepEqual(back.guides, [{ axis: 'x', pos: 12.5, locked: true }, { axis: 'a', pos: -4 }]);
+  // No guides: nothing written, so older work files are unchanged.
+  back.guides.length = 0;
+  assert.equal('guides' in back.toObject(), false);
+});
