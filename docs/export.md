@@ -21,19 +21,68 @@ filter follows the project's **Textures** setting (`Linear` or, for pixel art, `
 
 ### Atlas options
 
-*File ▸ Export ▸ Atlas options…* sets how the JSON, binary and scene exports pack the atlas. The
-options are saved with the project, so every export (and `rigby export`) uses them, and undo works as
-for any other change. The dialog shows how many pages, and how large, the images will make.
+*File ▸ Export ▸ Atlas options…* sets how the JSON, binary and scene exports pack the atlas, with the
+settings texture packers have. The options are saved with the project, so every export (and
+`rigby export`) uses them, and undo works as for any other change. The dialog shows how many pages,
+and how large, the images will make. **Save settings…** and **Load settings…** keep them in a JSON
+file, to use the same settings in other projects.
+
+**Pages**
 
 | Option | Default | What it does |
 |---|---|---|
-| **Max page size** | 8192 px | The largest page side: 512 to 8192. Lower it for mobile GPUs (2048 is safe on every phone). Images that don't fit go on more pages. |
-| **Image scale** | 100% | Packs the images smaller (75%, 50%, 25%). Attachments keep their size in the game: only the textures get smaller, so a 50% atlas looks softer but takes a quarter of the memory. |
-| **Padding** | 2 px | Pixels between images and around the page edge (0 to 32). More padding stops neighbours bleeding in with mipmaps or heavy scaling. |
-| **Trim empty space** | off | Packs only the visible part of each image and writes where it sat (`offsets` in the atlas), so the runtimes draw it in the same place. |
-| **Power-of-two pages** | on | Page sizes of 256, 512, 1024, … Turn off for pages cut to their content. |
+| **Max width**, **Max height** | 8192 px | The largest page. Lower them for mobile GPUs (2048 is safe on every phone). Images that don't fit go on more pages. |
+| **Min width**, **Min height** | 16 px | The smallest page. |
+| **Power-of-two page sizes** | on | Sides of 16, 32, 64, … Turn off for pages cut to their content. |
+| **Sides divisible by 4** | off | For compressed texture formats that work in 4 × 4 blocks. |
 | **Square pages** | off | Pages as wide as they are tall. |
+
+**Packing**
+
+| Option | Default | What it does |
+|---|---|---|
+| **Packing** | Rectangles | *Rectangles* places each image's box (MaxRects, the tightest common method). *Polygons (mesh outlines)* packs images that only meshes draw by the outline of their mesh: their boxes can overlap while their pixels never do, which saves space when meshes follow the art. Other images are still rectangles, and the export keeps whichever layout is smaller. |
+| **Effort** | Normal | *Fast* tries one placement rule, *Normal* a few, *Best* every rule and image order (slower, a little tighter). |
+| **Rotation** | off | Images may be turned 90° to fit. Every Rigby2D runtime turns them back. |
+| **Store identical images once** | on | Images with the same pixels share one place in the page. |
+
+**Regions**
+
+| Option | Default | What it does |
+|---|---|---|
+| **Strip empty columns**, **Strip empty rows** | off | Packs only the visible part of each image (left and right, top and bottom) and writes where it sat (`offsets`), so the runtimes draw it in the same place. The part a mesh maps onto is always kept. |
+| **Alpha threshold** | 0 | Pixels with this alpha (of 255) or less count as empty when stripping. |
+
+**Padding**
+
+| Option | Default | What it does |
+|---|---|---|
+| **Padding X**, **Padding Y** | 2 px | Pixels between images (0 to 32). |
+| **Edge padding** | on | Also keeps the padding at the page edges. |
+| **Duplicate padding** | off | Repeats each image's edge pixels into half the padding, so filtering never reads past an edge into a gap. |
+| **Bleed** | off | Transparent pixels take the colour of their neighbours (alpha stays 0), which stops dark fringes with linear filtering. Not used with premultiplied alpha. |
+
+**Output**
+
+| Option | Default | What it does |
+|---|---|---|
+| **Image scale** | 100% | Packs the images smaller (75%, 50%, 25%). Attachments keep their size in the game: only the textures get smaller, so a 50% atlas looks softer but takes a quarter of the memory. |
+| **Also export at** | none | More atlases at other scales next to the main one: `name@0.5x.atlas` with `name@0.5x.png`, for low-end devices. |
+| **Resample** | Auto | How images are scaled: *Smooth* averages pixels, *Nearest* keeps them sharp, *Auto* uses Nearest for pixel art (Textures set to pixel art). |
+| **Format** | PNG | *JPG* pages are smaller but have no transparency: for opaque art. |
+| **Pixel format** | RGBA8888 | The `format` line the engine reads (RGBA4444, RGB888, RGB565, LuminanceAlpha, Alpha, Intensity); the pages are rounded to it, so what you see is what the engine shows. |
+| **Auto scale** | off | Shrinks the images until everything fits on one page. |
 | **Premultiplied alpha** | off | Writes premultiplied pages, marked `pma: true`. Turn on only when your engine expects premultiplied textures; every Rigby2D runtime reads the mark. |
+| **Debug** | off | Outlines every region in magenta, to check the layout. |
+
+**Runtime**
+
+| Option | Default | What it does |
+|---|---|---|
+| **Filter min**, **Filter mag** | Auto | The page filters. Auto follows the project's **Textures** setting (`Linear` or, for pixel art, `Nearest`); the MipMap filters are for engines that build mipmaps. |
+| **Repeat** | None | The page's wrap mode: X, Y or both. |
+| **Atlas extension** | `.atlas` | `.atlas.txt` for engines that only import text files under that name (such as Unity). |
+| **Old atlas format** | Auto | The atlas format before 4.0 (`xy`, `size`, `orig`, `offset`), which runtimes for skeleton JSON 3.8 read. Auto writes it for *JSON format 3.8* exports. |
 
 ## Sprite sheets
 

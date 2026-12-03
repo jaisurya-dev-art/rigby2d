@@ -5,11 +5,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { atlasFilter, readPackOptions, writeAtlas } from '../core/atlas.js';
+import { readPackOptions } from '../core/atlas.js';
 import { writeSkeletonBinary } from '../core/binary.js';
 import { writeSkeletonJson } from '../core/interop.js';
 import { usedImages } from '../editor/io.js';
-import { atlasPage, packAtlas } from '../editor/atlaspack.js';
+import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, meshUvBounds } from '../editor/atlaspack.js';
 import { zip } from '../editor/zip.js';
 import { decodePng, encodePng } from '../mcp/png.js';
 import { ToolError } from '../mcp/protocol.js';
@@ -81,10 +81,10 @@ export async function psdToWorkfile(input, output, { force = false } = {}) {
 /**
  * Exports skeleton JSON (`version` 3.8 / 4.2 / 4.3) or binary .skel (by the output extension) with
  * every image the skeleton uses packed into `<name>.atlas` and `<name>.png` next to it (and
- * `<name>_2.png`, ... when the images need more than one 8192px page).
- * The atlas is packed with the project's packing options (File > Export > Atlas options), each
- * overridden by `packing` ({ maxSize, scale, padding, pot, square, trim, pma }). `pageSize` (any
- * page size, not only the offered ones) is for tests.
+ * `<name>_2.png`, ... when the images need more than one page, and `<name>@0.5x.atlas`, ... for extra
+ * scales). The atlas is packed with the project's packing options (File > Export > Atlas options),
+ * each overridden by `packing` (any key of PACK_DEFAULTS in core/atlas.js). `pageSize` (any page
+ * size, not only the offered ones) is for tests.
  * Returns { output, format, version, files, atlasSize, atlasPages, regions, missingImages, warnings }.
  */
 export async function exportWithAtlas(input, output, { version = '4.3', force = false, pageSize = undefined, packing = {} } = {}) {
@@ -94,10 +94,10 @@ export async function exportWithAtlas(input, output, { version = '4.3', force = 
   const p = await loadProject(input);
   if (p.doc.scene) throw new ToolError('Scenes are exported from the editor (File > Export scene).');
   const base = output.slice(0, -ext.length);
-  const atlasPath = `${base}.atlas`;
-  const pngPath = `${base}.png`;
+  const options = readPackOptions({ ...p.doc.atlasPacking, ...packing });
+  const first = atlasFiles(base, '', 1, options);
   if (path.resolve(output) === path.resolve(p.file)) throw new ToolError('The output must be a different file than the input.');
-  await checkTargets([output, atlasPath, pngPath], force);
+  await checkTargets([output, first.atlas, first.pages[0]], force);
 
   const used = usedImages(p.doc);
   const found = await projectImages(p, new Set(used));
@@ -113,24 +113,27 @@ export async function exportWithAtlas(input, output, { version = '4.3', force = 
   let size = null;
   let pageCount = 0;
   if (items.length) {
-    const options = { ...readPackOptions({ ...p.doc.atlasPacking, ...packing }), ...(pageSize ? { maxSize: pageSize } : {}) };
-    let packed;
+    const hulls = imageHulls(p.doc);
+    const boxes = meshUvBounds(p.doc);
+    let sets;
     try {
-      packed = packAtlas(items, options);
+      sets = atlasSets(items.map((it) => ({ ...it, hull: hulls.get(it.name) ?? null, uvBox: boxes.get(it.name) ?? null })), options, { nearest: p.doc.textureFilter === 'nearest', ...(pageSize ? { max: { width: pageSize, height: pageSize } } : {}) });
     } catch (e) {
       throw new ToolError(`Packing the atlas failed: ${e.message}`);
     }
-    const pagePath = (i) => (i ? `${base}_${i + 1}.png` : pngPath);
-    await checkTargets(packed.slice(1).map((_, i) => pagePath(i + 1)), force);
-    const pages = [];
-    for (const [i, page] of packed.entries()) {
-      await writeAtomic(pagePath(i), encodePng(page));
-      pages.push(atlasPage(path.basename(pagePath(i)), page, atlasFilter(p.doc.textureFilter), options));
+    for (const set of sets) {
+      const names = atlasFiles(base, set.suffix, set.pages.length, options);
+      await checkTargets(set.suffix ? [names.atlas, ...names.pages] : names.pages.slice(1), force);
+      const pages = [];
+      for (const [i, page] of set.pages.entries()) {
+        await writeAtomic(names.pages[i], encodePage(page, options, encodePng));
+        pages.push(atlasPage(path.basename(names.pages[i]), page, options, p.doc.textureFilter));
+      }
+      await writeAtomic(names.atlas, atlasText(pages, options, ext === '.skel' ? '4.3' : version));
+      files.push(names.atlas, ...names.pages);
     }
-    await writeAtomic(atlasPath, writeAtlas(pages));
-    files.push(atlasPath, ...packed.map((_, i) => pagePath(i)));
-    size = [packed[0].width, packed[0].height];
-    pageCount = packed.length;
+    size = [sets[0].pages[0].width, sets[0].pages[0].height];
+    pageCount = sets[0].pages.length;
   }
   const bytes = ext === '.skel' ? writeSkeletonBinary(written.json) : new TextEncoder().encode(JSON.stringify(written.json, null, 2));
   await writeAtomic(output, bytes);

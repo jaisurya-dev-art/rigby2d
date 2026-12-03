@@ -3,7 +3,7 @@
 // File access goes through a platform file system (see platform.js); PNG coding uses canvas.
 
 
-import { atlasFilter, parseAtlas, regionPlacement, textureFilterOf, writeAtlas } from '../core/atlas.js';
+import { parseAtlas, regionPlacement, textureFilterOf } from '../core/atlas.js';
 import { readSkeletonBinary, writeSkeletonBinary } from '../core/binary.js';
 import { isSkeletonJson, readSkeletonJson, writeSkeletonJson } from '../core/interop.js';
 
@@ -12,7 +12,7 @@ import { writeSceneManifest } from '../core/scene.js';
 import { Pose } from '../core/pose.js';
 import { sequenceFrameName } from '../core/sequence.js';
 import { Skeleton, makeAttachment, makeSlot, uniqueName } from '../core/model.js';
-import { atlasPage, packAtlas } from './atlaspack.js';
+import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, meshUvBounds } from './atlaspack.js';
 import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
@@ -359,17 +359,15 @@ async function openSkeletonJson(path, fs, obj, images) {
   return { doc, warnings };
 }
 
-/**
- * Packs the images used by `doc` into atlas pages with the packing `options` (see packAtlas).
- * Returns a list of { width, height, data, regions }.
- */
-function packSheets(doc, images, options) {
-  const items = usedImages(doc).map((name) => {
+/** The images used by `doc` as RGBA, with their mesh outline when only meshes draw them. */
+function atlasImages(doc, images) {
+  const hulls = imageHulls(doc);
+  const boxes = meshUvBounds(doc);
+  return usedImages(doc).map((name) => {
     const canvas = images.get(name);
     if (!canvas) throw new Error(`image '${name}' is missing`);
-    return { name, ...rgbaOf(canvas) };
+    return { name, ...rgbaOf(canvas), hull: hulls.get(name) ?? null, uvBox: boxes.get(name) ?? null };
   });
-  return packAtlas(items, options);
 }
 
 /**
@@ -410,8 +408,7 @@ async function encodeRgbaPng({ width, height, data }) {
 
 /** The PNG file of atlas page `i` (0-based) for an export at `path`: `<name>.png`, then `<name>_2.png`, ... */
 export function atlasPagePath(path, i) {
-  const png = withExtension(path, 'png');
-  return i ? png.replace(/\.png$/i, `_${i + 1}.png`) : png;
+  return atlasFiles(path.replace(/\.[^./\\]*$/, ''), '', i + 1, { outputFormat: 'png' }).pages[i];
 }
 
 /**
@@ -420,7 +417,7 @@ export function atlasPagePath(path, i) {
  */
 export async function exportSkeletonJson(path, fs, doc, images, version) {
   const { json, warnings } = writeSkeletonJson(doc, { version });
-  const atlasPath = await writePackedAtlas(path, fs, doc, images);
+  const atlasPath = await writePackedAtlas(path, fs, doc, images, doc.atlasPacking, version);
   await fs.writeText(path, JSON.stringify(json, null, 2));
   return { atlasPath, warnings };
 }
@@ -469,19 +466,23 @@ export async function exportScene(path, fs, doc, images, actorDocs) {
 /**
  * Packs the used images into `<name>.png` (and `<name>_2.png`, ... when they need more than one
  * page) with the packing `options` (the project's, by default) and writes `<name>.atlas` listing
- * every page. Returns the atlas path.
+ * every page, plus `<name>@0.5x.atlas` and its pages for each extra scale. `version` is the skeleton
+ * format (3.8 gets the old atlas format unless the options say otherwise). Returns the atlas path.
  */
-async function writePackedAtlas(path, fs, doc, images, options = doc.atlasPacking) {
-  const sheets = packSheets(doc, images, options);
-  const atlasPath = withExtension(path, 'atlas');
-  const pages = [];
-  for (const [i, sheet] of sheets.entries()) {
-    const pngPath = atlasPagePath(path, i);
-    await fs.writeFile(pngPath, await encodeRgbaPng(sheet));
-    pages.push(atlasPage(basename(pngPath), sheet, atlasFilter(doc.textureFilter), options));
+async function writePackedAtlas(path, fs, doc, images, options = doc.atlasPacking, version = '4.3') {
+  const base = path.replace(/\.[^./\\]*$/, '');
+  let main = null;
+  for (const set of atlasSets(atlasImages(doc, images), options, { nearest: doc.textureFilter === 'nearest' })) {
+    const files = atlasFiles(base, set.suffix, set.pages.length, options);
+    const pages = [];
+    for (const [i, page] of set.pages.entries()) {
+      await fs.writeFile(files.pages[i], await encodePage(page, options, encodeRgbaPng));
+      pages.push(atlasPage(basename(files.pages[i]), page, options, doc.textureFilter));
+    }
+    await fs.writeText(files.atlas, atlasText(pages, options, version));
+    main ??= files.atlas;
   }
-  await fs.writeText(atlasPath, writeAtlas(pages));
-  return atlasPath;
+  return main;
 }
 
 // ---- import -----------------------------------------------------------------------------------

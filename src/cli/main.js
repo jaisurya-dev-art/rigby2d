@@ -15,7 +15,7 @@ import { createSceneTools } from '../mcp/scene.js';
 import { createScriptTools } from '../mcp/scripting.js';
 import { Workspace, createTools } from '../mcp/tools.js';
 import { UsageError, parseArgs, toolArguments } from './args.js';
-import { PACK_SIZES } from '../core/atlas.js';
+import { PACK_DEFAULTS, PACK_SIZES } from '../core/atlas.js';
 import { exportWithAtlas, psdToWorkfile, toWorkfile } from './project.js';
 import { RENDER_OPTIONS, RenderError } from '../editor/render/plan.js';
 
@@ -235,6 +235,8 @@ export const COMMANDS = {
       pot: { type: 'boolean', help: 'spritesheet, json, skel: power-of-two sheet sizes.' },
       square: { type: 'boolean', help: 'json, skel: square atlas pages.' },
       pma: { type: 'boolean', help: 'json, skel: premultiplied alpha atlas pages.' },
+      rotation: { type: 'boolean', help: 'json, skel: images may be turned 90° in the atlas.' },
+      'atlas-options': { type: 'string', help: 'json, skel: any atlas options as JSON, e.g. {"packing":"polygons","outputFormat":"jpg"} (see the docs).' },
       ...FORCE,
     },
     run: async (a, { tools }) => {
@@ -244,7 +246,18 @@ export const COMMANDS = {
       if (!format) throw new UsageError('give --format json|skel|defold|spritesheet');
       if (format === 'json' || format === 'skel') {
         if (ext !== `.${format}`) throw new UsageError(`--out for ${format} is a .${format} file`);
-        const packing = drop({ scale: a.scale, padding: a.padding, maxSize: a.maxWidth, trim: a.trim, pot: a.pot, square: a.square, pma: a.pma });
+        let extra = {};
+        if (a.atlasOptions !== undefined) {
+          try {
+            extra = JSON.parse(a.atlasOptions);
+          } catch {
+            throw new UsageError('--atlas-options takes JSON, e.g. {"rotation":true}');
+          }
+          if (!extra || typeof extra !== 'object' || Array.isArray(extra)) throw new UsageError('--atlas-options takes a JSON object');
+          const unknown = Object.keys(extra).filter((k) => !(k in PACK_DEFAULTS));
+          if (unknown.length) throw new UsageError(`unknown atlas option(s): ${unknown.join(', ')}`);
+        }
+        const packing = { ...extra, ...drop({ scale: a.scale, padding: a.padding, maxSize: a.maxWidth, trim: a.trim, pot: a.pot, square: a.square, pma: a.pma, rotation: a.rotation }) };
         if (packing.scale !== undefined && !(packing.scale >= 0.05 && packing.scale <= 1)) throw new UsageError('--scale for json and skel is from 0.05 to 1');
         if (packing.padding !== undefined && !(packing.padding >= 0 && packing.padding <= 32)) throw new UsageError('--padding for json and skel is from 0 to 32');
         if (packing.maxSize !== undefined && !PACK_SIZES.includes(packing.maxSize)) throw new UsageError(`--max-width for json and skel is one of ${PACK_SIZES.join(', ')}`);
