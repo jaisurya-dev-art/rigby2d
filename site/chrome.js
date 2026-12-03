@@ -19,6 +19,11 @@ const HEART = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColo
 
 const BUILDING = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>`;
 
+/** Lucide's milestone and handshake: the header's Roadmap and Partner buttons. */
+const MILESTONE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13v8"/><path d="M12 3v3"/><path d="M18.172 6a2 2 0 0 1 1.414.586l2.06 2.06a1.207 1.207 0 0 1 0 1.708l-2.06 2.06a2 2 0 0 1-1.414.586H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/></svg>`;
+
+const HANDSHAKE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`;
+
 const X_PATH = 'M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z';
 
 /** An inline brand icon ('discord', 'github' or 'x'). */
@@ -44,6 +49,8 @@ export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } 
           <a class="nav-extra nav-studios-extra" href="${base}studios/"${active === 'studios' ? ' aria-current="page"' : ''}>${BUILDING} For studios</a>
           ${SECTIONS.map(link).join('\n          ')}
           <a class="nav-extra" href="${base}#download">Download</a>
+          <a class="nav-extra nav-roadmap-extra" href="${base}roadmap/"${active === 'roadmap' ? ' aria-current="page"' : ''}>${MILESTONE} Road to 1.0</a>
+          <a class="nav-extra nav-partner-extra" href="${base}partners/"${active === 'partners' ? ' aria-current="page"' : ''}>${HANDSHAKE} Become a partner</a>
           <a class="nav-extra nav-fund-extra" href="${base}fund/"${active === 'fund' ? ' aria-current="page"' : ''}>${HEART} Support Rigby2D</a>
           <a class="nav-extra" href="${DISCORD}" rel="noopener">${brandIcon('discord', 16)} Discord</a>
           <a class="nav-extra" href="${X}" rel="noopener">${brandIcon('x', 16)} X</a>
@@ -51,6 +58,8 @@ export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } 
         </nav>
         <div class="nav-actions">
           <a class="nav-studios" href="${base}studios/" title="Rigby2D for studios: free for every seat" data-goatcounter-click="site-studios-nav"${active === 'studios' ? ' aria-current="page"' : ''}>${BUILDING}<span>Studios</span></a>
+          <a class="nav-pill nav-roadmap" href="${base}roadmap/" title="The road to Rigby2D 1.0" data-goatcounter-click="site-roadmap-nav"${active === 'roadmap' ? ' aria-current="page"' : ''}>${MILESTONE}<span>Roadmap</span></a>
+          <a class="nav-pill nav-partner" href="${base}partners/" title="Become a Runtime Partner" data-goatcounter-click="site-partners-nav"${active === 'partners' ? ' aria-current="page"' : ''}>${HANDSHAKE}<span>Partner</span></a>
           <a class="nav-fund" href="${base}fund/" title="Rigby2D is free. Supporters keep it moving." data-goatcounter-click="site-fund-nav"${active === 'fund' ? ' aria-current="page"' : ''}>${HEART}<span>Support</span></a>
           <a class="nav-icon discord" href="${DISCORD}" rel="noopener" title="Discord: the community" aria-label="Rigby2D on Discord" data-goatcounter-click="site-community-nav">${brandIcon('discord')}</a>
           <a class="nav-icon" href="${X}" rel="noopener" title="Follow @Rigby2d on X" aria-label="Rigby2D on X" data-goatcounter-click="site-x-nav">${brandIcon('x')}</a>
@@ -79,6 +88,8 @@ export function siteFooter({ base = '/', lockup = '/blog/lockup.svg' } = {}) {
           [`${base}editor/`, 'Browser editor'],
           [`${base}runtimes/`, 'Runtimes'],
           [`${base}studios/`, 'For studios'],
+          [`${base}partners/`, 'Partners'],
+          [`${base}roadmap/`, 'Roadmap to 1.0'],
           [`${base}addons/`, 'Add-ons'],
           [`${base}demos/`, 'Demos'],
           [`${base}cloud/`, 'Cloud'],

@@ -3855,3 +3855,484 @@ dialog.thanks .goal {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Partners page (partners/) and roadmap page (roadmap/). Build on the studios page's cards. */
+.pt-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.pt-stats div {
+  padding: 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pt-stats b {
+  display: block;
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.pt-stats span {
+  color: var(--muted);
+}
+.pt-asof {
+  margin-top: 12px;
+}
+.pt-quote {
+  margin: 0 0 14px;
+  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+  line-height: 1.5;
+}
+.pt-sign {
+  margin: 0;
+  color: var(--muted);
+}
+.rm-steps {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rm-steps li {
+  position: relative;
+  padding: 22px 24px 22px 28px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.rm-steps li.done {
+  border-left-color: rgba(120, 200, 140, 0.8);
+}
+.rm-steps li.now {
+  border-left-color: rgba(64, 140, 230, 0.9);
+}
+.rm-steps h3 {
+  margin: 4px 0 6px;
+  font-size: 1.12rem;
+}
+.rm-steps p {
+  margin: 0;
+  color: var(--muted);
+}
+.rm-when {
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@media (max-width: 960px) {
+  .pt-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.st-tiers.pt-tiers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 760px;
+}
+@media (max-width: 700px) {
+  .st-tiers.pt-tiers {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Header: Roadmap and Partner (chrome.js), pills beside Studios. Roadmap in the brand's ice blue
+   outline, Partner in warm gold so the money ask reads apart from the free product. */
+.nav-pill {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.nav-roadmap svg {
+  color: var(--ice);
+}
+.nav-roadmap:hover,
+.nav-roadmap[aria-current='page'] {
+  border-color: var(--ice);
+  background: rgba(181, 211, 231, 0.1);
+}
+.nav-partner {
+  border-color: rgba(232, 192, 122, 0.5);
+  color: #f1d29a;
+  background: rgba(232, 192, 122, 0.07);
+  font-weight: 600;
+}
+.nav-partner:hover,
+.nav-partner[aria-current='page'] {
+  border-color: #e8c07a;
+  background: rgba(232, 192, 122, 0.15);
+  color: #fff;
+}
+.nav nav .nav-roadmap-extra svg {
+  color: var(--ice);
+  vertical-align: -2px;
+}
+.nav nav .nav-partner-extra {
+  color: #f1d29a;
+  font-weight: 600;
+}
+.nav nav .nav-partner-extra svg {
+  vertical-align: -2px;
+}
+/* Wide screens show both labels. Below 1760px they shrink to their icons (the title still names them). */
+@media (max-width: 1760px) {
+  .nav-pill span {
+    display: none;
+  }
+  .nav-pill {
+    padding: 0 10px;
+  }
+}
+/* Small desktops have no room left: Roadmap and Partner stay in the footer and the home page band. */
+@media (max-width: 1360px) {
+  .nav-pill {
+    display: none;
+  }
+}
+
+/* The gold Partner button (home hero, support section). */
+.btn.partner {
+  border-color: rgba(232, 192, 122, 0.6);
+  color: #f1d29a;
+  background: rgba(232, 192, 122, 0.08);
+}
+.btn.partner:hover {
+  border-color: #e8c07a;
+  background: rgba(232, 192, 122, 0.16);
+  color: #fff;
+}
+/* With Roadmap and Partner in the header, the Download button (also on the page) steps out a little earlier. */
+@media (max-width: 1520px) {
+  .nav-download {
+    display: none;
+  }
+}
+
+/* Home page hero: the road to 1.0 (index.html, .one). Copy and calls to action on the left, the
+   milestones on the right, the engines below, a large faint 1.0 behind. */
+.one {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(40% 60% at 80% 35%, rgba(232, 192, 122, 0.11), transparent 70%),
+    radial-gradient(45% 60% at 55% 30%, rgba(181, 211, 231, 0.09), transparent 70%),
+    #060709;
+  border-bottom: 1px solid var(--line);
+}
+.one-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  /* Inside the page width, so the whole number shows. */
+  padding-right: max(16px, calc((100% - 1320px) / 2));
+  pointer-events: none;
+}
+.one-bg span {
+  /* Padding keeps the last glyph inside the box the gradient is clipped to. */
+  padding: 0 0.12em 0 0.04em;
+  font-size: clamp(12rem, 27vw, 30rem);
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  background: linear-gradient(160deg, rgba(181, 211, 231, 0.13), rgba(232, 192, 122, 0.1) 60%, transparent 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.one-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 56px 64px;
+  align-items: center;
+  padding-top: 132px;
+  padding-bottom: 64px;
+}
+.one-title {
+  margin: 0 0 20px;
+  font-size: clamp(2.6rem, 5.2vw, 4.6rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.one-accent {
+  display: block;
+  padding-right: 0.08em;
+  background: linear-gradient(95deg, var(--ice), #e8c07a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.one-tag {
+  margin: 0 0 30px;
+  max-width: 600px;
+  color: var(--muted);
+  font-size: 1.12rem;
+  line-height: 1.6;
+}
+.one-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.one-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  font-size: 0.94rem;
+}
+.one-links a {
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+.one-links a:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.one-card {
+  margin: 0;
+  padding: 26px 28px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(14, 16, 20, 0.72);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+.one-card li {
+  position: relative;
+  padding: 0 0 22px 28px;
+}
+.one-card li:last-child {
+  padding-bottom: 0;
+}
+.one-card li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3a3d45;
+}
+.one-card li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 20px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--line);
+}
+.one-card li.is-done::before {
+  background: var(--ice);
+}
+.one-card li.is-goal::before {
+  background: #e8c07a;
+  box-shadow: 0 0 0 5px rgba(232, 192, 122, 0.18);
+}
+.one-when {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.one-card b {
+  display: block;
+  margin: 2px 0 2px;
+  font-size: 1.08rem;
+}
+.one-card li.is-goal b {
+  color: #f1d29a;
+}
+.one-card li > span:last-child {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.one-engines {
+  grid-column: 1 / -1;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.one-engines p {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.one-engines ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.one-engines li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #c9c9d1;
+  font-size: 0.95rem;
+}
+.one-engines li svg {
+  width: 20px;
+  height: 20px;
+  color: var(--brand, currentColor);
+}
+@media (max-width: 960px) {
+  .one-grid {
+    grid-template-columns: 1fr;
+    padding-top: 100px;
+  }
+  .one-bg {
+    align-items: flex-start;
+    padding-top: 80px;
+  }
+}
+
+/* Partners page: who is behind Rigby2D (#team). The lead, the code contributors, outside proof,
+   then the continuity answer and how funding grows the team. */
+#team h2 {
+  margin: 0 0 32px;
+}
+.pt-team {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 28px 40px;
+}
+.pt-lead {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 28px;
+  align-items: center;
+  max-width: 900px;
+}
+.pt-lead .pt-quote {
+  margin-bottom: 10px;
+}
+.pt-sign a {
+  color: var(--steel);
+}
+.pt-block {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pt-block h3,
+.pt-safety h3 {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+}
+.pt-block > p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.pt-proof {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.pt-proof a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.pt-proof a:hover {
+  border-color: rgba(181, 211, 231, 0.45);
+}
+.pt-proof b {
+  display: block;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.pt-proof svg,
+.pt-proof img {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.pt-voice {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border-left: 2px solid rgba(232, 192, 122, 0.7);
+  background: rgba(232, 192, 122, 0.05);
+  border-radius: 0 10px 10px 0;
+}
+.pt-voice blockquote {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.pt-voice figcaption {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.pt-voice a {
+  color: var(--text);
+}
+.pt-safety {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 28px 40px;
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.pt-safety p {
+  margin: 0;
+  color: var(--muted);
+}
+.pt-safety a {
+  color: var(--ice);
+}
+.pt-grow h3 {
+  color: #f1d29a;
+}
+@media (max-width: 960px) {
+  .pt-team,
+  .pt-safety {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .pt-lead {
+    grid-template-columns: 1fr;
+  }
+  .pt-proof {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The road to Rigby2D 1.0</title>
+    <meta name="description" content="What Rigby2D 1.0 promises: a frozen file format, stable runtime APIs, long-term support and signed builds. The milestones from 0.7 to 1.0." />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta property="og:title" content="The road to Rigby2D 1.0" />
+    <meta property="og:description" content="A frozen file format, stable runtime APIs and long-term support. The milestones from 0.7 to 1.0." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rigby2d.com/roadmap/" />
+    <meta property="og:image" content="https://rigby2d.com/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../../branding/rigby2d-icon-dark.svg" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <!--site-header:roadmap-->
+
+    <main id="main">
+      <section class="page-head rt-hero">
+        <div class="wrap">
+          <p class="eyebrow">Roadmap</p>
+          <h1>The road to <span class="rt-accent">Rigby2D 1.0.</span></h1>
+          <p class="section-lede">
+            1.0 is a promise to studios: the files you make today open in every 1.x release, and the runtime you ship with
+            doesn't break under you. This page says what that means and how we get there.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2>What 1.0 guarantees</h2>
+          <div class="st-cards">
+            <div class="st-card">
+              <h3>A frozen file format</h3>
+              <p>The 1.0 project and export formats are published in full. Every 1.x editor and runtime reads every 1.0 file. New features only add to the format, never change it.</p>
+            </div>
+            <div class="st-card">
+              <h3>Stable runtime APIs</h3>
+              <p>The runtime APIs follow semantic versioning: no breaking changes in 1.x, in any engine. Anything removed is deprecated for a full minor release first.</p>
+            </div>
+            <div class="st-card">
+              <h3>Long-term support</h3>
+              <p>1.0 gets bug and security fixes for two years, on its own branch, so a studio can stay on it for a whole production.</p>
+            </div>
+            <div class="st-card">
+              <h3>Identical everywhere</h3>
+              <p>Every official runtime matches the reference runtime frame by frame, including state machines, checked in public CI on every commit.</p>
+            </div>
+            <div class="st-card">
+              <h3>Signed builds</h3>
+              <p>Signed installers for Windows and macOS, built and checksummed by public CI, so IT departments can approve them.</p>
+            </div>
+            <div class="st-card">
+              <h3>Complete documentation</h3>
+              <p>Every editor tool, file field and runtime API documented, with migration guides for every supported source format.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section alt">
+        <div class="wrap">
+          <h2>Milestones</h2>
+          <p class="section-lede">Dates are targets, not promises. Partner funding is what makes them realistic.</p>
+          <ol class="rm-steps">
+            <li class="done">
+              <span class="rm-when">October to December 2026</span>
+              <h3>0.1 to 0.6: the foundation</h3>
+              <p>The editor, AutoRig, the Film workspace, nine official runtimes and golden tests against the reference runtime.</p>
+            </li>
+            <li class="now">
+              <span class="rm-when">January 2027</span>
+              <h3>0.7: logic and polish</h3>
+              <p>The last feature release before 1.0: animation state machines that every runtime plays the same way, a graph editor for every animated property, audio in Game mode, better weight tools, and open project folders. The 1.0 file format and runtime APIs are published as a draft alongside it, for studios and partners to review.</p>
+            </li>
+            <li>
+              <span class="rm-when">After 0.7</span>
+              <h3>0.7.x: hardening</h3>
+              <p>Three or four patch releases and no new features. Fixes from real studio projects, feedback on the format draft, deprecations announced, signed builds on Windows and macOS, and the documentation completed.</p>
+            </li>
+            <li>
+              <span class="rm-when">Q1 2027</span>
+              <h3>1.0: stable (LTS)</h3>
+              <p>The format is frozen, the APIs are stable and the long-term support branch opens.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section rt-cta">
+        <div class="wrap">
+          <h2>Help ship 1.0 sooner.</h2>
+          <p class="section-lede">Rigby2D stays free forever. Partners and supporters pay for the time it takes to make it stable.</p>
+          <div class="rt-hero-actions">
+            <a class="btn primary" href="../partners/" data-goatcounter-click="site-roadmap-partners">Become a partner</a>
+            <a class="btn" href="../fund/" data-goatcounter-click="site-roadmap-fund"><i data-icon="heart"></i> Support Rigby2D</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!--site-footer-->
+    <script type="module" src="./roadmap.js"></script>
+  </body>
+</html>
