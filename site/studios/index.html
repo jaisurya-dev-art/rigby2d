@@ -144,14 +144,14 @@
             <p>Rigby2D is built and maintained by its creator, Jaisurya (<a href="https://github.com/jaisurya-dev-art" rel="noopener">@jaisurya-dev-art</a> on GitHub), with contributions from the community: pull requests, bug reports and runtimes such as a community Unreal Engine 5 runtime.</p>
             <p>All of it happens in public on <a href="https://github.com/jaisurya-dev-art/rigby2d" rel="noopener">GitHub</a>: every change, issue and release is visible, and each release is built and checksummed by public CI, not on someone's machine. It is paid for by <a href="#sponsor">sponsors</a>, not licences, so features are never held back to sell an upgrade.</p>
           </details>
-          <details>
-            <summary>What if development stops?</summary>
-            <p>Your games keep shipping. Nothing in Rigby2D depends on us still being around:</p>
+          <details id="continuity">
+            <summary>Are we locked in to Rigby2D?</summary>
+            <p>No. Rigby2D is actively maintained, with frequent releases and two years of long-term support for 1.0, and your pipeline stays in your hands the whole time:</p>
             <ul>
-              <li><b>The runtimes live in your project.</b> They are plain source with no dependencies, no licence check and no network calls, so a shipped game keeps working without any update from us.</li>
+              <li><b>The runtimes live in your project.</b> They are plain source with no dependencies, no licence check and no network calls, so a shipped game never waits on an update from us.</li>
               <li><b>Your files stay open.</b> A .rigby work file is a ZIP of JSON and your own images, and exports use the widely used skeleton JSON and .skel formats, documented in <a href="../docs/file-formats.html">File formats</a>.</li>
-              <li><b>The editor keeps working.</b> It runs offline, every release stays downloadable from GitHub with checksums, and it builds from source.</li>
-              <li><b>Anyone can carry it on.</b> The code is MIT or Apache-2.0, so your studio or the community can fork it, fix it and keep going. The <a href="../docs/runtime-spec.html">runtime specification</a> and the frame-by-frame tests against the reference runtime make any fork checkable.</li>
+              <li><b>The editor works offline.</b> Every release stays downloadable from GitHub with checksums, and it builds from source.</li>
+              <li><b>The code is yours to extend.</b> It is MIT or Apache-2.0, so your studio can patch or adapt it for its own needs. The <a href="../docs/runtime-spec.html">runtime specification</a> and the frame-by-frame tests against the reference runtime keep any change checkable.</li>
             </ul>
           </details>
           <details>
