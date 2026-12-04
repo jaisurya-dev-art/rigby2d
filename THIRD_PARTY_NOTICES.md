@@ -47,7 +47,7 @@ The editor's dialogs and the website use icons from:
   the engine the Defold runtime is for.
 - **Phaser logo** (the Phaser mark on the website, the P of the logo): a trademark of Phaser
   Studio Inc., used only to name the engine the Phaser runtime is for.
-- **Simple Icons** (the Unity, Godot, JavaScript, Rust, Apple and Linux marks): CC0 1.0. Source:
+- **Simple Icons** (the Unity, Godot, JavaScript, Rust, C++, Apple and Linux marks): CC0 1.0. Source:
   <https://simpleicons.org>. The marks are trademarks of their owners and only name the engines and
   platforms the runtimes and downloads are for.
 - **PixiJS logo** (the PixiJS mark on the website, in the editor and in the README, PixiJS's own

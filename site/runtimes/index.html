@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rigby2D Runtimes: every engine, every frame</title>
-    <meta name="description" content="Free, open-source runtimes for Godot, Unity, Defold, Cocos Creator, Phaser, PixiJS, the web and Rust. One rig plays the same, frame for frame, in every engine, tested in public CI." />
+    <meta name="description" content="Free, open-source runtimes for Godot, Unity, Defold, Cocos Creator, Phaser, PixiJS, Ren'Py, SDL3, the web and Rust. One rig plays the same, frame for frame, in every engine, tested in public CI." />
     <meta name="theme-color" content="#0a0a0b" />
     <meta property="og:title" content="Rigby2D Runtimes: every engine, every frame" />
-    <meta property="og:description" content="Eight official runtimes, free under MIT or Apache-2.0, matching each other frame for frame. They read Spine 3.8, 4.2 and 4.3 exports too." />
+    <meta property="og:description" content="Ten official runtimes, free under MIT or Apache-2.0, matching each other frame for frame. They read Spine 3.8, 4.2 and 4.3 exports too." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://rigby2d.com/runtimes/" />
     <meta property="og:image" content="https://rigby2d.com/og.jpg" />
@@ -25,7 +25,7 @@
           <p class="eyebrow">Runtimes</p>
           <h1>One rig.<br />Every engine. <span class="rt-accent">Every frame.</span></h1>
           <p class="section-lede">
-            Export once and play the same animation in Godot, Unity, Defold, Cocos Creator, Phaser, PixiJS, the browser or Rust. Eight
+            Export once and play the same animation in Godot, Unity, Defold, Cocos Creator, Phaser, PixiJS, Ren'Py, SDL3 (C++), the browser or Rust. Ten
             official runtimes, free for any game, tested against each other frame by frame on every commit.
           </p>
           <div class="rt-hero-actions">
@@ -43,7 +43,7 @@
               <h2 id="live-title">How many NILAs can your device run?</h2>
               <p>
                 Each NILA has 39 bones, 890 mesh vertices and physics on her braid. This is the JavaScript runtime and its WebGL
-                renderer, the same code a web game ships, and the slowest of the eight. The native runtimes are 3 to 4 times faster.
+                renderer, the same code a web game ships, and the slowest of them all. The native runtimes are 3 to 4 times faster.
               </p>
               <div class="rt-counts" role="group" aria-label="Number of characters">
                 <button type="button" data-count="1">1</button>
@@ -90,7 +90,8 @@
               <span>A native extension in C++: a model component the Defold editor plays live, and a Lua player.</span>
               <small>Defold 1.14+ · every platform</small>
             </a>
-            <a class="rt-engine" href="../docs/runtimes.html#sdl3">
+            <a class="rt-engine engine-sdl3" href="../docs/runtimes.html#sdl3">
+              <i data-mark="cpp"></i>
               <b>SDL3 <em>Preview</em></b>
               <span>C++ on SDL3's 2D renderer, with the Defold runtime's golden-tested core.</span>
               <small>SDL 3.2+ · CMake</small>
