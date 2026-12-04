@@ -1937,6 +1937,7 @@ h3 {
 .engine-javascript { --brand: #f7df1e; }
 .engine-rust { --brand: #f74c00; }
 .engine-renpy { --brand: #ff8fa3; }
+.engine-sdl3 { --brand: #659ad2; }
 .engines {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
