@@ -48,12 +48,38 @@ export function bezierFor(curve, component = 0) {
 
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
+const segmentedTables = new WeakMap();
+
+/** Prepare an immutable runtime curve for playback with ten straight Bézier segments. */
+export function prepareSegmentedCurve(curve) {
+  if (!isBezier(curve)) return;
+  for (const b of curve.beziers ?? [curve.bezier]) {
+    if (!isQuad(b) || segmentedTables.has(b)) continue;
+    const table = new Float64Array(22);
+    for (let i = 0; i <= 10; i++) {
+      table[2 * i] = cubic(b[0], b[2], i / 10);
+      table[2 * i + 1] = cubic(b[1], b[3], i / 10);
+    }
+    segmentedTables.set(b, table);
+  }
+}
+
+function sampleSegments(table, x) {
+  let i = 2;
+  while (i < 20 && x > table[i]) i += 2;
+  const span = table[i] - table[i - 2];
+  const mix = span > 0 ? (x - table[i - 2]) / span : 0;
+  return table[i - 1] + mix * (table[i + 1] - table[i - 1]);
+}
+
 /** Maps linear progress `t` in [0, 1] to eased progress for value `component` of a key. */
 export function ease(curve, t, component = 0) {
   t = clamp01(t);
   if (curve === STEPPED) return 0;
   const b = bezierFor(curve, component);
-  return b ? bezierYForX(b[0], b[1], b[2], b[3], t) : t;
+  if (!b) return t;
+  const table = segmentedTables.get(b);
+  return table ? sampleSegments(table, t) : bezierYForX(b[0], b[1], b[2], b[3], t);
 }
 
 function cubic(p1, p2, t) {
