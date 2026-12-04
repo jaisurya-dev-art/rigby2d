@@ -43,8 +43,8 @@ function sourceTexts() {
   return [...out].filter(Boolean);
 }
 
-// Simplified Chinese and Russian are kept complete; the other languages may lag (missing texts show in English).
-const COMPLETE = ['zh-CN', 'ru'];
+// These languages are kept complete; missing texts in the other languages show in English.
+const COMPLETE = ['zh-CN', 'ru', 'it'];
 
 test('every interface text is translated in the complete languages', () => {
   const texts = sourceTexts();
@@ -64,15 +64,30 @@ test('translations keep their placeholders', () => {
   }
 });
 
+test('Italian covers the complete catalogs and the editor’s dynamic labels', () => {
+  const keys = new Set([
+    ...COMPLETE.filter((code) => code !== 'it').flatMap((code) => Object.keys(TABLES[code])),
+    'Log', // index.html data-i18n
+    'Shadow', 'Snow', 'Sparks', // film effects illustration in whatsnewart.js
+  ]);
+  assert.deepEqual([...keys].filter((key) => !Object.hasOwn(TABLES.it, key)), []);
+  assert.deepEqual(Object.values(TABLES.it).filter((value) => !value.trim() || /\w+\(s\)/.test(value)), []);
+});
+
 test('the language follows the system and falls back to English', () => {
   assert.equal(languageFor(['ja-JP']), 'ja');
   assert.equal(languageFor(['pt-PT', 'en']), 'pt-BR');
   assert.equal(languageFor(['zh-Hans-CN']), 'zh-CN');
+  assert.equal(languageFor(['it-IT', 'en']), 'it');
+  assert.deepEqual(LANGUAGES.find(([code]) => code === 'it'), ['it', 'Italiano']);
   assert.equal(languageFor(['fr-FR', 'de']), 'en');
   setLanguage('es');
   assert.equal(t('Save'), 'Guardar');
   assert.equal(t('Saved {file}', { file: 'a.rigby' }), 'Guardado: a.rigby');
   assert.equal(t('Not a known text'), 'Not a known text');
+  setLanguage('it');
+  assert.equal(t('Save'), 'Salva');
+  assert.equal(t('Unknown label: {name}', { name: 'Walk' }), 'Unknown label: Walk');
   setLanguage('en');
   assert.equal(t('Saved {file}', { file: 'a.rigby' }), 'Saved a.rigby');
 });
@@ -87,7 +102,21 @@ test('saved statuses retranslate their text while keeping the original arguments
     assert.equal(renderStatus(status), 'Saved a.rigby with warnings: Missing image [a.rigby]');
     setLanguage('zh-CN');
     assert.equal(renderStatus(status), t('{what} with warnings: {warnings}', { what: t('Saved {file}', { file: 'a.rigby' }), warnings: 'Missing image' }) + ' [a.rigby]');
+    setLanguage('it');
+    assert.equal(renderStatus(status), 'File salvato: a.rigby con avvisi: Missing image [a.rigby]');
     assert.equal(renderStatus('Plain script output'), 'Plain script output');
+  } finally {
+    setLanguage('en');
+  }
+});
+
+test('Italian counters work with zero, one and several items', () => {
+  try {
+    setLanguage('it');
+    for (const count of [0, 1, 3]) {
+      assert.equal(t('{count} key(s) selected', { count }), `Keyframe selezionati: ${count}`);
+    }
+    assert.equal(t('{animations} animation(s), {frames} frame(s).', { animations: 1, frames: 61 }), 'Animazioni: 1, fotogrammi: 61.');
   } finally {
     setLanguage('en');
   }
