@@ -15,6 +15,9 @@ Bones are created in **Setup mode**:
 - Pick the **Create** tool (<kbd>N</kbd>) and drag in the viewport: the bone starts where you press
   and points where you release. It becomes a child of the selected bone (the root when nothing is
   selected), and is selected itself, so the next drag continues the chain.
+  Press near the selected bone's tip to start the new bone exactly on it.
+- **Alt+drag** with the Create tool redraws the selected bone: it gets a new start, direction and
+  length, and its children and images stay where they are.
 - **Click** without dragging to add a **point bone** there (see below).
 - **+ Bone** in the tree adds a child to the selected bone, and **+ Point** a point bone at its tip.
 
@@ -68,7 +71,7 @@ and a length above 0 turns it back; children don't move, since length is visual 
 | Setting | Meaning |
 | --- | --- |
 | **Name** | Unique name. Animations and runtimes refer to bones by name. |
-| **Parent** | The bone it hangs from. Changing it keeps the bone where it is in the world. You can also drag the bone's row in the tree onto its new parent (or onto the skeleton's title for the root). |
+| **Parent** | The bone it hangs from. Changing it keeps the bone where it is in the world. You can also drag the bone's row in the tree onto its new parent (or onto the skeleton's title for the root). With several bones selected (Ctrl+click), dragging one moves them all. |
 | **Length** | Visual length, and the reach used by IK and some constraints. 0 makes a [point bone](#point-bones). |
 | **Color** | The bone's color in the viewport, to tell limbs or sides apart (applies to every selected bone; **×** goes back to the default). Saved in the skeleton file, as in Spine. |
 | **Inherit** | What it takes from its parent: `normal` (everything), `onlyTranslation`, `noRotationOrReflection`, `noScale` or `noScaleOrReflection`. Use `noScale` for parts that should not stretch when the parent does. |

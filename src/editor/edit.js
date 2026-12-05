@@ -267,6 +267,22 @@ export function addPointBone(app, parent, world = null) {
   return i;
 }
 
+/**
+ * Redraws a bone in the setup pose from world point `start` to `end` (the Create tool with Alt):
+ * it gets a new origin, direction and length, and its children and images stay where they are.
+ */
+export function redrawBone(app, bone, start, end) {
+  const b = app.doc.bones[bone];
+  if (b.parent === null) return;
+  const inv = new Pose(app.doc).world[b.parent].inverse();
+  const p = inv.apply(start);
+  const d = inv.applyVector([end[0] - start[0], end[1] - start[1]]);
+  setBoneSetupOnly(app.doc, bone, { ...b.setup, x: p[0], y: p[1], rotation: (Math.atan2(d[1], d[0]) * 180) / Math.PI });
+  b.length = Math.hypot(d[0], d[1]) / (Math.abs(b.setup.scale_x) || 1);
+  app.setStatus(statusMessage('Redrew {name}', { name: b.name }));
+  app.changed();
+}
+
 /** Reparents a bone while keeping it where it is in the world (setup pose). */
 export function reparentBoneKeepWorld(app, bone, newParent) {
   if (bone === 0 || app.doc.isDescendant(newParent, bone)) {

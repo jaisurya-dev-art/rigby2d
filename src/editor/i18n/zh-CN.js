@@ -1846,6 +1846,8 @@ export default {
   "Picking cancelled": "已取消拾取",
   "Drop on a bone to make it the parent, or on the skeleton title for the root. The bone keeps its place.": "拖放到某个骨骼上使其成为父级，拖放到骨架标题上则归到根骨骼。骨骼保持原位。",
   "{bone} is now a child of {parent}": "{bone} 现在是 {parent} 的子级",
+  "{count} bones are now children of {parent}": "{count} 根骨骼现在是 {parent} 的子级",
+  "Redrew {name}": "已重新绘制 {name}",
   "!Select the bones that should follow, then the driver bone last": "!先选择要跟随的骨骼，最后选择驱动骨骼",
   "Click the IK target bone": "点击 IK 目标骨骼",
   "Pick a bone in the viewport or tree": "在视口或层级树中拾取骨骼",

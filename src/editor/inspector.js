@@ -767,7 +767,8 @@ function meshUi(app) {
       ),
     );
     if (att.weights) {
-      const choices = doc.bones.map((bone, i) => [i, `${bound.includes(i) ? '● ' : ''}${bone.name}`]);
+      // The bones the mesh uses come first, then the rest (painting with one of those adds it).
+      const choices = [...bound, ...doc.bones.keys()].filter((i, k, all) => all.indexOf(i) === k).map((i) => [i, `${bound.includes(i) ? '● ' : ''}${doc.bones[i].name}`]);
       out.push(
         h(
           'div',

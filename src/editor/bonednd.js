@@ -45,7 +45,7 @@ function targetAt(d, x, y) {
   if (!el) return null;
   const bone = Number(el.dataset.bone ?? el.dataset.dropBone);
   if (d.slot !== null) return d.app.doc.slots[d.slot] && d.app.doc.slots[d.slot].bone !== bone ? { el, bone } : null;
-  return canReparent(d.app.doc, d.bone, bone) ? { el, bone } : null;
+  return (d.bones ?? [d.bone]).every((b) => canReparent(d.app.doc, b, bone)) ? { el, bone } : null;
 }
 
 function onMove(e) {
@@ -54,6 +54,14 @@ function onMove(e) {
   if (!d.started) {
     if (Math.abs(e.clientX - d.x) < START && Math.abs(e.clientY - d.y) < START) return;
     d.started = true;
+    // A selected bone drags the whole selection (bones under another selected bone go with it).
+    if (d.bone !== null) {
+      const sel = d.app.selectedBones();
+      if (sel.length > 1 && sel.includes(d.bone)) {
+        const doc = d.app.doc;
+        d.bones = sel.filter((b) => !sel.some((o) => o !== b && doc.isDescendant(b, o)));
+      }
+    }
     d.row.classList.add('dragging');
     document.body.classList.add('bone-dragging');
     // Set directly: setStatus would rebuild the tree under the drag.
@@ -95,6 +103,15 @@ function onUp(e) {
     edit.setSlotBoneKeepWorld(d.app, d.slot, d.target.bone);
     d.app.select({ slot: d.slot });
     d.app.setStatus(statusMessage('{slot} is now on {bone}', { slot: slotName, bone: doc.bones[d.target.bone]?.name ?? '' }));
+    return;
+  }
+  if (d.bones) {
+    // Reparenting can reorder the bones, so they are found again by name.
+    const names = d.bones.map((b) => doc.bones[b].name);
+    const parent = doc.bones[d.target.bone].name;
+    for (const n of names) edit.reparentBoneKeepWorld(d.app, doc.boneIndex(n), doc.boneIndex(parent));
+    d.app.selectBones(names.map((n) => doc.boneIndex(n)));
+    d.app.setStatus(statusMessage('{count} bones are now children of {parent}', { count: names.length, parent }));
     return;
   }
   const name = doc.bones[d.bone].name;

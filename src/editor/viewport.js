@@ -1498,7 +1498,22 @@ export class Viewport {
       drag = { kind: 'poseAim', index: knob };
     } else if (app.tool === 'create') {
       if (app.mode === Mode.Animate) app.setStatus(statusMessage('Bones can only be created in Setup mode (Tab)'));
-      else drag = { kind: 'create', index: selBone(app.sel) ?? 0 };
+      else {
+        const sel = selBone(app.sel);
+        const pose = app.pose();
+        if (this.press?.cycle && sel) {
+          // Alt+drag redraws the selected bone (its children and images stay where they are).
+          drag = { kind: 'create', index: sel, redraw: true };
+        } else {
+          drag = { kind: 'create', index: sel ?? 0 };
+          // Pressing near the selected bone's tip starts the new bone exactly on it.
+          if (sel !== null) {
+            const tip = pose.world[sel].apply([app.doc.bones[sel].length, 0]);
+            const s = this.toScreen(tip);
+            if (Math.hypot(press[0] - s[0], press[1] - s[1]) < 12) drag.start = tip;
+          }
+        }
+      }
     } else if (add) {
       drag = { kind: 'box', from: press, to: press };
     } else {
@@ -1538,7 +1553,7 @@ export class Viewport {
         app.setStatus(statusMessage('Shear: {mode}', { mode: statusMessage({ x: tn('X axis'), y: tn('Y axis'), free: tn('free') }[drag.shearMode]) }));
       }
     }
-    this.drag = drag ? { ...drag, start, last: start } : null;
+    this.drag = drag ? { ...drag, start: drag.start ?? start, last: drag.start ?? start } : null;
     this.guideSnapshot = this.drag ? this.makeGuideSnapshot(this.drag) : null;
     app.changed();
   }
@@ -1583,7 +1598,9 @@ export class Viewport {
     const d = this.drag;
     this.drag = null;
     this.guideSnapshot = null;
-    if (d?.kind === 'create') this.createBone(this.app.pose(), d.index, d.start, d.last);
+    if (d?.kind === 'create' && d.redraw) {
+      if (Math.hypot(d.last[0] - d.start[0], d.last[1] - d.start[1]) * this.app.view.zoom >= 4) edit.redrawBone(this.app, d.index, d.start, d.last);
+    } else if (d?.kind === 'create') this.createBone(this.app.pose(), d.index, d.start, d.last);
     if (d?.kind === 'box') this.boxSelect(d.from, d.to, this.press?.add);
     this.app.changed();
   }

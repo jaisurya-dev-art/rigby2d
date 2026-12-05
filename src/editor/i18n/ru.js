@@ -1845,6 +1845,8 @@ export default {
   "Picking cancelled": "Выбор отменён",
   "Drop on a bone to make it the parent, or on the skeleton title for the root. The bone keeps its place.": "Перетащите на кость, чтобы сделать её родительской, или на заголовок скелета, чтобы перенести в корень. Кость сохранит своё положение.",
   "{bone} is now a child of {parent}": "Кость {parent} теперь родительская для {bone}",
+  "{count} bones are now children of {parent}": "Кость {parent} теперь родительская для костей: {count}",
+  "Redrew {name}": "Кость {name} перерисована",
   "!Select the bones that should follow, then the driver bone last": "!Сначала выберите ведомые кости, затем ведущую кость",
   "Click the IK target bone": "Нажмите на целевую кость IK",
   "Pick a bone in the viewport or tree": "Выберите кость в области просмотра или в дереве",
