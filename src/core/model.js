@@ -739,6 +739,8 @@ function readSkeleton(o) {
     anim.ik = arr(a.ik, 'ik').map((t) => ({ constraint: index(t.constraint, 'constraint'), keys: readKeys(t.keys, 'keys', (v) => ({ ...raw(v) })) }));
     anim.extra = raw(a.extra) ?? {};
     anim.markers = arr(a.markers, 'markers').map((m) => ({ time: num(m.time, 0, 'time'), name: str(m.name ?? '', undefined, 'name') }));
+    // The editor's play range (start and end in seconds). Kept in the work file; exports leave it out.
+    if (Array.isArray(a.range) && a.range.length === 2) anim.range = [num(a.range[0], 0, 'range'), num(a.range[1], 0, 'range')];
     return anim;
   });
   sk.images = arr(o.images, 'images').map((i) => ({
@@ -877,6 +879,7 @@ function writeSkeleton(sk) {
     if (a.ik.length) o.ik = a.ik.map((t) => ({ constraint: t.constraint, keys: writeKeys(t.keys, (v) => ({ ...v })) }));
     if (Object.keys(a.extra).length) o.extra = raw(a.extra);
     if (a.markers?.length) o.markers = a.markers.map((m) => ({ time: m.time, name: m.name }));
+    if (a.range) o.range = a.range.slice();
     return o;
   });
   if (sk.images.length) {

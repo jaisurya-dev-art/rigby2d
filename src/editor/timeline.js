@@ -12,6 +12,7 @@ import { FPS, Mode, saveSetting, selBone, selSlot, snap } from './app.js';
 import * as edit from './edit.js';
 import { clearSpan, findTrack, makeClipboard, pasteClipboard, planPaste, previewKeys, reverseClipboard, trackRef } from './keyclip.js';
 import { dragValue, h, isMenuOpen, popupMenu, select, textField } from './widgets.js';
+import { framesText, parseFrames, playBounds } from './playrange.js';
 import { button, dialog, iconButton, segmented, toggleButton, uiIcon } from './ui.js';
 // The dopesheet's row order and key-selection-by-index live in keyorder.js (core-only, so the
 // selection round trip can be tested in Node). Re-exported here so the windows import them as before.
@@ -117,7 +118,14 @@ export function renderControls(app, el) {
       ? [
           textField(anim.name, changed((v) => renameAnimation(app.doc, anim, v)), { width: '110px' }),
           h('span', { class: 'tl-label' }, t('Length')),
-          dragValue(anim.duration, changed((v) => (anim.duration = v)), { speed: 0.01, min: 1 / FPS, max: 600, suffix: ' s', decimals: 2 }),
+          // Frames, with the seconds in brackets. Typing "3s" sets 3 seconds (in frames at the project rate).
+          Object.assign(
+            dragValue(Math.max(1, Math.round(anim.duration * FPS)), changed((v) => (anim.duration = v / FPS)), {
+              speed: 0.25, min: 1, max: 600 * FPS, decimals: 0, format: (v) => framesText(v, FPS), parse: (text) => parseFrames(text, FPS),
+            }),
+            { title: t('Length in frames. Type 3s for 3 seconds.'), style: 'width: 104px' },
+          ),
+          ...playRangeFields(app, anim, changed),
           iconButton('trash-2', {
             title: t('Delete animation'),
             onclick: changed(() => {
@@ -281,6 +289,27 @@ let multiAdd = false; // true makes every selection gesture add to the selection
 // How paste treats existing keys in the pasted area: 'none' merges, 'overwrite' clears the span in
 // the copied tracks, 'full' clears it in every track the selection spanned (even empty ones).
 let pasteMode = 'none';
+/** Start and end frame of the play range (editor only: playback loops inside it), and a reset. */
+function playRangeFields(app, anim, changed) {
+  const total = Math.max(1, Math.round(anim.duration * FPS));
+  const [lo, hi] = playBounds(anim).map((v) => Math.round(v * FPS));
+  const setRange = (a, b) => {
+    a = Math.max(0, Math.min(a, total - 1));
+    b = Math.max(a + 1, Math.min(b, total));
+    anim.range = a === 0 && b === total ? undefined : [a / FPS, b / FPS];
+    if (anim.range) app.time = Math.min(Math.max(app.time, anim.range[0]), anim.range[1]);
+  };
+  const field = (v, on, title) =>
+    Object.assign(dragValue(v, changed(on), { speed: 0.25, min: 0, max: total, decimals: 0, parse: (text) => parseFrames(text, FPS) }), { title, style: 'width: 44px' });
+  const fields = [
+    h('span', { class: 'tl-label', title: t('Playback loops between these frames. Only in the editor: exports play the whole animation.') }, t('Play')),
+    field(lo, (v) => setRange(v, hi), t('Play from frame')),
+    field(hi, (v) => setRange(lo, v), t('Play to frame')),
+  ];
+  if (anim.range) fields.push(iconButton('x', { title: t('Play the whole animation'), onclick: changed(() => (anim.range = undefined)) }));
+  return fields;
+}
+
 const PASTE_MODES = ['none', 'overwrite', 'full'];
 const PASTE_LABELS = { none: tn('Merge'), overwrite: tn('Overwrite'), full: tn('Overwrite all') };
 let selectionIsColumns = false; // the current selection came from the ruler (whole columns), not a box
@@ -1048,6 +1077,19 @@ export class Dopesheet {
           }
         }
       }
+    }
+
+    // Outside the play range: dimmed, so the part that plays stands out.
+    if (anim.range) {
+      const [lo, hi] = playBounds(anim);
+      ctx.save();
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = canvasColor('--tl-bg', 'black');
+      const left = Math.max(trackLeft, timeToX(0));
+      if (timeToX(lo) > left) ctx.fillRect(left, 0, timeToX(lo) - left, height);
+      const right = Math.min(trackLeft + trackW, timeToX(duration));
+      if (right > timeToX(hi)) ctx.fillRect(timeToX(hi), 0, right - timeToX(hi), height);
+      ctx.restore();
     }
 
     // Time cursor.

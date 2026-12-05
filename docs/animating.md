@@ -13,7 +13,8 @@ animations work on any skin and can be layered in games.
 | Create an animation | **+** (*New animation*) in the timeline. You switch to Animate mode. |
 | Choose one | The animation menu at the left of the timeline. |
 | Rename it | Edit the name field next to **+**. |
-| Set its length | **Length** (seconds). Keys after the end make it longer. |
+| Set its length | **Length**, in frames with the seconds in brackets. Type `90` for 90 frames or `3s` for 3 seconds (converted at the project frame rate). Keys after the end make it longer. |
+| Play part of it | The two frame fields after Length (**Play from** and **Play to**) loop playback inside that range while you work. The range is saved with the project but never exported: games and renders play the whole animation. The x button plays the whole animation again. |
 | Delete it | The *Delete animation* button (the bin). |
 
 The frame rate is a project setting, the **fps** menu in the timeline bar (and *Output ▸ Frame rate* in

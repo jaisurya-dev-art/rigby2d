@@ -6,6 +6,7 @@ import { invalidateConstraints } from '../core/constraints.js';
 import { loadCustom, loadPreset, onKeymapStorage, saveCustom, savePreset } from './keymap.js';
 import { Skeleton } from '../core/model.js';
 import { remEuclid } from '../core/state.js';
+import { playBounds } from './playrange.js';
 import * as edit from './edit.js';
 import { Images } from './images.js';
 import * as io from './io.js';
@@ -1349,26 +1350,28 @@ export class App {
     const step = Math.min(dt, 0.1) * (this.playSpeed || 1);
     this.physicsDelta += step;
     this.actorPhysicsDelta = (this.actorPhysicsDelta ?? 0) + step;
+    // The play range (editor only) keeps playback between its start and end.
+    const [lo, hi] = playBounds(anim);
+    if (this.time < lo - 1e-9 || this.time > hi + 1e-9) this.time = lo;
     this.time += step * this.playDirection;
     let wrapped = false;
-    if (this.time > anim.duration || this.time < 0) {
-      if (this.looping && this.boomerang && anim.duration > 0) {
+    if (this.time > hi || this.time < lo) {
+      if (this.looping && this.boomerang && hi > lo) {
         // Boomerang: bounce off either end and play back the other way.
-        const d = anim.duration;
-        while (this.time > d || this.time < 0) {
-          if (this.time > d) {
-            this.time = 2 * d - this.time;
+        while (this.time > hi || this.time < lo) {
+          if (this.time > hi) {
+            this.time = 2 * hi - this.time;
             this.playDirection = -1;
           } else {
-            this.time = -this.time;
+            this.time = 2 * lo - this.time;
             this.playDirection = 1;
           }
         }
-      } else if (this.looping && anim.duration > 0) {
-        this.time = remEuclid(this.time, anim.duration);
+      } else if (this.looping && hi > lo) {
+        this.time = lo + remEuclid(this.time - lo, hi - lo);
         wrapped = true;
       } else {
-        this.time = Math.min(Math.max(this.time, 0), anim.duration);
+        this.time = Math.min(Math.max(this.time, lo), hi);
         this.playing = false;
       }
     }

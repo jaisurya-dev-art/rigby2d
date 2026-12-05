@@ -35,9 +35,10 @@ const round = (v, decimals) => {
  * `onChange(value)` is called for every change.
  */
 export function dragValue(value, onChange, opts = {}) {
-  const { speed = 1, prefix = '', suffix = '', decimals = 2, min = -Infinity, max = Infinity, disabled = false } = opts;
+  const { speed = 1, prefix = '', suffix = '', decimals = 2, min = -Infinity, max = Infinity, disabled = false, format = null, parse = parseFloat } = opts;
   const clamp = (v) => Math.min(max, Math.max(min, v));
-  const fmt = (v) => `${prefix}${round(v, decimals)}${suffix}`;
+  // `format` shows the value; `parse` reads what is typed (both optional).
+  const fmt = (v) => (format ? format(v) : `${prefix}${round(v, decimals)}${suffix}`);
   let cur = value;
   const input = h('input', { class: 'drag', type: 'text', readOnly: true, disabled, value: fmt(cur), spellcheck: false });
   let startX = null;
@@ -87,7 +88,7 @@ export function dragValue(value, onChange, opts = {}) {
   input.addEventListener('blur', () => {
     if (input.readOnly) return;
     input.readOnly = true;
-    const v = parseFloat(input.value);
+    const v = parse(input.value);
     if (Number.isFinite(v) && clamp(v) !== cur) {
       cur = clamp(v);
       onChange(cur);
