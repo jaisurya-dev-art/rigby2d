@@ -1447,6 +1447,17 @@ export class Dopesheet {
       app.changed();
       return;
     }
+    // A click on a track's name selects its bone or slot (Ctrl adds), as in the tree.
+    const top = this.top ?? RULER;
+    if (!press.started && !press.hit && this.layout && press.pos[0] < this.layout.trackLeft && press.pos[1] >= top) {
+      const track = this.rows?.[Math.floor((press.pos[1] - top) / ROW)]?.track;
+      const item = track?.bone !== undefined ? { bone: track.bone } : track?.slot !== undefined ? { slot: track.slot } : null;
+      if (item) {
+        app.select(item, press.add);
+        app.changed();
+        return;
+      }
+    }
     if (!press.started) {
       if (press.hit) {
         endCopyArming();
