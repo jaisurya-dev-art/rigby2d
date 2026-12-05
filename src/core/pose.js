@@ -20,9 +20,14 @@ import { sequenceFrameName, sequenceIndexAt, sequenceSetupIndex } from './sequen
 import { vertexCount } from './model.js';
 
 const DEG = Math.PI / 180;
-const angleOf = (v) => Math.atan2(v[1], v[0]) / DEG;
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
-const len = (v) => Math.hypot(v[0], v[1]);
+const angleBetweenPoints = (from, to) => Math.atan2(to[1] - from[1], to[0] - from[0]) / DEG;
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+function axisPoint(matrix, x, out) {
+  out[0] = matrix.a * x + matrix.tx;
+  out[1] = matrix.b * x + matrix.ty;
+  return out;
+}
 /** Scratch matrix for local transforms while computing world transforms. */
 const LOCAL = new Affine();
 
@@ -415,22 +420,23 @@ export class Pose {
   solveIk(sk, c, state) {
     const mix = state.mix;
     if (mix <= 0 || !c.bones.length) return;
-    const target = this.world[c.target].apply([0, 0]);
+    const points = this.ikPoints ??= Array.from({ length: 4 }, () => [0, 0]);
+    const target = axisPoint(this.world[c.target], 0, points[0]);
     const parentSign = (b) => {
       const p = sk.bones[b].parent;
       return p !== null && this.world[p].determinant() < 0 ? -1 : 1;
     };
     const aim = (b, from, tip) => {
-      const delta = wrapDegrees(angleOf(sub(target, from)) - angleOf(sub(tip, from)));
+      const delta = wrapDegrees(angleBetweenPoints(from, target) - angleBetweenPoints(from, tip));
       this.applied[b].rotation += delta * mix * parentSign(b);
     };
     if (c.bones.length === 1) {
       const b = c.bones[0];
       const w = this.world[b];
-      const origin = w.apply([0, 0]);
-      aim(b, origin, w.apply([1, 0]));
-      const boneLen = sk.bones[b].length * len([w.a, w.b]);
-      const dist = len(sub(target, origin));
+      const origin = axisPoint(w, 0, points[1]);
+      aim(b, origin, axisPoint(w, 1, points[2]));
+      const boneLen = sk.bones[b].length * Math.hypot(w.a, w.b);
+      const dist = distance(target, origin);
       if (boneLen > 1e-4 && ((state.compress && dist < boneLen) || (state.stretch && dist > boneLen))) {
         const s = (dist / boneLen - 1) * mix + 1;
         this.applied[b].scale_x *= s;
@@ -440,17 +446,17 @@ export class Pose {
       return;
     }
     const [p, ch] = c.bones;
-    const P = this.world[p].apply([0, 0]);
-    const C = this.world[ch].apply([0, 0]);
-    const tip = this.world[ch].apply([sk.bones[ch].length, 0]);
-    const a = len(sub(C, P));
-    const bLen = len(sub(tip, C));
+    const P = axisPoint(this.world[p], 0, points[1]);
+    const C = axisPoint(this.world[ch], 0, points[2]);
+    const tip = axisPoint(this.world[ch], sk.bones[ch].length, points[3]);
+    const a = distance(C, P);
+    const bLen = distance(tip, C);
     if (a < 1e-4 || bLen < 1e-4) {
-      aim(p, P, C.some((v, k) => v !== P[k]) ? C : this.world[p].apply([1, 0]));
+      aim(p, P, C[0] !== P[0] || C[1] !== P[1] ? C : axisPoint(this.world[p], 1, points[3]));
       this.updateBranch(sk, p);
       return;
     }
-    let d = len(sub(target, P));
+    let d = distance(target, P);
     if (state.stretch && d > a + bLen) {
       // Out of reach: straighten the chain toward the target (the parent aims, then the child),
       // then stretch the parent to the distance. Straightening first keeps the child in line, so
@@ -471,17 +477,17 @@ export class Pose {
     const A = Math.acos(cosA) / DEG;
     // A mirrored chain bends the other way on screen.
     const bend = (state.bendPositive ? 1 : -1) * (this.world[p].determinant() < 0 ? -1 : 1);
-    const desired = angleOf(sub(target, P)) - bend * A;
-    const delta = wrapDegrees(desired - angleOf(sub(C, P)));
+    const desired = angleBetweenPoints(P, target) - bend * A;
+    const delta = wrapDegrees(desired - angleBetweenPoints(P, C));
     this.applied[p].rotation += delta * mix * parentSign(p);
     this.updateBranch(sk, p);
     this.finishTwoBone(sk, p, ch, target, mix, state, parentSign);
   }
 
   finishTwoBone(sk, p, ch, target, mix, state, parentSign) {
-    const C = this.world[ch].apply([0, 0]);
-    const tip = this.world[ch].apply([Math.max(sk.bones[ch].length, 1e-3), 0]);
-    const delta = wrapDegrees(angleOf(sub(target, C)) - angleOf(sub(tip, C)));
+    const C = axisPoint(this.world[ch], 0, this.ikPoints[1]);
+    const tip = axisPoint(this.world[ch], Math.max(sk.bones[ch].length, 1e-3), this.ikPoints[2]);
+    const delta = wrapDegrees(angleBetweenPoints(C, target) - angleBetweenPoints(C, tip));
     this.applied[ch].rotation += delta * mix * parentSign(ch);
     this.updateBranch(sk, ch);
   }
@@ -494,8 +500,8 @@ export class Pose {
   }
 
   /** World transform of a region or point attachment. */
-  attachmentWorld(sk, slot, att) {
-    return this.world[sk.slots[slot].bone].mul(toAffine(att.offset));
+  attachmentWorld(sk, slot, att, out = new Affine()) {
+    return Affine.multiply(this.world[sk.slots[slot].bone], toAffine(att.offset, LOCAL), out);
   }
 
   /** The attachment currently shown in a slot, resolved through the active skin. */

@@ -11,9 +11,11 @@
 //   });
 
 import { regionPlacement } from './atlas.js';
+import { Affine } from './math.js';
 import { Clipper } from './clipping.js';
 
 export const QUAD = [0, 1, 2, 0, 2, 3];
+const WHITE = Object.freeze([1, 1, 1, 1]);
 const identity = (u, v, out) => ((out[0] = u), (out[1] = v), out);
 
 /**
@@ -82,20 +84,20 @@ export function geometryCache() {
  * flat array: per vertex, the bone count, then bone, x, y, weight for each bone.
  */
 function weightedVertices(pose, slot, att, source, cache) {
-  let packed = cache.uvs.get(source.weights);
-  if (!packed) {
+  let mesh = cache.uvs.get(source.weights);
+  if (!mesh) {
     const flat = [];
     for (const v of source.weights) {
       flat.push(v.length);
       for (const w of v) flat.push(w.bone, w.x, w.y, w.weight);
     }
-    cache.uvs.set(source.weights, (packed = Float64Array.from(flat)));
+    mesh = { packed: Float64Array.from(flat), positions: new Float64Array(source.weights.length * 2) };
+    cache.uvs.set(source.weights, mesh);
   }
   const deform = pose.deformOf(slot, att);
   const world = pose.world;
-  const out = cache.positions;
+  const { packed, positions: out } = mesh;
   const n = source.weights.length;
-  out.length = n * 2;
   let p = 0;
   let k = 0;
   for (let vi = 0; vi < n; vi++) {
@@ -116,11 +118,23 @@ function weightedVertices(pose, slot, att, source, cache) {
   return out;
 }
 
-/** Page UVs of an attachment for an atlas entry, from the cache (computed the first time). */
-function cachedUvs(cache, key, entry, compute) {
-  let hit = cache.uvs.get(key);
-  if (!hit || hit.entry !== entry) cache.uvs.set(key, (hit = { entry, uvs: compute() }));
-  return hit.uvs;
+/** Resolve one atlas entry. Cached hits do not need a new callback or array. */
+function atlasUvs(cache, key, entry, meshUvs, length, uv) {
+  const hit = cache?.uvs.get(key);
+  if (hit && hit.entry === entry) return hit.uvs;
+  const out = new Array(length);
+  for (let i = 0; i < length; i += 2) {
+    if (meshUvs) {
+      entry.map(meshUvs[i], meshUvs[i + 1], uv);
+    } else {
+      const [x, y] = CORNERS[i / 2];
+      entry.map(entry.trim[x ? 2 : 0], entry.trim[y ? 3 : 1], uv);
+    }
+    out[i] = uv[0];
+    out[i + 1] = uv[1];
+  }
+  if (cache) cache.uvs.set(key, { entry, uvs: out });
+  return out;
 }
 
 /**
@@ -130,10 +144,10 @@ function cachedUvs(cache, key, entry, compute) {
  * called as each slot's turn comes, before its attachment (a scene draws its actors there). With a
  * `cache` (geometryCache()), the arrays passed to `emit` are only valid during the call.
  */
-export function drawSkeletonGeometry(sk, pose, lookup, emit, { tint = [1, 1, 1, 1], skip = null, between = null, cache = null } = {}) {
+export function drawSkeletonGeometry(sk, pose, lookup, emit, { tint = WHITE, skip = null, between = null, cache = null } = {}) {
   let clipper = null;
   let clipEnd = null;
-  const uv = [0, 0];
+  const uv = cache ? (cache.uvScratch ??= [0, 0]) : [0, 0];
   for (const i of pose.drawOrder) {
     const slot = sk.slots[i];
     between?.(i);
@@ -162,7 +176,7 @@ function attachmentGeometry(sk, pose, i, att, type, lookup, tint, clipper, uv, e
   const entry = lookup(pose.imageOf(i, type === 'mesh' ? source : att));
   if (!entry) return;
   const c = pose.color[i];
-  const ac = att.color ?? [1, 1, 1, 1];
+  const ac = att.color ?? WHITE;
   const light = cache ? cache.light : [0, 0, 0, 0];
   light[0] = c[0] * ac[0] * tint[0];
   light[1] = c[1] * ac[1] * tint[1];
@@ -175,7 +189,7 @@ function attachmentGeometry(sk, pose, i, att, type, lookup, tint, clipper, uv, e
   let triangles;
   if (type === 'region') {
     // The packed (trimmed) part of the image, as corners of the attachment quad.
-    const m = pose.attachmentWorld(sk, i, att);
+    const m = pose.attachmentWorld(sk, i, att, cache ? (cache.regionMatrix ??= new Affine()) : undefined);
     const [u0, v0, u1, v1] = entry.trim;
     const hw = att.width / 2;
     const hh = att.height / 2;
@@ -189,31 +203,11 @@ function attachmentGeometry(sk, pose, i, att, type, lookup, tint, clipper, uv, e
       positions[2 * k] = m.a * lx + m.c * ly + m.tx;
       positions[2 * k + 1] = m.b * lx + m.d * ly + m.ty;
     }
-    const corners = () => {
-      const out = new Array(8);
-      for (let k = 0; k < 4; k++) {
-        entry.map(CORNERS[k][0] ? u1 : u0, CORNERS[k][1] ? v1 : v0, uv);
-        out[2 * k] = uv[0];
-        out[2 * k + 1] = uv[1];
-      }
-      return out;
-    };
-    uvs = cache ? cachedUvs(cache, att, entry, corners) : corners();
+    uvs = atlasUvs(cache, att, entry, null, 8, uv);
     triangles = QUAD;
   } else {
     positions = cache && source.weights ? weightedVertices(pose, i, att, source, cache) : pose.worldVertices(sk, i, att, cache ? cache.positions : undefined);
-    const n = positions.length / 2;
-    const mapped = () => {
-      const out = new Array(n * 2);
-      for (let k = 0; k < n; k++) {
-        entry.map(source.uvs[2 * k], source.uvs[2 * k + 1], uv);
-        out[2 * k] = uv[0];
-        out[2 * k + 1] = uv[1];
-      }
-      return out;
-    };
-    // Keyed by the UV array itself: a linked mesh shares its parent's UVs and image placement.
-    uvs = cache ? cachedUvs(cache, source.uvs, entry, mapped) : mapped();
+    uvs = atlasUvs(cache, source.uvs, entry, source.uvs, positions.length, uv);
     triangles = source.triangles;
   }
   if (clipper) clipper.clip(positions, uvs, triangles, (p, t, tri) => emit(entry.tex, blend, p, t, tri, light, dark));

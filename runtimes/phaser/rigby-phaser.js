@@ -11,9 +11,11 @@
 //
 // See runtimes/phaser/README.md.
 
+import { prepareSegmentedCurve } from '../../src/core/curve.js';
 import { parseAtlas } from '../../src/core/atlas.js';
 import { isSkeletonBinary, readSkeletonBinary } from '../../src/core/binary.js';
 import { readSkeletonJson } from '../../src/core/interop.js';
+import { geometryCache } from '../../src/core/draw.js';
 import { Pose } from '../../src/core/pose.js';
 import { AnimationState } from '../../src/core/state.js';
 import { WebGLRenderer } from '../../src/webgl/renderer.js';
@@ -52,6 +54,7 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
       this.skeleton = data.skeleton;
       this.data_ = data;
       this.pose = new Pose(this.skeleton);
+      this.geometryCache = geometryCache();
       this.state = new AnimationState();
       /** Speed multiplier for this skeleton's animations (1 = real time). */
       this.timeScale = 1;
@@ -170,7 +173,7 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
       const cy = -c * fy;
       const dy = -d * fy;
       draw.beginMatrix([(2 * ax) / W, (-2 * bx) / H, 0, (2 * cy) / W, (-2 * dy) / H, 0, (2 * e) / W - 1, 1 - (2 * f) / H, 1]);
-      draw.drawSkeleton(this.skeleton, this.pose, textures, { tint: [1, 1, 1, this.alpha * camera.alpha] });
+      draw.drawSkeleton(this.skeleton, this.pose, textures, { cache: this.geometryCache, tint: [1, 1, 1, this.alpha * camera.alpha] });
       draw.end();
       // Phaser 3: put back exactly what Phaser had bound (it caches its program and buffers), then
       // its blend mode. Phaser 4's RebindContext does this itself.
@@ -270,7 +273,7 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
   }
 
   /** this.load.rigby(key, skeletonUrl, atlasUrl): loads the skeleton, its atlas and the atlas pages. */
-  function loadRigby(key, skeletonUrl, atlasUrl) {
+  function loadRigby(key, skeletonUrl, atlasUrl, { segmentedCurves = false } = {}) {
     const loader = this;
     const skelKey = `${CACHE}:${key}:skeleton`;
     const atlasKey = `${CACHE}:${key}:atlas`;
@@ -281,6 +284,15 @@ export function rigbyPhaser(Phaser = globalThis.Phaser) {
       const atlas = parseAtlas(atlasText);
       const data = isSkeletonBinary(bytes) ? readSkeletonBinary(bytes) : JSON.parse(decoder.decode(bytes));
       const skeleton = readSkeletonJson(data, skeletonUrl).skeleton;
+      if (segmentedCurves) {
+        for (const animation of skeleton.animations) {
+          for (const timeline of [...animation.bones, ...animation.slots, ...animation.deform, ...animation.ik]) {
+            for (const keys of Object.values(timeline)) {
+              if (Array.isArray(keys)) for (const key of keys) prepareSegmentedCurve(key.curve);
+            }
+          }
+        }
+      }
       const pages = new Map();
       for (const page of atlas.pages) {
         const pageKey = `${CACHE}:${key}:page:${page.name}`;
