@@ -10,6 +10,18 @@
       "thumbnail": "community/jasmine.jpg",
       "file": "community/jasmine.rigby",
       "date": "2026-11-21"
+    },
+    {
+      "id": "klea",
+      "title": "Klea",
+      "author": "Skadii",
+      "author_url": "https://www.artstation.com/skadiii",
+      "description": "Art by Skadii, rigged on camera in the beginner tutorials: a front-facing character with an FK rig (bones named _l and _r) and the walk cycle from Episode 5, where the hips carry the motion and the standing foot stays planted.",
+      "tags": ["FK", "Walk cycle", "Tutorial"],
+      "license": "CC-BY-4.0",
+      "thumbnail": "community/klea.jpg",
+      "file": "community/klea.rigby",
+      "date": "2026-12-07"
     }
   ]
 }
