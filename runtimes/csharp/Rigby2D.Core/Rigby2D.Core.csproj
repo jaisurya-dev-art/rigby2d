@@ -18,6 +18,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
 
+    <!-- The version of the Unity package, so a release bumps nothing new here. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../unity/com.rigby2d.unity/package.json')), '"version":\s*"([^"]+)"').Groups[1].Value)</Version>
     <PackageId>Rigby2D.Core</PackageId>
     <Authors>Rigby2D</Authors>
     <Description>Runtime core for Rigby2D 2D skeletal animation: loads skeleton exports (.json / .skel + .atlas) and scenes, plays them frame by frame like the Rigby2D editor (meshes, weights, IK, transform, path, physics and slider constraints, skins, clipping, events, crossfades, state machines) and builds the vertex data. No engine dependencies.</Description>
