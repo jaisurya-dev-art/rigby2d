@@ -145,7 +145,7 @@ static std::vector<std::string> replay(const SkeletonData& sk, const Json& scena
                 double e = close_err(vals[k], js, 1.0);
                 if (e > worst.world) {
                     worst.world = e;
-                    char buf[256];
+                    char buf[1024];
                     snprintf(buf, sizeof buf, "%s, bone %s value %lu: c++ %.17g js %.17g", at, sk.bones[b].name.c_str(), (unsigned long)k, vals[k], js);
                     worst.at = buf;
                 }
@@ -314,7 +314,7 @@ static std::vector<std::string> replay_machine(const SkeletonData& sk, const Jso
                 double e = close_err(vals[k], js, 1.0);
                 if (e > worst.world) {
                     worst.world = e;
-                    char buf[320];
+                    char buf[1024];
                     snprintf(buf, sizeof buf, "%s, bone %s value %lu: c++ %.17g js %.17g", at, sk.bones[b].name.c_str(), (unsigned long)k, vals[k], js);
                     worst.at = buf;
                 }
