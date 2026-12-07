@@ -2426,4 +2426,9 @@ export default {
   "Length in frames. Type 3s for 3 seconds.": "Длина в кадрах. Введите 3s для 3 секунд.",
   "Play from frame": "Воспроизводить с кадра",
   "Play to frame": "Воспроизводить до кадра",
+  "{count} key(s) are now between frames. Right-click the timeline ruler and choose Snap keys to frames.": "Ключей между кадрами: {count}. Щёлкните правой кнопкой по линейке таймлайна и выберите «Выровнять ключи по кадрам».",
+  "Snapped {count} key(s) to frames, merged {merged} that landed on the same frame": "Выровнено ключей по кадрам: {count}, объединено попавших на один кадр: {merged}",
+  "Snapped {count} key(s) to frames": "Выровнено ключей по кадрам: {count}",
+  "Snap keys to frames ({count} between frames)": "Выровнять ключи по кадрам (между кадрами: {count})",
+  "Moves every key onto the nearest whole frame": "Переносит каждый ключ на ближайший целый кадр",
 };

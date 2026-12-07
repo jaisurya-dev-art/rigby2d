@@ -30,3 +30,25 @@ test('the play range is kept in the work file', () => {
   const back = Skeleton.fromObject(JSON.parse(doc.toSnapshot()));
   assert.deepEqual(back.animations[0].range, [0.5, 1]);
 });
+
+test('scrubbing past the ends wraps with Loop on and stops without', async () => {
+  const { scrubTime } = await import('../src/editor/playrange.js');
+  const anim = { duration: 1 };
+  assert.equal(scrubTime(anim, 1.25, true, 20), 0.25);
+  assert.equal(scrubTime(anim, -0.25, true, 20), 0.75);
+  assert.equal(scrubTime(anim, 1.25, false, 20), 1);
+  assert.equal(scrubTime({ duration: 2, range: [0.5, 1] }, 1.1, true, 20), 0.6);
+});
+
+test('keys between frames snap to the nearest frame', async () => {
+  const { offFrameKeys, snapKeysToFrames } = await import('../src/editor/timeops.js');
+  const anim = { duration: 1.01, bones: [{ bone: 0, rotate: [{ time: 0 }, { time: 0.1 }, { time: 0.43 }, { time: 0.45 }] }] };
+  assert.equal(offFrameKeys(anim, 24), 3);
+  const r = snapKeysToFrames(anim, 24);
+  assert.deepEqual(r, { moved: 3, merged: 0 });
+  assert.deepEqual(anim.bones[0].rotate.map((k) => Math.round(k.time * 24)), [0, 2, 10, 11]);
+  assert.equal(offFrameKeys(anim, 24), 0);
+  const close = { duration: 1, bones: [{ bone: 0, rotate: [{ time: 0.41 }, { time: 0.42, v: 'kept' }] }] };
+  assert.deepEqual(snapKeysToFrames(close, 24), { moved: 2, merged: 1 });
+  assert.equal(close.bones[0].rotate[0].v, 'kept');
+});

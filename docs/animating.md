@@ -14,6 +14,8 @@ animations work on any skin and can be layered in games.
 | Choose one | The animation menu at the left of the timeline. |
 | Rename it | Edit the name field next to **+**. |
 | Set its length | **Length**, in frames with the seconds in brackets. Type `90` for 90 frames or `3s` for 3 seconds (converted at the project frame rate). Keys after the end make it longer. |
+| Scrub across the loop point | With **Loop** on, dragging the playhead past the end carries on from the start (and past the start from the end), in the dopesheet and the graph, so you can see what changes where the animation loops. |
+| Fix keys between frames | Keys keep their time in seconds, so changing the frame rate can leave them between frames (the editor then says how many). Right-click the ruler and choose **Snap keys to frames**: every key in every animation moves to the nearest whole frame. |
 | Play part of it | The two frame fields after Length (**Play from** and **Play to**) loop playback inside that range while you work. The range is saved with the project but never exported: games and renders play the whole animation. The x button plays the whole animation again. |
 | Delete it | The *Delete animation* button (the bin). |
 

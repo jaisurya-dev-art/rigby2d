@@ -27,3 +27,16 @@ export function parseFrames(text, fps) {
 export function framesText(frames, fps) {
   return `${frames} f (${(frames / fps).toFixed(2)} s)`;
 }
+
+/**
+ * The playhead time for a scrub to `t` (seconds, not clamped): with Loop on, a scrub past either end
+ * carries on from the other (inside the play range), so the loop point can be scrubbed across.
+ * Otherwise it stops at the ends. `fps` snaps the result to whole frames.
+ */
+export function scrubTime(anim, t, looping, fps) {
+  const [lo, hi] = playBounds(anim);
+  const span = hi - lo;
+  let out = looping && span > 0 ? lo + ((((t - lo) % span) + span) % span) : Math.min(hi, Math.max(lo, t));
+  out = Math.round(out * fps) / fps;
+  return out > hi ? hi : out;
+}

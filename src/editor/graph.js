@@ -7,6 +7,7 @@
 import { BONE_CHANNELS } from '../core/animation.js';
 import { STEPPED, bezierFor, ease } from '../core/curve.js';
 import { FPS, Mode, snap } from './app.js';
+import { scrubTime } from './playrange.js';
 import { curveMenu, resortAnimation } from './timeline.js';
 import { statusMessage, t } from './i18n.js';
 import { channelLabel } from './keyorder.js';
@@ -344,6 +345,12 @@ export class GraphEditor {
     return Math.min(duration, Math.max(0, t0 + ((x - trackLeft) / trackW) * (t1 - t0)));
   }
 
+  /** The time at x without clamping to the animation (for scrubbing past its ends). */
+  xToRawTime(x) {
+    const { trackLeft, trackW, t0, t1 } = this.layout;
+    return t0 + ((x - trackLeft) / trackW) * (t1 - t0);
+  }
+
   yToValue(y) {
     const { range, viewH } = this.layout;
     return range.hi - ((y - RULER - PAD / 2) / viewH) * (range.hi - range.lo);
@@ -495,7 +502,7 @@ export class GraphEditor {
     if (press.handleDrag) this.dragHandle(press.handleDrag, p, e.altKey || press.alt);
     else if (press.move) this.dragMove(press.move, p, e.shiftKey);
     else if (press.box) press.box.to = p;
-    else app.time = snap(this.xToTime(p[0]));
+    else app.time = scrubTime(app.currentAnimation(), this.xToRawTime(p[0]), app.looping, FPS);
     app.changed();
   }
 

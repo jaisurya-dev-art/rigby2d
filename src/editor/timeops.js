@@ -104,3 +104,45 @@ export function breakdownPose(doc, anim, bones, time, f) {
   }
   return out;
 }
+
+/** How many keys of `anim` sit between whole frames at `fps`. */
+export function offFrameKeys(anim, fps) {
+  let n = 0;
+  for (const keys of keyLists(anim)) for (const k of keys) if (Math.abs(k.time * fps - Math.round(k.time * fps)) > 1e-4) n++;
+  return n;
+}
+
+/**
+ * Moves every key of `anim` onto the nearest whole frame at `fps` (keys between frames come from a
+ * frame rate change, imports or scripts). When two keys of one track land on the same frame, the one
+ * that was nearer to it stays. The length becomes whole frames too. Returns { moved, merged }.
+ */
+export function snapKeysToFrames(anim, fps) {
+  let moved = 0;
+  let merged = 0;
+  for (const keys of keyLists(anim)) {
+    const best = new Map(); // frame -> [key, distance]
+    for (const k of keys) {
+      const f = Math.round(k.time * fps);
+      const d = Math.abs(k.time * fps - f);
+      if (d > 1e-4) moved++;
+      const prev = best.get(f);
+      if (!prev || d < prev[1]) best.set(f, [k, d]);
+    }
+    for (let i = keys.length - 1; i >= 0; i--) {
+      const f = Math.round(keys[i].time * fps);
+      if (best.get(f)[0] !== keys[i]) {
+        keys.splice(i, 1);
+        merged++;
+      } else keys[i].time = f / fps;
+    }
+  }
+  anim.duration = Math.max(1, Math.round(anim.duration * fps)) / fps;
+  if (anim.range) anim.range = anim.range.map((t) => Math.round(t * fps) / fps);
+  return { moved, merged };
+}
+
+/** Keys between frames in every animation of `doc` at `fps` (after a frame rate change). */
+export function offFrameKeysIn(doc, fps) {
+  return doc.animations.reduce((n, anim) => n + offFrameKeys(anim, fps), 0);
+}

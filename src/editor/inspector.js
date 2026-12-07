@@ -22,6 +22,7 @@ import { has } from './workspaces.js';
 import { sounds } from './audio.js';
 import { openLipSync } from './lipsyncui.js';
 import { joinStatus, statusMessage, t, tn } from './i18n.js';
+import { noteOffFrameKeys } from './timeline.js';
 import { colorButton } from './colorpicker.js';
 
 export function render(app, el) {
@@ -537,6 +538,7 @@ function outputUi(app) {
   const set = (change) => {
     Object.assign(s, change);
     app.changed();
+    if ('fps' in change) noteOffFrameKeys(app);
   };
   const fpsValue = FPS_PRESETS.includes(s.fps) ? s.fps : 'custom';
   const sizeValue = SIZE_PRESETS.find(([w, hgt]) => w === s.width && hgt === s.height) ? `${s.width}x${s.height}` : 'custom';

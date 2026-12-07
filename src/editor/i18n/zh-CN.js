@@ -2427,4 +2427,9 @@ export default {
   "Length in frames. Type 3s for 3 seconds.": "长度（帧）。输入 3s 表示 3 秒。",
   "Play from frame": "从此帧播放",
   "Play to frame": "播放到此帧",
+  "{count} key(s) are now between frames. Right-click the timeline ruler and choose Snap keys to frames.": "{count} 个关键帧现在位于帧之间。右键点击时间轴标尺，选择“将关键帧对齐到帧”。",
+  "Snapped {count} key(s) to frames, merged {merged} that landed on the same frame": "已将 {count} 个关键帧对齐到帧，合并了 {merged} 个落在同一帧的关键帧",
+  "Snapped {count} key(s) to frames": "已将 {count} 个关键帧对齐到帧",
+  "Snap keys to frames ({count} between frames)": "将关键帧对齐到帧（{count} 个在帧之间）",
+  "Moves every key onto the nearest whole frame": "把每个关键帧移到最近的整帧",
 };

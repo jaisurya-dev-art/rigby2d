@@ -12,13 +12,13 @@ import { FPS, Mode, saveSetting, selBone, selSlot, snap } from './app.js';
 import * as edit from './edit.js';
 import { clearSpan, findTrack, makeClipboard, pasteClipboard, planPaste, previewKeys, reverseClipboard, trackRef } from './keyclip.js';
 import { dragValue, h, isMenuOpen, popupMenu, select, textField } from './widgets.js';
-import { framesText, parseFrames, playBounds } from './playrange.js';
+import { framesText, parseFrames, playBounds, scrubTime } from './playrange.js';
 import { button, dialog, iconButton, segmented, toggleButton, uiIcon } from './ui.js';
 // The dopesheet's row order and key-selection-by-index live in keyorder.js (core-only, so the
 // selection round trip can be tested in Node). Re-exported here so the windows import them as before.
 import { shownTracks as tracks, trackKeys, tweenSpans } from './keyorder.js';
 import { askText } from './resultui.js';
-import { breakdownPose, deleteTime, insertTime } from './timeops.js';
+import { breakdownPose, deleteTime, insertTime, offFrameKeysIn, snapKeysToFrames } from './timeops.js';
 import { applyAutoCurves } from './curveauto.js';
 import { drawLanes, laneActors, pressLane } from './sceneui.js';
 import { statusMessage, t, tn } from './i18n.js';
@@ -55,6 +55,7 @@ function fpsSelect(app) {
     (v) => {
       s.fps = v;
       app.changed();
+      noteOffFrameKeys(app);
     },
   );
   el.classList.add('fps');
@@ -1218,6 +1219,12 @@ export class Dopesheet {
     return Math.min(duration, Math.max(0, t0 + ((x - trackLeft) / trackW) * span));
   }
 
+  /** The time at x without clamping to the animation (for scrubbing past its ends). */
+  xToRawTime(x) {
+    const { trackLeft, trackW, t0, span } = this.layout;
+    return t0 + ((x - trackLeft) / trackW) * span;
+  }
+
   /** The frame number under x, clamped to the animation. */
   xToFrame(x) {
     const frames = Math.round(this.layout.duration * FPS);
@@ -1398,7 +1405,7 @@ export class Dopesheet {
     } else if (press.box) {
       press.box.to = p;
     } else {
-      app.time = t; // scrubbing the ruler or empty space
+      app.time = scrubTime(app.currentAnimation(), this.xToRawTime(p[0]), app.looping, FPS); // scrubbing the ruler or empty space
     }
     app.changed();
   }
@@ -1653,6 +1660,28 @@ function insertFrames(app, frame, frames) {
   app.changed();
 }
 
+/** After a frame rate change: says how many keys now sit between frames, and how to snap them. */
+export function noteOffFrameKeys(app) {
+  const n = offFrameKeysIn(app.doc, app.doc.settings.fps);
+  if (n) app.setStatus(statusMessage('{count} key(s) are now between frames. Right-click the timeline ruler and choose Snap keys to frames.', { count: n }));
+}
+
+/** Moves every key of every animation onto a whole frame. */
+export function snapKeys(app) {
+  let moved = 0;
+  let merged = 0;
+  for (const anim of app.doc.animations) {
+    const r = snapKeysToFrames(anim, FPS);
+    moved += r.moved;
+    merged += r.merged;
+  }
+  app.selectedKeys = new Set();
+  app.setStatus(merged
+    ? statusMessage('Snapped {count} key(s) to frames, merged {merged} that landed on the same frame', { count: moved, merged })
+    : statusMessage('Snapped {count} key(s) to frames', { count: moved }));
+  app.changed();
+}
+
 /** Deletes `frames` frames after `frame` (the keys on them go, later keys move back). */
 function deleteFrames(app, frame, frames) {
   const anim = app.currentAnimation();
@@ -1680,6 +1709,9 @@ function rulerMenu(app, x, y, frame, framesPerPx = 1) {
     { label: t('Insert frames…'), action: async () => insertFrames(app, frame, await askFrames(t('Insert how many frames after frame {frame}?', { frame }))) },
     { label: t('Delete the frame after frame {frame}', { frame }), title: t('Keys on it are removed and later keys move one frame back'), action: () => deleteFrames(app, frame, 1) },
     { label: t('Delete frames…'), action: async () => deleteFrames(app, frame, await askFrames(t('Delete how many frames after frame {frame}?', { frame }))) },
+    offFrameKeysIn(app.doc, FPS)
+      ? { label: t('Snap keys to frames ({count} between frames)', { count: offFrameKeysIn(app.doc, FPS) }), title: t('Moves every key onto the nearest whole frame'), action: () => snapKeys(app) }
+      : null,
     'separator',
     marker
       ? { label: t('Rename marker…'), action: async () => {
