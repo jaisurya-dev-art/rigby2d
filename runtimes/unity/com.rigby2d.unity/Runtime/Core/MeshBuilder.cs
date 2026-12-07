@@ -381,8 +381,8 @@ namespace Rigby2D
                 if (x > maxX) maxX = x;
                 if (y < minY) minY = y;
                 if (y > maxY) maxY = y;
-                o[w] = BitConverter.SingleToInt32Bits(x * sx);
-                o[w + 1] = BitConverter.SingleToInt32Bits(y * sy);
+                o[w] = FloatBits.ToInt(x * sx);
+                o[w + 1] = FloatBits.ToInt(y * sy);
                 o[w + 2] = 0;
                 o[w + 3] = light;
                 float u = 0f, v = 0f;
@@ -391,8 +391,8 @@ namespace Rigby2D
                     u = uvs[2 * k];
                     v = uvs[2 * k + 1];
                 }
-                o[w + 4] = BitConverter.SingleToInt32Bits(u);
-                o[w + 5] = BitConverter.SingleToInt32Bits(flipV ? 1f - v : v);
+                o[w + 4] = FloatBits.ToInt(u);
+                o[w + 5] = FloatBits.ToInt(flipV ? 1f - v : v);
                 o[w + 6] = dark;
                 w += InterleavedStride;
             }

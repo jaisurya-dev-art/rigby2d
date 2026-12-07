@@ -3,6 +3,7 @@
 // A port of the Rust runtime (runtimes/rust/rigby-runtime/src/math.rs).
 
 using System;
+using System.Runtime.InteropServices;
 
 namespace Rigby2D
 {
@@ -127,5 +128,31 @@ namespace Rigby2D
         }
 
         public override string ToString() => $"[{A}, {B}, {C}, {D}, {Tx}, {Ty}]";
+    }
+
+    /// <summary>
+    /// Reinterprets a float's bits as an int and back. BitConverter.SingleToInt32Bits and
+    /// Int32BitsToSingle are missing from netstandard2.0, which Rigby2D.Core targets.
+    /// </summary>
+    internal static class FloatBits
+    {
+        [StructLayout(LayoutKind.Explicit)]
+        private struct Overlay
+        {
+            [FieldOffset(0)] public float F;
+            [FieldOffset(0)] public int I;
+        }
+
+        public static int ToInt(float f)
+        {
+            var o = new Overlay { F = f };
+            return o.I;
+        }
+
+        public static float ToFloat(int i)
+        {
+            var o = new Overlay { I = i };
+            return o.F;
+        }
     }
 }

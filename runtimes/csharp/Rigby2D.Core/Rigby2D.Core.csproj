@@ -1,0 +1,35 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!--
+  Rigby2D.Core: the C# runtime core (loading, playback, constraints, physics, clipping, meshes,
+  state machines) as a plain .NET library with no dependencies, for FNA, MonoGame and any other
+  .NET engine. It compiles the same sources as the Unity package (Runtime/Core), so there is one
+  copy of the code and the golden tests cover both.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Rigby2D</RootNamespace>
+    <AssemblyName>Rigby2D.Core</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+
+    <PackageId>Rigby2D.Core</PackageId>
+    <Authors>Rigby2D</Authors>
+    <Description>Runtime core for Rigby2D 2D skeletal animation: loads skeleton exports (.json / .skel + .atlas) and scenes, plays them frame by frame like the Rigby2D editor (meshes, weights, IK, transform, path, physics and slider constraints, skins, clipping, events, crossfades, state machines) and builds the vertex data. No engine dependencies.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://rigby2d.com/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jaisurya-dev-art/rigby2d</RepositoryUrl>
+    <PackageTags>2d;animation;skeletal;rigging;bones;fna;monogame</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../unity/com.rigby2d.unity/Runtime/Core/*.cs" LinkBase="Core" />
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

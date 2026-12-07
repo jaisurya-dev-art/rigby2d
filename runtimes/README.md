@@ -15,6 +15,7 @@ Rust, C++ and C# cores are ports of it, tested against it frame by frame.
 | [`cocos`](cocos) | Cocos Creator 3.8 extension ([guide](cocos/README.md), [中文](cocos/README.zh-CN.md)): the `RigbySkeleton` component for 2D scenes, on the JavaScript runtime. | Complete |
 | [`renpy`](renpy) | Ren'Py 8.3+ ([guide](renpy/README.md)): the runtime in pure Python (`game/rigby2d`, a port of the Rust core, golden-tested the same way) and a `Rigby` displayable whose animations, expressions, overlays and skins are image attributes, with automatic lip-sync from dialogue and voice lines, blinks, gaze and physics. Runs on every platform Ren'Py supports, with nothing to install. | Complete |
 | [`unity/com.rigby2d.unity`](unity/com.rigby2d.unity) | Unity 2021.3+ package ([guide](unity/com.rigby2d.unity/README.md)): `RigbySkeleton`, `RigbyScene`, `RigbyBoneFollower`, importers and a shader. A C# port of the core (`Rigby2D.Core`, no Unity dependency), golden-tested like the Rust one; multi-core and garbage-free. | Complete |
+| [`csharp/Rigby2D.Core`](csharp) | The C# core as a plain .NET library ([guide](csharp/README.md)): `netstandard2.0`, no dependencies, for FNA, MonoGame and any other .NET engine (C# or VB.NET). It compiles the Unity package's `Runtime/Core` sources, so both share one copy of the code and the same golden tests. | Preview |
 
 ## The Rust core
 

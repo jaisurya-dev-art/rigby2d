@@ -122,7 +122,7 @@ namespace Rigby2D
                 return v;
             }
 
-            public double Float() => Shortest(BitConverter.Int32BitsToSingle((int)UInt()));
+            public double Float() => Shortest(FloatBits.ToFloat((int)UInt()));
 
             public uint Varint()
             {

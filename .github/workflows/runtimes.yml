@@ -62,6 +62,11 @@ jobs:
       - name: C# runtime (Unity)
         # The checked-in golden files (state machines included), with the runners' .NET SDK.
         run: node runtimes/unity/com.rigby2d.unity/Tests~/run.mjs
+      - name: C# core as a .NET library (netstandard2.0)
+        # The same sources as a standalone library: fails on any API newer than netstandard2.0.
+        run: |
+          dotnet build runtimes/csharp/Rigby2D.Core -c Release
+          dotnet pack runtimes/csharp/Rigby2D.Core -c Release --no-build -o "$RUNNER_TEMP/nuget"
 
   # The Godot node through its own API: the RigbySkeleton2D tests (playback, events, scenes and a
   # state machine replaying machine.golden.json), in a headless Godot 4.3.

@@ -95,11 +95,8 @@ Shader "Rigby2D/Skeleton"
                 #endif
                 // Premultiplied output; the blend factors of each mode expect it.
                 if (_Multiply > 0.5) return float4(lerp(float3(1, 1, 1), rgb, a), 1.0);
-                if (_Screen > 0.5)
-                {
-                    float3 p = rgb * a;
-                    return float4(p, max(p.r, max(p.g, p.b)));
-                }
+                // Screen writes coverage alpha like every other mode (src/webgl/renderer.js is the
+                // reference): its blend factors only read the colour, so only render targets see it.
                 return float4(rgb * a, a);
             }
             ENDCG
