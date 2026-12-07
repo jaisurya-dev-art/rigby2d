@@ -2422,6 +2422,8 @@ export default {
   "Unlock guides": "Открепить направляющие",
   "Play": "Воспр.",
   "Play the whole animation": "Воспроизводить всю анимацию",
+  "Animation name": "Название анимации",
+  "Rename animation (or double-click its name)": "Переименовать анимацию (или дважды щёлкните по названию)",
   "Playback loops between these frames. Only in the editor: exports play the whole animation.": "Воспроизведение повторяется между этими кадрами. Только в редакторе: при экспорте играет вся анимация.",
   "Length in frames. Type 3s for 3 seconds.": "Длина в кадрах. Введите 3s для 3 секунд.",
   "Play from frame": "Воспроизводить с кадра",

@@ -11,7 +11,7 @@ import { uniqueName } from '../core/model.js';
 import { FPS, Mode, saveSetting, selBone, selSlot, snap } from './app.js';
 import * as edit from './edit.js';
 import { clearSpan, findTrack, makeClipboard, pasteClipboard, planPaste, previewKeys, reverseClipboard, trackRef } from './keyclip.js';
-import { dragValue, h, isMenuOpen, popupMenu, select, textField } from './widgets.js';
+import { dragValue, h, isMenuOpen, popupMenu, select } from './widgets.js';
 import { framesText, parseFrames, playBounds, scrubTime } from './playrange.js';
 import { button, dialog, iconButton, segmented, toggleButton, uiIcon } from './ui.js';
 // The dopesheet's row order and key-selection-by-index live in keyorder.js (core-only, so the
@@ -88,6 +88,33 @@ export function renderControls(app, el) {
     return el;
   };
 
+  // Renaming swaps the animation menu for a name field in place. Enter or leaving it saves, Escape cancels.
+  const rename = () => {
+    const menu = animation.querySelector('select');
+    if (!anim || !menu) return;
+    const input = h('input', { type: 'text', value: anim.name, spellcheck: false, class: 'tl-rename', title: t('Animation name') });
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      const name = input.value.trim();
+      if (save && name && name !== anim.name) {
+        input.blur(); // the bar is not rebuilt while a field in it has focus
+        renameAnimation(app.doc, anim, name);
+        app.changed();
+      } else input.replaceWith(menu);
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', () => finish(true));
+    menu.replaceWith(input);
+    input.focus();
+    input.select();
+  };
+
   const animation = group(
     'tl-animation',
     names.length
@@ -111,13 +138,14 @@ export function renderControls(app, el) {
           app.anim = app.doc.animations.length - 1;
           app.mode = Mode.Animate;
           app.time = 0;
+          renameNext = true;
         }),
       }),
       'timeline:new',
     ),
     anim
       ? [
-          textField(anim.name, changed((v) => renameAnimation(app.doc, anim, v)), { width: '110px' }),
+          iconButton('pencil', { title: t('Rename animation (or double-click its name)'), onclick: rename }),
           h('span', { class: 'tl-label' }, t('Length')),
           // Frames, with the seconds in brackets. Typing "3s" sets 3 seconds (in frames at the project rate).
           Object.assign(
@@ -138,6 +166,8 @@ export function renderControls(app, el) {
         ]
       : null,
   );
+
+  animation.querySelector('select')?.addEventListener('dblclick', rename);
 
   const noAnim = app.anim === null;
   const playback = group(
@@ -236,7 +266,14 @@ export function renderControls(app, el) {
   );
 
   el.replaceChildren(animation, h('span', { class: 'vsep' }), playback, h('span', { class: 'vsep' }), keys, h('span', { class: 'tl-spacer' }), view);
+  // A new animation opens straight into its name field.
+  if (renameNext && el.isConnected) {
+    renameNext = false;
+    rename();
+  }
 }
+
+let renameNext = false;
 
 /** Deletes every selected key. */
 export function deleteSelectedKeys(app) {
@@ -305,6 +342,7 @@ function playRangeFields(app, anim, changed) {
   const fields = [
     h('span', { class: 'tl-label', title: t('Playback loops between these frames. Only in the editor: exports play the whole animation.') }, t('Play')),
     field(lo, (v) => setRange(v, hi), t('Play from frame')),
+    h('span', { class: 'tl-dash' }, '-'),
     field(hi, (v) => setRange(lo, v), t('Play to frame')),
   ];
   if (anim.range) fields.push(iconButton('x', { title: t('Play the whole animation'), onclick: changed(() => (anim.range = undefined)) }));

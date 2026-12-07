@@ -2424,6 +2424,8 @@ export default {
   "Unlock guides": "Sblocca le guide",
   "Play": "Riproduci",
   "Play the whole animation": "Riproduci tutta l’animazione",
+  "Animation name": "Nome dell’animazione",
+  "Rename animation (or double-click its name)": "Rinomina l’animazione (o fai doppio clic sul nome)",
   "Playback loops between these frames. Only in the editor: exports play the whole animation.": "La riproduzione va in ciclo tra questi fotogrammi. Solo nell’editor: le esportazioni riproducono tutta l’animazione.",
   "Length in frames. Type 3s for 3 seconds.": "Durata in fotogrammi. Scrivi 3s per 3 secondi.",
   "Play from frame": "Riproduci dal fotogramma",

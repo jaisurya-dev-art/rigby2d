@@ -2423,6 +2423,8 @@ export default {
   "Unlock guides": "解锁参考线",
   "Play": "播放",
   "Play the whole animation": "播放整个动画",
+  "Animation name": "动画名称",
+  "Rename animation (or double-click its name)": "重命名动画（或双击名称）",
   "Playback loops between these frames. Only in the editor: exports play the whole animation.": "播放在这些帧之间循环。仅在编辑器中有效：导出时播放整个动画。",
   "Length in frames. Type 3s for 3 seconds.": "长度（帧）。输入 3s 表示 3 秒。",
   "Play from frame": "从此帧播放",

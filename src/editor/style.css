@@ -1234,12 +1234,17 @@ input[type='color'] {
   flex: 1 1 0;
   min-width: 0;
 }
+#controls .tl-dash {
+  margin: 0 -2px;
+  color: var(--fg-muted);
+}
 #controls .tl-label,
 #controls .tl-empty {
   color: var(--fg-muted);
   white-space: nowrap;
 }
-#controls select {
+#controls select,
+#controls .tl-rename {
   width: 140px;
 }
 /* Playback speed: as wide as "0.25×", not as an animation name. */
@@ -1263,7 +1268,7 @@ input[type='color'] {
   color: var(--fg-muted);
 }
 /* Narrower timelines: labels go first (the tooltips keep them), then the animation name field. */
-@container (max-width: 1640px) {
+@container (max-width: 1820px) {
   #controls .tl-label,
   #controls .ui-toggle span,
   #controls .ui-btn .ui-btn-label-hide {
@@ -1278,10 +1283,8 @@ input[type='color'] {
   }
 }
 @container (max-width: 1400px) {
-  #controls .tl-animation input[type='text'] {
-    display: none;
-  }
-  #controls select {
+  #controls select,
+  #controls .tl-rename {
     width: 110px;
   }
 }
@@ -1290,7 +1293,7 @@ input[type='color'] {
 #timeline {
   container: timeline / inline-size;
 }
-@container timeline (max-width: 1180px) {
+@container timeline (max-width: 1480px) {
   #controls {
     flex-wrap: wrap;
     row-gap: var(--space-1);
