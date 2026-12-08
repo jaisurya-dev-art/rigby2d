@@ -112,7 +112,10 @@ h3 {
   padding: 8px 12px;
 }
 
-/* ---- navigation ---- */
+/* ---- navigation (chrome.js) ----
+   One bar: the brand, the menus (Product, Runtimes, Docs, Roadmap, Studios, Community) and the
+   actions (Support, Download, Open editor). A group's panel lists its pages with a line each. Below
+   1024px the menus fold into one panel under the menu button. */
 
 .nav {
   position: sticky;
@@ -122,14 +125,14 @@ h3 {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
-
-.nav-row {
+.nav .nav-row {
   display: flex;
   align-items: center;
-  gap: 28px;
-  height: 60px;
+  gap: 24px;
+  height: 64px;
+  max-width: none;
+  padding: 0 32px;
 }
-
 .brand {
   display: flex;
   align-items: center;
@@ -146,120 +149,318 @@ h3 {
 
 .nav nav {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
   margin: 0 auto;
 }
-.nav nav a {
-  white-space: nowrap;
-  padding: 6px 12px;
+.nav-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
   border-radius: 8px;
+  background: none;
   color: var(--muted);
-  text-decoration: none;
+  font: inherit;
   font-size: 0.94rem;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }
-.nav nav a:hover {
+.nav-top svg {
+  opacity: 0.7;
+  transition: transform 0.2s ease;
+}
+.nav-top:hover,
+.nav-group.open > .nav-top {
   color: var(--text);
   background: var(--surface);
 }
-.nav nav .nav-extra {
-  display: none;
+.nav-top[aria-current='page'],
+.nav-group.current > .nav-top {
+  color: var(--text);
 }
+.nav-top[aria-current='page']::after,
+.nav-group.current > .nav-top::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--ice);
+}
+
+.nav-group {
+  position: relative;
+}
+.nav-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 10px);
+  left: -8px;
+  width: 340px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+}
+/* The gap between the button and the panel still counts as the group, so the mouse can cross it. */
+.nav-panel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 12px;
+}
+.nav-group.open > .nav-panel {
+  display: grid;
+}
+.nav-group.open > .nav-top svg {
+  transform: rotate(180deg);
+}
+@media (hover: hover) and (min-width: 1025px) {
+  .nav-group:hover > .nav-panel {
+    display: grid;
+  }
+  .nav-group:hover > .nav-top {
+    color: var(--text);
+    background: var(--surface);
+  }
+}
+.nav-item {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.nav-item:hover,
+.nav-item[aria-current='page'] {
+  background: rgba(255, 255, 255, 0.05);
+}
+.nav-item-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ice);
+  background: var(--bg);
+}
+.nav-item b {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.nav-item small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.35;
+}
+
 .nav-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.nav-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  color: var(--muted);
-  transition: color 0.15s, background 0.15s;
-}
-.nav-icon:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-.nav-icon.discord:hover {
-  color: #5865f2;
-}
-.nav-fund {
-  white-space: nowrap;
+.nav-support {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 500;
+  white-space: nowrap;
   text-decoration: none;
-  transition: border-color 0.15s, background 0.15s;
+  transition: background 0.15s;
 }
-.nav-fund svg {
+.nav-support svg {
   color: #ff6b8a;
 }
-.nav-fund:hover,
-.nav-fund[aria-current='page'] {
-  border-color: #ff6b8a;
-  background: rgba(255, 107, 138, 0.08);
+.nav-support:hover,
+.nav-support[aria-current='page'] {
+  background: rgba(255, 107, 138, 0.1);
 }
-/* Studios: always visible in the header, in the brand's ice blue. */
-.nav-studios {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 13px;
-  border: 1px solid rgba(181, 211, 231, 0.45);
-  border-radius: 999px;
-  color: var(--ice);
-  background: rgba(181, 211, 231, 0.07);
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+.nav-menu-only {
+  display: none;
 }
-.nav-studios:hover,
-.nav-studios[aria-current='page'] {
-  border-color: var(--ice);
-  background: rgba(181, 211, 231, 0.14);
-  color: #fff;
+
+.nav-toggle {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 42px;
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
 }
-.nav nav .nav-studios-extra {
-  color: var(--ice);
-  font-weight: 600;
+.nav-toggle span {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
-.nav nav .nav-studios-extra svg {
-  vertical-align: -2px;
+.nav.open .nav-toggle span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
 }
-/* Narrower desktops: the header keeps one line by dropping the download button (still in the page)
-   and tightening the links. */
-@media (max-width: 1440px) {
-  .nav nav a {
-    padding: 6px 9px;
-  }
+.nav.open .nav-toggle span:nth-child(2) {
+  opacity: 0;
+}
+.nav.open .nav-toggle span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+/* Narrower desktops: Download goes first (it's on the page too), then the menus tighten. */
+@media (max-width: 1240px) {
   .nav-download {
     display: none;
   }
+  .nav .nav-row {
+    gap: 16px;
+  }
+  .nav-top {
+    padding: 0 9px;
+  }
 }
-@media (max-width: 1080px) {
-  .nav-fund span {
+
+/* Tablets and phones: one panel under the menu button, the groups as labelled sections. */
+@media (max-width: 1024px) {
+  .nav .nav-row {
+    gap: 12px;
+    padding: 0 24px;
+  }
+  .nav-actions {
+    margin-left: auto;
+  }
+  .nav-actions .nav-support {
     display: none;
   }
-  .nav-fund {
-    padding: 0 10px;
+  .nav-toggle {
+    display: flex;
+  }
+  .nav nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: 8px 24px 24px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  .nav.open,
+  .nav.open nav {
+    background: var(--bg);
+  }
+  .nav.open nav {
+    display: flex;
+  }
+  .nav nav > .nav-top {
+    height: auto;
+    padding: 16px 4px;
+    border-radius: 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    font-size: 1.05rem;
+  }
+  .nav nav > .nav-top:hover {
+    background: none;
+  }
+  .nav-group {
+    padding: 16px 0 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-group > .nav-top {
+    height: auto;
+    padding: 0 4px 6px;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+  .nav-group > .nav-top svg,
+  .nav-top::after {
+    display: none;
+  }
+  .nav-group .nav-panel,
+  .nav-group.open .nav-panel {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    position: static;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .nav-panel::before {
+    display: none;
+  }
+  .nav-item {
+    padding: 8px 4px;
+  }
+  .nav-menu-only {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 20px;
   }
 }
-.nav nav .nav-fund-extra svg {
-  color: #ff6b8a;
-  vertical-align: -2px;
+@media (max-width: 640px) {
+  .nav .nav-row {
+    padding: 0 16px;
+  }
+  .nav nav {
+    padding: 8px 16px 24px;
+  }
+  .nav-group .nav-panel,
+  .nav-group.open .nav-panel {
+    grid-template-columns: 1fr;
+  }
+  .nav-actions .nav-download {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .nav .btn.small {
+    padding: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-toggle span,
+  .nav-top svg {
+    transition: none;
+  }
 }
 
 /* ---- buttons ---- */
@@ -736,9 +937,6 @@ h3 {
 /* ---- responsive ---- */
 
 @media (max-width: 1000px) {
-  .nav-download {
-    display: none !important;
-  }
   .foot-grid {
     grid-template-columns: 1fr 1fr 1fr;
   }
@@ -760,16 +958,6 @@ h3 {
 }
 
 @media (max-width: 820px) {
-  .nav nav {
-    display: none;
-  }
-  .nav-actions {
-    margin-left: auto;
-  }
-  .nav-icon,
-  .nav-fund {
-    display: none;
-  }
   .hero-grid,
   .split {
     grid-template-columns: 1fr;
@@ -897,10 +1085,6 @@ h3 {
 }
 
 /* ---- Demos page ---- */
-
-.nav nav a[aria-current='page'] {
-  color: var(--text);
-}
 
 .page-head {
   padding: 72px 0 8px;
@@ -1226,108 +1410,6 @@ h3 {
 }
 .license-text .anchor {
   display: none;
-}
-
-/* ---- mobile menu ---- */
-
-.nav-toggle {
-  display: none;
-  flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  width: 42px;
-  height: 42px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-}
-.nav-toggle span {
-  display: block;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--text);
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-.nav.open .nav-toggle span:nth-child(1) {
-  transform: translateY(7px) rotate(45deg);
-}
-.nav.open .nav-toggle span:nth-child(2) {
-  opacity: 0;
-}
-.nav.open .nav-toggle span:nth-child(3) {
-  transform: translateY(-7px) rotate(-45deg);
-}
-
-@media (max-width: 960px) {
-  .nav nav {
-    display: none;
-  }
-  .nav-icon,
-  .nav-fund {
-    display: none;
-  }
-  .nav-actions {
-    margin-left: auto;
-  }
-  .nav-row {
-    gap: 12px;
-  }
-  .nav-toggle {
-    display: flex;
-  }
-  .nav nav {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    gap: 0;
-    margin: 0;
-    padding: 8px 16px 16px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-  }
-  .nav.open nav {
-    display: flex;
-  }
-  .nav.open {
-    background: var(--bg);
-  }
-  .nav nav a,
-  .nav nav .nav-extra {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 4px;
-    border-radius: 0;
-    font-size: 1.05rem;
-    color: var(--text);
-    border-bottom: 1px solid var(--line);
-  }
-  .nav nav a:hover {
-    background: none;
-  }
-  .nav nav a:last-child {
-    border-bottom: 0;
-  }
-  .nav nav a[aria-current='page'] {
-    color: var(--steel);
-  }
-}
-
-@media (max-width: 380px) {
-  .nav .btn.small {
-    padding: 0 12px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nav-toggle span {
-    transition: none;
-  }
 }
 
 .waitlist {
@@ -3755,51 +3837,6 @@ dialog.thanks .goal {
   }
 }
 
-/* The Studios link stays in the header on tablets (the other links fold into the menu), and leads
-   the phone menu in ice blue. */
-@media (max-width: 960px) {
-  .nav nav .nav-studios-extra {
-    color: var(--ice);
-    font-weight: 600;
-  }
-}
-@media (max-width: 560px) {
-  .nav-studios {
-    padding: 0 10px;
-  }
-  .nav-studios span {
-    display: none;
-  }
-}
-/* With Studios in the header, narrower desktops make room step by step: Support shrinks to its
-   heart (where Download also goes), then the Discord and GitHub icons go (both stay in the menu and the footer). */
-@media (max-width: 1440px) {
-  .nav-fund span {
-    display: none;
-  }
-  .nav-fund {
-    padding: 0 10px;
-  }
-}
-@media (max-width: 1180px) {
-  .nav-actions .nav-icon {
-    display: none;
-  }
-  .nav nav a {
-    padding: 6px 7px;
-  }
-}
-/* The header spans the full window: the brand sits top left, the actions top right. */
-.nav .nav-row {
-  max-width: none;
-  padding: 0 32px;
-}
-@media (max-width: 820px) {
-  .nav .nav-row {
-    padding: 0 24px;
-  }
-}
-
 /* ---- Founding Creators (creators.js, creators.json) ---- */
 .creator-grid {
   display: grid;
@@ -4339,70 +4376,6 @@ dialog.thanks .goal {
   }
 }
 
-/* Header: Roadmap and Partner (chrome.js), pills beside Studios. Roadmap in the brand's ice blue
-   outline, Partner in warm gold so the money ask reads apart from the free product. */
-.nav-pill {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: 0.9rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
-}
-.nav-roadmap svg {
-  color: var(--ice);
-}
-.nav-roadmap:hover,
-.nav-roadmap[aria-current='page'] {
-  border-color: var(--ice);
-  background: rgba(181, 211, 231, 0.1);
-}
-.nav-partner {
-  border-color: rgba(232, 192, 122, 0.5);
-  color: #f1d29a;
-  background: rgba(232, 192, 122, 0.07);
-  font-weight: 600;
-}
-.nav-partner:hover,
-.nav-partner[aria-current='page'] {
-  border-color: #e8c07a;
-  background: rgba(232, 192, 122, 0.15);
-  color: #fff;
-}
-.nav nav .nav-roadmap-extra svg {
-  color: var(--ice);
-  vertical-align: -2px;
-}
-.nav nav .nav-partner-extra {
-  color: #f1d29a;
-  font-weight: 600;
-}
-.nav nav .nav-partner-extra svg {
-  vertical-align: -2px;
-}
-/* Wide screens show both labels. Below 1760px they shrink to their icons (the title still names them). */
-@media (max-width: 1760px) {
-  .nav-pill span {
-    display: none;
-  }
-  .nav-pill {
-    padding: 0 10px;
-  }
-}
-/* Small desktops have no room left: Roadmap and Partner stay in the footer and the home page band. */
-@media (max-width: 1360px) {
-  .nav-pill {
-    display: none;
-  }
-}
-
 /* The gold Partner button (home hero, support section). */
 .btn.partner {
   border-color: rgba(232, 192, 122, 0.6);
@@ -4414,13 +4387,6 @@ dialog.thanks .goal {
   background: rgba(232, 192, 122, 0.16);
   color: #fff;
 }
-/* With Roadmap and Partner in the header, the Download button (also on the page) steps out a little earlier. */
-@media (max-width: 1520px) {
-  .nav-download {
-    display: none;
-  }
-}
-
 /* Home page hero: the road to 1.0 (index.html, .one). Copy and calls to action on the left, the
    milestones on the right, the engines below, a large faint 1.0 behind. */
 .one {

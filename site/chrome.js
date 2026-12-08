@@ -6,6 +6,8 @@
 // `base` is the way back to the site's root from the page ('./', '../' or '/'); `mark` and
 // `lockup` are the brand images as that page can reach them.
 
+import { icon } from './icons.js';
+
 export const DISCORD = 'https://discord.gg/VQZ875eq6s';
 export const GITHUB = 'https://github.com/jaisurya-dev-art/rigby2d';
 export const X = 'https://x.com/Rigby2d';
@@ -17,57 +19,82 @@ const GITHUB_PATH =
 
 const HEART = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
 
-const BUILDING = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>`;
-
-/** Lucide's milestone and handshake: the header's Roadmap and Partner buttons. */
-const MILESTONE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13v8"/><path d="M12 3v3"/><path d="M18.172 6a2 2 0 0 1 1.414.586l2.06 2.06a1.207 1.207 0 0 1 0 1.708l-2.06 2.06a2 2 0 0 1-1.414.586H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/></svg>`;
-
-const HANDSHAKE = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>`;
-
 const X_PATH = 'M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z';
 
 /** An inline brand icon ('discord', 'github' or 'x'). */
 export const brandIcon = (name, size = 18) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${{ discord: DISCORD_PATH, x: X_PATH }[name] ?? GITHUB_PATH}"/></svg>`;
 
-const SECTIONS = [
-  ['features', '#features', 'Features'],
-  ['demos', 'demos/', 'Demos'],
-  ['runtimes', 'runtimes/', 'Runtimes'],
-  ['addons', 'addons/', 'Add-ons'],
-  ['docs', 'docs/', 'Docs'],
-  ['vs', 'vs/spine/', 'Compare'],
-  ['blog', 'blog/', 'Devlog'],
+/**
+ * The header's menus: a top item is a link, or a group whose panel lists its pages with a line
+ * each. `ids` are the pages (the `active` names) a group holds, so the group lights up on them.
+ */
+const MENU = [
+  {
+    label: 'Product',
+    ids: ['features', 'demos', 'addons', 'vs'],
+    items: [
+      ['#features', 'sparkles', 'Features', 'What Rigby2D can do, for games and film'],
+      ['demos/', 'play', 'Demos', 'Characters to open, play and take apart'],
+      ['addons/', 'puzzle', 'Add-ons', 'Tools and scripts that extend the editor'],
+      ['vs/spine/', 'git-compare-arrows', 'Compare', 'Rigby2D next to Spine, Moho and Toon Boom'],
+    ],
+  },
+  { id: 'runtimes', href: 'runtimes/', label: 'Runtimes' },
+  { id: 'docs', href: 'docs/', label: 'Docs' },
+  { id: 'roadmap', href: 'roadmap/', label: 'Roadmap' },
+  {
+    label: 'Studios',
+    ids: ['studios', 'partners'],
+    items: [
+      ['studios/', 'building', 'For studios', 'Free for every seat, with priority support'],
+      ['partners/', 'handshake', 'Become a partner', 'Runtime Partner and Studio Partner tiers'],
+    ],
+  },
+  {
+    label: 'Community',
+    ids: ['blog'],
+    items: [
+      ['blog/', 'newspaper', 'Devlog', 'News, releases and behind the scenes'],
+      [DISCORD, 'discord', 'Discord', 'Chat with artists and game developers'],
+      [X, 'x', 'X', 'Follow @Rigby2d'],
+      [GITHUB, 'github', 'GitHub', 'Source code, issues and releases'],
+    ],
+  },
 ];
 
+const ID_OF = { '#features': 'features', 'demos/': 'demos', 'addons/': 'addons', 'vs/spine/': 'vs', 'studios/': 'studios', 'partners/': 'partners', 'blog/': 'blog' };
+
 export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } = {}) {
-  const link = ([id, href, label]) => `<a href="${base}${href}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`;
+  const current = (id) => (id && id === active ? ' aria-current="page"' : '');
+  const glyph = (name) => (['discord', 'x', 'github'].includes(name) ? brandIcon(name, 18) : icon(name, 18));
+  const item = ([href, ic, title, line]) => {
+    const external = href.startsWith('http');
+    return `<a class="nav-item" href="${external ? href : base + href}"${external ? ' rel="noopener"' : ''}${current(ID_OF[href])}><span class="nav-item-icon">${glyph(ic)}</span><span><b>${title}</b><small>${line}</small></span></a>`;
+  };
+  const entry = (m, i) =>
+    m.items
+      ? `<div class="nav-group${m.ids.includes(active) ? ' current' : ''}">
+            <button class="nav-top" type="button" aria-expanded="false" aria-controls="nav-panel-${i}">${m.label}${icon('chevron-down', 14)}</button>
+            <div class="nav-panel" id="nav-panel-${i}">${m.items.map(item).join('')}</div>
+          </div>`
+      : `<a class="nav-top" href="${base}${m.href}"${current(m.id)}>${m.label}</a>`;
   return `<header class="nav">
       <div class="wrap nav-row">
         <a class="brand" href="${base}" aria-label="Rigby2D home"><img src="${mark}" alt="" width="28" height="28" /><span>Rigby<b>2D</b></span></a>
-        <nav id="site-nav" aria-label="Sections">
-          <a class="nav-extra nav-studios-extra" href="${base}studios/"${active === 'studios' ? ' aria-current="page"' : ''}>${BUILDING} For studios</a>
-          ${SECTIONS.map(link).join('\n          ')}
-          <a class="nav-extra" href="${base}#download">Download</a>
-          <a class="nav-extra nav-roadmap-extra" href="${base}roadmap/"${active === 'roadmap' ? ' aria-current="page"' : ''}>${MILESTONE} Road to 1.0</a>
-          <a class="nav-extra nav-partner-extra" href="${base}partners/"${active === 'partners' ? ' aria-current="page"' : ''}>${HANDSHAKE} Become a partner</a>
-          <a class="nav-extra nav-fund-extra" href="${base}fund/"${active === 'fund' ? ' aria-current="page"' : ''}>${HEART} Support Rigby2D</a>
-          <a class="nav-extra" href="${DISCORD}" rel="noopener">${brandIcon('discord', 16)} Discord</a>
-          <a class="nav-extra" href="${X}" rel="noopener">${brandIcon('x', 16)} X</a>
-          <a class="nav-extra" href="${GITHUB}" rel="noopener">${brandIcon('github', 16)} GitHub</a>
+        <nav id="site-nav" aria-label="Main">
+          ${MENU.map(entry).join('\n          ')}
+          <div class="nav-menu-only">
+            <a class="nav-support" href="${base}fund/"${current('fund')}>${HEART} Support Rigby2D</a>
+            <a class="btn" href="${base}#download">Download</a>
+          </div>
         </nav>
         <div class="nav-actions">
-          <a class="nav-studios" href="${base}studios/" title="Rigby2D for studios: free for every seat" data-goatcounter-click="site-studios-nav"${active === 'studios' ? ' aria-current="page"' : ''}>${BUILDING}<span>Studios</span></a>
-          <a class="nav-pill nav-roadmap" href="${base}roadmap/" title="The road to Rigby2D 1.0" data-goatcounter-click="site-roadmap-nav"${active === 'roadmap' ? ' aria-current="page"' : ''}>${MILESTONE}<span>Roadmap</span></a>
-          <a class="nav-pill nav-partner" href="${base}partners/" title="Become a Runtime Partner" data-goatcounter-click="site-partners-nav"${active === 'partners' ? ' aria-current="page"' : ''}>${HANDSHAKE}<span>Partner</span></a>
-          <a class="nav-fund" href="${base}fund/" title="Rigby2D is free. Supporters keep it moving." data-goatcounter-click="site-fund-nav"${active === 'fund' ? ' aria-current="page"' : ''}>${HEART}<span>Support</span></a>
-          <a class="nav-icon discord" href="${DISCORD}" rel="noopener" title="Discord: the community" aria-label="Rigby2D on Discord" data-goatcounter-click="site-community-nav">${brandIcon('discord')}</a>
-          <a class="nav-icon" href="${X}" rel="noopener" title="Follow @Rigby2d on X" aria-label="Rigby2D on X" data-goatcounter-click="site-x-nav">${brandIcon('x')}</a>
-          <a class="nav-icon" href="${GITHUB}" rel="noopener" title="Source code on GitHub" aria-label="Rigby2D on GitHub" data-goatcounter-click="site-github-nav">${brandIcon('github')}</a>
+          <a class="nav-support" href="${base}fund/" title="Rigby2D is free. Supporters keep it moving." data-goatcounter-click="site-fund-nav"${current('fund')}>${HEART}<span>Support</span></a>
           <a class="btn small nav-download" href="${base}#download" data-goatcounter-click="site-download-nav">Download</a>
           <a class="btn small primary" href="${base}editor/" data-goatcounter-click="site-open-editor-nav">Open editor</a>
+          <button class="nav-toggle" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="site-nav"><span></span><span></span><span></span></button>
         </div>
-        <button class="nav-toggle" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="site-nav"><span></span><span></span><span></span></button>
       </div>
     </header>`;
 }
@@ -128,12 +155,63 @@ export function siteFooter({ base = '/', lockup = '/blog/lockup.svg' } = {}) {
     </footer>`;
 }
 
-/** The phone menu for generated pages (the Vite pages use nav.js). */
-export const NAV_SCRIPT = `<script>
-      const toggle = document.querySelector('.nav-toggle');
-      toggle.addEventListener('click', () => {
-        const open = toggle.getAttribute('aria-expanded') !== 'true';
-        toggle.setAttribute('aria-expanded', String(open));
-        document.querySelector('.nav').classList.toggle('open', open);
-      });
-    </script>`;
+/**
+ * The header's behaviour: the menu groups open on click (and on hover with a mouse, in CSS), and on
+ * small screens the menu button shows and hides the whole menu. Self-contained: generated pages
+ * get it as an inline script (NAV_SCRIPT), the Vite pages call it through nav.js.
+ */
+export function installNav() {
+  const header = document.querySelector('.nav');
+  const toggle = header && header.querySelector('.nav-toggle');
+  if (!header || !toggle) return;
+  const groups = [...header.querySelectorAll('.nav-group')];
+  const close = (except) =>
+    groups.forEach((g) => {
+      if (g === except) return;
+      g.classList.remove('open');
+      g.querySelector('.nav-top').setAttribute('aria-expanded', 'false');
+    });
+  const setMenu = (open) => {
+    header.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close the menu' : 'Open the menu');
+  };
+  groups.forEach((g) => {
+    const button = g.querySelector('.nav-top');
+    button.addEventListener('click', () => {
+      const open = !g.classList.contains('open');
+      close(g);
+      g.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', String(open));
+    });
+  });
+  toggle.addEventListener('click', () => setMenu(!header.classList.contains('open')));
+  // A link was followed (often an anchor on this page): the menus have done their job.
+  header.querySelector('#site-nav').addEventListener('click', (e) => {
+    if (e.target.closest('a')) {
+      close();
+      setMenu(false);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = groups.find((g) => g.classList.contains('open'));
+    if (open) {
+      close();
+      open.querySelector('.nav-top').focus();
+    } else if (header.classList.contains('open')) {
+      setMenu(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (header.contains(e.target)) return;
+    close();
+    setMenu(false);
+  });
+  // Back to a wide window: the menu is in the bar again.
+  matchMedia('(min-width: 1025px)').addEventListener('change', (e) => e.matches && setMenu(false));
+}
+
+/** The header's script for generated pages (the Vite pages use nav.js). */
+export const NAV_SCRIPT = `<script>(${installNav.toString()})();</script>`;
