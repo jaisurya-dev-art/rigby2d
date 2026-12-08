@@ -4066,11 +4066,37 @@ dialog.thanks .goal {
 }
 /* Roadmap page (roadmap/): the funding banner, the release schedule and the project cards */
 .rm-fund {
-  padding: 34px 0;
-  border-bottom: 1px solid var(--line);
+  position: relative;
+  overflow: hidden;
+  padding: 40px 0;
+  border-bottom: 1px solid rgba(255, 107, 138, 0.22);
+  /* Warm rose and gold, apart from the blue page head below: this band is the ask. */
   background:
-    radial-gradient(70% 140% at 0% 0%, rgba(64, 140, 230, 0.22), transparent 60%),
-    linear-gradient(180deg, #0f1620, #0c0f14);
+    radial-gradient(55% 160% at 85% 50%, rgba(255, 107, 138, 0.24), transparent 62%),
+    radial-gradient(45% 120% at 0% 0%, rgba(232, 192, 122, 0.14), transparent 60%),
+    linear-gradient(180deg, #1a0f14, #110b0e);
+}
+.rm-fund::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ff6b8a 30%, #e8c07a 70%, transparent);
+  opacity: 0.8;
+}
+.rm-fund-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  color: #ff8fa6;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.rm-fund-eyebrow svg {
+  color: #ff6b8a;
 }
 .rm-fund-grid {
   display: grid;
@@ -4098,8 +4124,22 @@ dialog.thanks .goal {
 .goal.rm-fund-box {
   max-width: none;
   margin: 0;
-  padding: 22px 24px;
-  background: rgba(23, 24, 27, 0.85);
+  padding: 24px 26px;
+  border-color: rgba(255, 107, 138, 0.38);
+  background: rgba(20, 13, 16, 0.88);
+  box-shadow: 0 0 0 1px rgba(255, 107, 138, 0.08), 0 24px 60px rgba(255, 107, 138, 0.14);
+}
+.rm-fund-box .goal-bar span {
+  background: linear-gradient(90deg, #ff6b8a, #e8c07a);
+}
+.rm-fund-actions .btn.primary {
+  border-color: #ff6b8a;
+  background: #ff6b8a;
+  color: #1a0a10;
+}
+.rm-fund-actions .btn.primary:hover {
+  border-color: #ff8fa6;
+  background: #ff8fa6;
 }
 .rm-fund-actions {
   display: grid;
