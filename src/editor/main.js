@@ -29,6 +29,7 @@ import { clearViewState, hasViewState } from './visibility.js';
 import * as inspector from './inspector.js';
 import * as rigPanel from './rigpanel.js';
 import * as machineUi from './machineui.js';
+import * as playMode from './playmode.js';
 import { poseFromWire } from './posewire.js';
 import { findPanel } from './docklayout.js';
 import { GraphEditor } from './graph.js';
@@ -73,13 +74,23 @@ const app = new App();
 // While the State machine panel previews a machine, the viewport shows its pose (App.pose). Popped
 // out into its own window, the panel runs the preview there and sends the pose (posewire.js).
 let remoteMachinePose = null;
+// Play mode (playmode.js) runs the preview in this window, so its pose wins over a popped-out panel's.
+const remotePose = () => (playMode.playing() ? null : remoteMachinePose);
 app.machinePreview = {
   get pose() {
-    return remoteMachinePose ?? machineUi.preview.pose;
+    return remotePose() ?? machineUi.preview.pose;
   },
   get doc() {
-    return remoteMachinePose ? app.doc : machineUi.preview.doc;
+    return remotePose() ? app.doc : machineUi.preview.doc;
   },
+};
+// Play mode: F5 and the viewport toolbar's Play button (Game workspace).
+app.playMode = {
+  get on() {
+    return playMode.playing();
+  },
+  toggle: () => has(app, 'play') && playMode.toggle(app),
+  stop: () => playMode.stop(app),
 };
 // Errors anywhere in the editor, and status messages, go to the log (View ▸ Log).
 log.installCapture(app);
@@ -831,7 +842,9 @@ function frame(now) {
   app.advancePlayback(dt);
   app.sanitize();
   // The State machine panel: its preview runs and its graph redraws (only while it is on screen).
-  machineUi.tick(app, dt, $('#machine').offsetParent !== null);
+  // Play mode sets the inputs from the keys first; its preview runs even with the panel closed.
+  playMode.tick(app, dt);
+  machineUi.tick(app, dt, $('#machine').offsetParent !== null, playMode.playing());
   // Audio tracks (Film) start with playback, and restart when the time jumps or loops.
   const jumped = app.playing && (!audioPlaying || app.anim !== lastAnim || app.time < lastTime || app.time - lastTime > 0.25);
   if (jumped && has(app, 'audio') && app.playDirection > 0) startAudio(app.doc, app.currentAnimation()?.name, app.time, clipTracks(app.doc, app.currentAnimation()?.name));

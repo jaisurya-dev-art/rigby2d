@@ -1335,6 +1335,14 @@ export class Viewport {
     }
     document.activeElement?.blur?.();
     const pos = this.eventPos(e);
+    // Play mode locks editing: any button pans the view.
+    if (this.app.playMode?.on) {
+      e.preventDefault();
+      this.press = null;
+      this.rightPress = null;
+      this.panning = pos;
+      return;
+    }
     // Guides: a press on a ruler, the corner or a guide is handled here, not as selection.
     if (e.button === 0 && this.app.guides.enabled && this.rulerPointerDown(pos)) {
       this.press = null;
@@ -1389,7 +1397,7 @@ export class Viewport {
       if (this.press.started) this.dragMove(pos, e.shiftKey);
     }
     // Shared bone highlight: light up the bone under the cursor, unless dragging or in a sub-editor.
-    if (!this.panning && !this.press && !this.meshTool.active && !this.shapeTool.active && !this.warpTool.active) {
+    if (!this.panning && !this.press && !this.app.playMode?.on && !this.meshTool.active && !this.shapeTool.active && !this.warpTool.active) {
       // The last drawn pose, unless the skeleton changed since (a bone added, an undo, another file).
       const last = this.lastPose;
       const fresh = last && last.world.length === app.doc.bones.length && this.lastPoseDoc === app.doc;

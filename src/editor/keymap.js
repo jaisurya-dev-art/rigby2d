@@ -17,6 +17,7 @@ export const ACTIONS = [
   ['mode.toggle', tn('Switch Setup / Animate')],
   ['play.forward', tn('Play forward / stop')],
   ['play.backward', tn('Play backward / stop')],
+  ['play.mode', tn('Play mode: try the character with game controls')],
   ['time.start', tn('Go to first frame')],
   ['time.end', tn('Go to last key')],
   ['key.next', tn('Next key')],
@@ -95,6 +96,7 @@ const COMMON = {
   'pose.paste': ['ctrl+alt+v'],
   'pose.pasteFlipped': ['ctrl+shift+alt+v'],
   'view.bones': ['ctrl+shift+b'],
+  'play.mode': ['f5'],
   'machine.inputs': ['t'],
   'machine.inspector': ['n'],
 };

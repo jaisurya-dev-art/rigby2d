@@ -11,6 +11,7 @@ import { guidesPanel } from './guidesui.js';
 import { viewFilterButton } from './viewfilter.js';
 import { dragValue, h } from './widgets.js';
 import { button, iconButton, segmented, toggleButton, tooltip, uiIcon } from './ui.js';
+import { has } from './workspaces.js';
 import { t, tn } from './i18n.js';
 
 const AXES = [
@@ -72,6 +73,26 @@ export function render(app, el) {
     fn(...args);
     app.changed();
   };
+  // Play mode locks editing: the bar keeps only the way out.
+  if (app.playMode?.on) {
+    el.replaceChildren(
+      h('span', { class: 'toolbar-spacer' }),
+      button(t('Stop'), { kind: 'primary', icon: 'square', title: t('Stop playing'), shortcut: shortcutLabel(app.keymap, 'play.mode'), onclick: () => app.playMode.stop() }),
+    );
+    return;
+  }
+  const playButton = has(app, 'play')
+    ? button(t('Play'), {
+        icon: 'gamepad-2',
+        title: t('Play mode: try the character with game controls'),
+        shortcut: shortcutLabel(app.keymap, 'play.mode'),
+        onclick: () => app.playMode?.toggle(),
+      })
+    : null;
+  if (playButton) {
+    playButton.classList.add('play-mode-btn');
+    playButton.dataset.tut = 'play';
+  }
   // Tools: icon and name; the name hides when the bar is narrow (the tooltip keeps it).
   const tools = TOOLS.map((tool) =>
     h(
@@ -209,6 +230,8 @@ export function render(app, el) {
       onion,
       guides,
       autoKey,
+      playButton ? h('span', { class: 'vsep' }) : null,
+      playButton,
     ].filter(Boolean),
   );
 }

@@ -41,6 +41,7 @@ export function runAction(app, action, ctx) {
     'mode.toggle': () => app.toggleMode(),
     'play.forward': () => app.togglePlay(1),
     'play.backward': () => app.togglePlay(-1),
+    'play.mode': () => app.playMode?.toggle(),
     'time.start': () => app.setTime(0),
     'time.end': () => app.jumpToEnd(),
     'key.next': () => app.stepKey(1),

@@ -177,6 +177,11 @@ export class Skeleton {
      * antidiagonal y = -x + pos. Locked guides can't be dragged. Work files only.
      */
     this.guides = [];
+    /**
+     * Play mode's keys (editor/playcontrols.js): { machine name: { input name: binding } }, only
+     * the bindings the user set. Work files only.
+     */
+    this.playControls = {};
   }
 
   static fromJson(json) {
@@ -649,6 +654,19 @@ function writeAttachment(a) {
   return o;
 }
 
+/** Play mode's keys of a work file: objects by machine, then by input (checked again when used). */
+function readPlayControls(o) {
+  const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!isObject(o)) return {};
+  const out = {};
+  for (const [machine, inputs] of Object.entries(o)) {
+    if (!isObject(inputs)) continue;
+    const kept = Object.fromEntries(Object.entries(inputs).filter(([, b]) => isObject(b)));
+    if (Object.keys(kept).length) out[machine] = raw(kept);
+  }
+  return out;
+}
+
 /** Placed ruler guides of a work file; anything malformed is dropped. */
 function readGuides(list) {
   if (!Array.isArray(list)) return [];
@@ -769,6 +787,7 @@ function readSkeleton(o) {
   sk.scene = readScene(o.scene);
   sk.film = readFilm(o.film);
   sk.guides = readGuides(o.guides);
+  sk.playControls = readPlayControls(o.playControls);
   sk.audio = arr(o.audio, 'audio')
     .filter((t) => t && typeof t.sound === 'string' && typeof t.animation === 'string')
     .map((t) => ({ sound: t.sound, animation: t.animation, offset: Number.isFinite(t.offset) ? t.offset : 0, volume: Number.isFinite(t.volume) ? Math.max(0, t.volume) : 1 }));
@@ -913,5 +932,6 @@ function writeSkeleton(sk) {
   if (sk.film) out.film = raw(sk.film);
   if (hasStateMachines(sk.stateMachines)) out.stateMachines = raw(sk.stateMachines);
   if (sk.guides.length) out.guides = sk.guides.map((g) => (g.locked ? { axis: g.axis, pos: g.pos, locked: true } : { axis: g.axis, pos: g.pos }));
+  if (Object.keys(sk.playControls).length) out.playControls = raw(sk.playControls);
   return out;
 }

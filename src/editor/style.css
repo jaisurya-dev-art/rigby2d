@@ -6427,3 +6427,181 @@ input[type='range'] {
   width: auto !important;
   border-left: none;
 }
+
+/* Play mode (playmode.js): the HUD over the viewport, and the locked interface around it. */
+#app.play-mode [inert] {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+#app.play-mode #viewport {
+  cursor: grab;
+}
+.play-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+.play-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px 12px;
+  border: 1px solid var(--ui-accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+  box-shadow: var(--shadow-popover);
+  white-space: nowrap;
+}
+.play-banner svg {
+  color: var(--ui-accent);
+}
+.play-banner-name {
+  font-weight: 600;
+}
+.play-banner-hint {
+  color: var(--fg-muted);
+}
+.play-card {
+  position: absolute;
+  left: 10px;
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-1) 85%, transparent);
+  box-shadow: var(--shadow-popover);
+}
+.play-state {
+  top: 10px;
+}
+.play-controls {
+  bottom: 56px;
+}
+.play-card-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.play-layers,
+.play-inputs,
+.play-control-list {
+  display: grid;
+  gap: 3px;
+}
+.play-inputs:not(:empty) {
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.play-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.play-row-name {
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.play-row-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.play-events:empty,
+.play-fps:empty,
+.play-inputs:empty {
+  display: none;
+}
+.play-event {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--warning);
+  animation: play-event-in 0.25s ease-out;
+}
+@keyframes play-event-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+.play-fps {
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+.play-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.play-keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+.play-control-name {
+  color: var(--fg-muted);
+}
+.play-empty {
+  color: var(--fg-muted);
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-event {
+    animation: none;
+  }
+}
+/* Play controls in the State machine panel's Inspector (playcontrolsui.js). */
+.play-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.play-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.play-chip .ui-icon-btn-sm {
+  width: 18px;
+  height: 18px;
+  color: var(--fg-faint);
+}
+.play-chip .ui-icon-btn-sm:hover {
+  color: var(--fg);
+}
+.play-chip-wait {
+  padding: 1px 8px;
+  border: 1px dashed var(--ui-accent);
+  border-radius: 4px;
+  color: var(--ui-accent);
+  font-size: var(--text-xs);
+  animation: play-wait 1s ease-in-out infinite alternate;
+}
+@keyframes play-wait {
+  to {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-chip-wait {
+    animation: none;
+  }
+}

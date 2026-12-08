@@ -54,6 +54,7 @@ import {
 import { MachineGraph, arrowText, typeLabel } from './machinegraph.js';
 import { MachineHistory } from './machinehistory.js';
 import { MachinePreview } from './machinepreview.js';
+import { playControlsSection } from './playcontrolsui.js';
 import * as platform from './platform.js';
 import { button, checkbox, fieldRow, fields, hint, iconButton, section, toggleButton, uiIcon } from './ui.js';
 import { dragValue, h, popupMenu, select, submenuItem, widgetState } from './widgets.js';
@@ -156,6 +157,11 @@ export function selectItem(sel) {
 }
 
 /** The machine and layer shown, fixing the panel's choice when they are gone. */
+/** The machine chosen in the panel (a name), or null: what Play mode plays. */
+export function selectedMachine() {
+  return ui.machine;
+}
+
 function current(app) {
   const machines = app.doc.stateMachines?.machines;
   const list = Array.isArray(machines) ? machines.filter((m) => m && typeof m.name === 'string') : [];
@@ -1646,7 +1652,7 @@ function propsColumn(app, m, layer) {
   if (kind === 'state' && item) return stateProps(app, m, layer, item);
   if (kind === 'transition' && item) return transitionProps(app, m, layer, item);
   if (kind === 'group' && item) return groupProps(app, m, layer, item);
-  if (kind === 'input' && item) return [inputProps(app, m, item)];
+  if (kind === 'input' && item) return [inputProps(app, m, item), playControlsSection(app, m, item, refresh)].filter(Boolean);
   if (kind === 'any') return [section(t('Any state'), hint(t('Transitions from Any state can fire whatever state the layer is in.'))), transitionsOut(app, layer, ANY)];
   return layerProps(app, m, layer);
 }
@@ -1661,11 +1667,11 @@ function showHistory(m) {
 
 /**
  * Every frame (main.js): runs the preview and redraws the graph. `visible` is whether the panel is
- * on screen; the preview stops when the panel is closed.
+ * on screen; the preview stops when the panel is closed, unless Play mode (`playing`) runs it.
  */
-export function tick(app, dt, visible) {
+export function tick(app, dt, visible, playing = false) {
   if (preview.on) {
-    if (!visible) {
+    if (!visible && !playing) {
       preview.stop();
       app.changed();
       return;
