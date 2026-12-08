@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Skeleton } from '../src/core/model.js';
-import { PlayControls, bindingKeys, bindingRows, bindingsFor, guessBindings, keyLabel, readBinding, withKey } from '../src/editor/playcontrols.js';
+import { PAD, PlayControls, RESERVED_KEYS, bindingKeys, bindingRows, bindingsFor, guessBindings, guessPad, keyLabel, padLabel, readBinding, stickValue, withKey } from '../src/editor/playcontrols.js';
 
 const hero = {
   name: 'hero',
@@ -156,4 +156,74 @@ test('an aim input takes WASD when nothing moves, and leftovers get number keys'
   assert.deepEqual(b.speed.pos, ['ShiftLeft']);
   assert.deepEqual(b.hit.keys, ['KeyH']);
   assert.deepEqual(b.charge, { pos: ['Digit1'], neg: [], ramp: 0.25 });
+});
+
+test('gamepad bindings are guessed from names', () => {
+  const m = {
+    inputs: [
+      { name: 'aim', type: 'vector2' },
+      { name: 'move', type: 'vector2' },
+      { name: 'speed', type: 'number', min: 0, max: 1 },
+      { name: 'jump', type: 'trigger' },
+      { name: 'attack', type: 'trigger' },
+      { name: 'crouch', type: 'bool' },
+      { name: 'grounded', type: 'bool', default: true },
+    ],
+  };
+  const pad = guessPad(m);
+  assert.deepEqual(pad.move, { buttons: [PAD.up, PAD.down, PAD.left, PAD.right], stick: 'left', axis: null });
+  assert.equal(pad.aim.stick, 'right');
+  assert.deepEqual(pad.speed, { buttons: [], stick: 'left', axis: 'push' });
+  assert.deepEqual(pad.jump.buttons, [PAD.a]);
+  assert.deepEqual(pad.attack.buttons, [PAD.x]);
+  assert.deepEqual(pad.crouch.buttons, [PAD.lt]);
+  assert.equal(pad.grounded, undefined);
+  assert.equal(padLabel(PAD.rb), 'RB');
+});
+
+test('a stick has a dead zone and is rescaled, y up', () => {
+  assert.deepEqual(stickValue([0.1, 0.1, 0, 0], 'left'), [0, 0]);
+  const [x, y] = stickValue([0, -1, 0, 0], 'left');
+  assert.equal(x, 0);
+  assert.equal(y, 1);
+  const [rx, ry] = stickValue([0, 0, 0.6, 0], 'right');
+  assert.ok(Math.abs(rx - 0.5) < 1e-9);
+  assert.equal(ry, 0);
+});
+
+test('the gamepad drives inputs alongside the keys', () => {
+  const m = {
+    inputs: [
+      { name: 'move', type: 'vector2' },
+      { name: 'speed', type: 'number', min: 0, max: 2 },
+      { name: 'jump', type: 'trigger' },
+      { name: 'crouch', type: 'bool' },
+    ],
+  };
+  const c = new PlayControls(m, bindingsFor(m, {}));
+  const buttons = (...on) => Array.from({ length: 17 }, (_, i) => on.includes(i));
+  // The stick pushed all the way right: move and the speed from how far it is pushed.
+  c.setPad({ buttons: buttons(), axes: [1, 0, 0, 0] });
+  let ops = c.update(1 / 60);
+  assert.deepEqual(ops.find((o) => o[1] === 'move'), ['set', 'move', [1, 0]]);
+  assert.deepEqual(ops.find((o) => o[1] === 'speed'), ['set', 'speed', 2]);
+  // A tap of A fires the jump once; LT holds the crouch.
+  c.setPad({ buttons: buttons(PAD.a, PAD.lt), axes: [0, 0, 0, 0] });
+  ops = c.update(1 / 60);
+  assert.ok(ops.some((o) => o[0] === 'fire' && o[1] === 'jump'));
+  assert.ok(ops.some((o) => o[1] === 'crouch' && o[2] === true));
+  assert.deepEqual(ops.find((o) => o[1] === 'move'), ['set', 'move', [0, 0]]);
+  c.setPad({ buttons: buttons(PAD.a, PAD.lt), axes: [0, 0, 0, 0] });
+  assert.ok(!c.update(1 / 60).some((o) => o[0] === 'fire'));
+  // The D-pad moves like the keys.
+  c.setPad({ buttons: buttons(PAD.left), axes: [0, 0, 0, 0] });
+  assert.deepEqual(c.update(1 / 60).find((o) => o[1] === 'move'), ['set', 'move', [-1, 0]]);
+  // The keys still work with the stick at rest.
+  c.setPad({ buttons: buttons(), axes: [0, 0, 0, 0] });
+  c.keyDown('KeyD');
+  assert.deepEqual(c.update(1 / 60).find((o) => o[1] === 'move'), ['set', 'move', [1, 0]]);
+});
+
+test('Play mode keeps F6 to F8 for itself', () => {
+  assert.ok(['F6', 'F7', 'F8'].every((k) => RESERVED_KEYS.has(k)));
 });

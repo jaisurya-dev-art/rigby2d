@@ -85,6 +85,8 @@ export class MachinePreview {
     this.key = '';
     /** Called with (pose, seconds) after each update's pose, or null (Play mode sets it). */
     this.adjust = null;
+    /** Seconds of one update to run while paused (a frame step), or 0. */
+    this.stepOnce = 0;
     this.clearSession();
   }
 
@@ -246,9 +248,11 @@ export class MachinePreview {
     if (!this.sm) return;
     // Paused, the machine only updates (by 0 s) when something was changed, so a trigger or a
     // travel still shows; looking back, it waits.
-    if (this.paused && (!this.pending || this.cursor !== null)) return;
+    const once = this.paused && this.stepOnce > 0 && this.cursor === null;
+    if (this.paused && !once && (!this.pending || this.cursor !== null)) return;
     this.pending = false;
-    const step = this.paused ? 0 : Math.min(dt, 0.1) * this.speed;
+    const step = once ? this.stepOnce : this.paused ? 0 : Math.min(dt, 0.1) * this.speed;
+    this.stepOnce = 0;
     this.time += step;
     this.sm.update(step);
     this.sm.apply(this.pose);

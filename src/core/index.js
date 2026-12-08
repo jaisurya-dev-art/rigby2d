@@ -27,6 +27,7 @@ export * from './model.js';
 export { Pose, applyDrawOrder } from './pose.js';
 export { AnimationState } from './state.js';
 export { StateMachine, MachineError, compileMachine, machineNames } from './statemachine.js';
+export { rootDelta, boneOffset, machineRootMotion, guessRootBone } from './rootmotion.js';
 export { isSkeletonJson, readSkeletonJson, writeSkeletonJson } from './interop.js';
 export { parseAtlas, writeAtlas, regionPlacement } from './atlas.js';
 export { isSkeletonBinary, readSkeletonBinary } from './binary.js';

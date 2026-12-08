@@ -13,6 +13,10 @@
 //
 // Bindings the user set are kept in the work file (`doc.playControls`: machine name, then input
 // name); exports leave them out. Any input without one gets a guess from its name.
+//
+// A gamepad (the browser's standard layout) drives the same inputs, guessed from their names too
+// (guessPad): sticks for directions and analog numbers, A to jump, X to attack, and so on. Its
+// state is fed once a frame with `setPad`; a moved stick wins over the keys.
 
 /** Binding modes of a bool input. */
 export const BOOL_MODES = ['hold', 'toggle'];
@@ -54,8 +58,8 @@ export function keyLabel(code) {
   return NAMES[code] ?? code;
 }
 
-/** Keys Play mode keeps for itself: they stop play and are never bound. */
-export const RESERVED_KEYS = new Set(['Escape', 'F5']);
+/** Keys Play mode keeps for itself (stop, pause, a frame step, slow motion): never bound. */
+export const RESERVED_KEYS = new Set(['Escape', 'F5', 'F6', 'F7', 'F8']);
 
 /** Every key a binding uses. */
 export function bindingKeys(binding) {
@@ -246,6 +250,87 @@ export function withKey(binding, row, code, remove = false) {
   return b;
 }
 
+
+/** Standard gamepad buttons (the Gamepad API's standard mapping) and their names. */
+export const PAD = Object.freeze({ a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, ls: 10, rs: 11, up: 12, down: 13, left: 14, right: 15 });
+const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
+/** How far a stick must move before it counts (it is rescaled from there). */
+export const DEADZONE = 0.2;
+
+/** The name of gamepad button `index`. */
+export const padLabel = (index) => PAD_NAMES[index] ?? `B${index}`;
+
+/**
+ * Gamepad bindings for every input of machine `m`, guessed from names: { [input name]: { buttons,
+ * stick, axis } }. `buttons` are button indexes (a direction's are the D-pad: up, down, left,
+ * right), `stick` is 'left' or 'right', and `axis` how a number reads the stick: 'x', 'y' or
+ * 'push' (how far it is pushed). Inputs with nothing are left out.
+ */
+export function guessPad(m) {
+  const inputs = (m?.inputs ?? []).filter((i) => i && typeof i.name === 'string');
+  const out = {};
+  const usedButtons = new Set();
+  const sticks = new Set();
+  const button = (...list) => {
+    const free = list.filter((b) => !usedButtons.has(b));
+    for (const b of free) usedButtons.add(b);
+    return free;
+  };
+  const stick = (prefer) => {
+    const s = [prefer, prefer === 'left' ? 'right' : 'left'].find((x) => !sticks.has(x));
+    if (s) sticks.add(s);
+    return s ?? null;
+  };
+  const vectors = inputs.filter((i) => i.type === 'vector2').sort((a, b) => Number(named(a.name, ...AIM_WORDS)) - Number(named(b.name, ...AIM_WORDS)));
+  for (const input of vectors) {
+    const aim = named(input.name, ...AIM_WORDS);
+    const s = stick(aim ? 'right' : 'left');
+    if (!s) continue;
+    out[input.name] = { buttons: s === 'left' ? button(PAD.up, PAD.down, PAD.left, PAD.right) : [], stick: s, axis: null };
+  }
+  const moveStick = vectors.length ? out[vectors[0].name]?.stick ?? null : null;
+  for (const input of inputs) {
+    const { name, type } = input;
+    if (type === 'number') {
+      if (named(name, 'speed', 'velocity', 'run*', 'walk*', 'move*', 'throttle')) {
+        // A speed reads how far the move stick is pushed (or the left stick along x, with no move).
+        out[name] = moveStick ? { buttons: [], stick: moveStick, axis: 'push' } : { buttons: [], stick: stick('left') ?? 'left', axis: 'x' };
+      } else if (named(name, 'x', 'horizontal', 'dir', 'direction', 'turn', 'steer*', 'lean')) out[name] = { buttons: [], stick: moveStick ?? 'left', axis: 'x' };
+      else if (named(name, 'y', 'vertical', 'climb*', 'height')) out[name] = { buttons: [], stick: moveStick ?? 'left', axis: 'y' };
+    } else if (type === 'bool' || type === 'trigger') {
+      const guess = [
+        [['jump*', 'hop'], [PAD.a]],
+        [['attack*', 'shoot*', 'fire', 'punch*', 'slash*', 'strike'], [PAD.x, PAD.rt]],
+        [['kick*', 'special', 'skill', 'heavy'], [PAD.y]],
+        [['dash*', 'roll*', 'dodge*', 'evade'], [PAD.b]],
+        [['block*', 'guard*', 'shield*', 'defend*', 'parry'], [PAD.lb]],
+        [['crouch*', 'duck*', 'sneak*'], [PAD.lt, PAD.ls]],
+        [['run*', 'sprint*'], [PAD.rb, PAD.ls]],
+        [['interact*', 'use', 'talk', 'grab*', 'pick*'], [PAD.y, PAD.rb]],
+      ];
+      const found = guess.find(([names]) => named(name, ...names));
+      if (!found) continue;
+      // The first free button of the list.
+      const b = found[1].find((x) => !usedButtons.has(x));
+      if (b !== undefined) out[name] = { buttons: button(b), stick: null, axis: null };
+    }
+  }
+  return out;
+}
+
+/** A stick's value with the dead zone taken out and rescaled: [x, y] (y up), length at most 1. */
+export function stickValue(axes, stick) {
+  const i = stick === 'right' ? 2 : 0;
+  const x = Number(axes?.[i]) || 0;
+  // The Gamepad API's y grows downward.
+  const y = -(Number(axes?.[i + 1]) || 0);
+  const len = Math.hypot(x, y);
+  if (len <= DEADZONE) return [0, 0];
+  const k = Math.min(1, (len - DEADZONE) / (1 - DEADZONE)) / len;
+  // + 0 turns -0 into 0.
+  return [x * k + 0, y * k + 0];
+}
+
 const finite = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /** Moves `from` toward `to` by at most `step`. */
@@ -258,9 +343,15 @@ const approach = (from, to, step) => (Math.abs(to - from) <= step ? to : from + 
  */
 export class PlayControls {
   /** `m` is the machine's data ({ inputs }), `bindings` from bindingsFor. */
-  constructor(m, bindings) {
-    this.inputs = (m?.inputs ?? []).filter((i) => i && typeof i.name === 'string' && bindings[i.name]);
+  constructor(m, bindings, pad = guessPad(m)) {
+    this.inputs = (m?.inputs ?? []).filter((i) => i && typeof i.name === 'string' && (bindings[i.name] || pad[i.name]));
     this.bindings = bindings;
+    /** Gamepad bindings, from guessPad. */
+    this.pad = pad;
+    /** The gamepad now: { buttons: [pressed], axes } or null (none connected). */
+    this.padState = null;
+    /** Buttons that went down since the last update. */
+    this.padPressed = new Set();
     /** Keys held now. */
     this.down = new Set();
     /** Keys pressed since the last update (a press and release within one frame still counts). */
@@ -290,22 +381,34 @@ export class PlayControls {
     this.down.clear();
   }
 
+  /** The gamepad's state this frame ({ buttons: [pressed], axes }), or null when there is none. */
+  setPad(state) {
+    const was = this.padState?.buttons ?? [];
+    if (state) state.buttons.forEach((on, i) => on && !was[i] && this.padPressed.add(i));
+    this.padState = state;
+  }
+
   /** The operations for this frame. */
   update(dt) {
     const ops = [];
     const any = (keys) => keys.some((k) => this.down.has(k));
     const hit = (keys) => keys.some((k) => this.pressed.has(k));
+    const pad = this.padState;
+    const held = (i) => !!pad?.buttons[i];
     for (const input of this.inputs) {
-      const b = this.bindings[input.name];
+      const p = this.pad[input.name] ?? null;
+      const b = this.bindings[input.name] ?? emptyBinding(input);
       const last = this.values.get(input.name);
+      const padDown = !!p && p.buttons.some(held);
+      const padHit = !!p && p.buttons.some((i) => this.padPressed.has(i));
       let next = last;
       switch (input.type) {
         case 'trigger':
-          if (hit(b.keys)) ops.push(['fire', input.name]);
+          if (hit(b.keys) || padHit) ops.push(['fire', input.name]);
           continue;
         case 'bool':
-          // Hold: the other value from the default while a key is down.
-          next = b.mode === 'toggle' ? (hit(b.keys) ? !last : last) : b.keys.length ? any(b.keys) !== !!input.default : last;
+          // Hold: the other value from the default while a key or button is down.
+          next = b.mode === 'toggle' ? (hit(b.keys) || padHit ? !last : last) : b.keys.length || p?.buttons.length ? (any(b.keys) || padDown) !== !!input.default : last;
           break;
         case 'enum': {
           const v = Object.entries(b.keys).find(([, keys]) => hit(keys));
@@ -313,24 +416,38 @@ export class PlayControls {
           break;
         }
         case 'number': {
-          if (!b.pos.length && !b.neg.length) break;
+          if (!b.pos.length && !b.neg.length && !p?.stick) break;
           const base = clamp(finite(input.default, 0), finite(input.min, -Infinity), finite(input.max, Infinity));
           const hi = finite(input.max, base + 1);
           const lo = finite(input.min, base - 1);
+          // A stick moved out of its dead zone gives the value itself (analog).
+          const [sx, sy] = p?.stick && pad ? stickValue(pad.axes, p.stick) : [0, 0];
+          const a = p?.axis === 'push' ? Math.hypot(sx, sy) : p?.axis === 'y' ? sy : sx;
+          if (a !== 0) {
+            next = a > 0 ? base + a * (hi - base) : base + a * (base - lo);
+            break;
+          }
           const dir = (any(b.pos) ? 1 : 0) - (any(b.neg) ? 1 : 0);
           const target = dir > 0 ? hi : dir < 0 ? lo : base;
           next = b.ramp > 0 ? approach(last, target, (Math.max(hi - base, base - lo, 1e-9) / b.ramp) * dt) : target;
           break;
         }
         case 'vector2': {
-          let x = (any(b.right) ? 1 : 0) - (any(b.left) ? 1 : 0);
-          let y = (any(b.up) ? 1 : 0) - (any(b.down) ? 1 : 0);
+          // The D-pad counts as the four keys.
+          const [pu, pd, pl, pr] = p?.stick === 'left' ? p.buttons.map(held) : [false, false, false, false];
+          let x = (any(b.right) || pr ? 1 : 0) - (any(b.left) || pl ? 1 : 0);
+          let y = (any(b.up) || pu ? 1 : 0) - (any(b.down) || pd ? 1 : 0);
           const len = Math.hypot(x, y);
           if (len > 1) {
             x /= len;
             y /= len;
           }
-          if (![b.up, b.down, b.left, b.right].some((k) => k.length)) break;
+          if (![b.up, b.down, b.left, b.right].some((k) => k.length) && !p) break;
+          const stick = p?.stick && pad ? stickValue(pad.axes, p.stick) : [0, 0];
+          if (stick[0] || stick[1]) {
+            next = stick;
+            break;
+          }
           if (b.ramp > 0) {
             const step = dt / b.ramp;
             x = approach(last[0], x, step);
@@ -348,6 +465,7 @@ export class PlayControls {
       }
     }
     this.pressed.clear();
+    this.padPressed.clear();
     return ops;
   }
 }

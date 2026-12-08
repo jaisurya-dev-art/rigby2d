@@ -2,7 +2,7 @@
 // Play mode's settings, opened from the gear next to Play in the viewport toolbar: how the
 // character moves (playmotion.js) and the stage (playstage.js). Both are kept in the work file only.
 
-import { MOTION_DEFAULTS, groundedInputs, jumpInputs, motionFor, moveInputs } from './playmotion.js';
+import { MOTION_DEFAULTS, groundedInputs, jumpInputs, motionFor, moveInputs, rootBoneOf } from './playmotion.js';
 import { BACKGROUND_PREFIX, stageFor } from './playstage.js';
 import * as machineUi from './machineui.js';
 import { decodeImage, stem } from './io.js';
@@ -58,18 +58,31 @@ function content(app, redraw) {
           [
             ['inPlace', t('In place')],
             ['input', t('By input')],
+            ['root', t('Root motion')],
           ],
           s.mode,
           (v) => set('mode', v),
-          { title: t('In place: it animates where it stands. By input: its inputs move it on the stage.') },
+          { title: t('In place: it animates where it stands. By input: its inputs move it on the stage. Root motion: its animations move it, as far as they step.') },
         ),
       ),
     ];
-    if (s.mode === 'input') {
+    if (s.mode !== 'inPlace') {
       const number = (key, opts) => dragValue(s[key], (v) => set(key, Math.max(0, v)), { speed: 5, decimals: 0, min: 0, ...opts });
+      const guessed = rootBoneOf(app.doc, { bone: null });
+      if (s.mode === 'root') {
+        rows.push(
+          fieldRow(
+            t('Root bone'),
+            Object.assign(
+              select([['', guessed >= 0 ? t('Guess ({name})', { name: app.doc.bones[guessed].name }) : t('None')], ...app.doc.bones.map((b) => [b.name, b.name])], s.bone ?? '', (v) => set('bone', v)),
+              { title: t('The bone whose keyed movement moves the character. It stays in place in the pose.') },
+            ),
+          ),
+        );
+      }
       rows.push(
         fieldRow(t('Direction'), choose(moveInputs(m), 'move')),
-        fieldRow(t('Speed'), number('speed', { suffix: ' /s' })),
+        s.mode === 'input' ? fieldRow(t('Speed'), number('speed', { suffix: ' /s' })) : null,
         fieldRow(t('Jump'), choose(jumpInputs(m), 'jump')),
         fieldRow(t('Jump speed'), number('jumpSpeed', { suffix: ' /s' })),
         fieldRow(t('Gravity'), number('gravity', { speed: 10, suffix: ' /s²' })),
@@ -77,8 +90,8 @@ function content(app, redraw) {
         fieldRow('', checkbox(t('Face the way it moves'), s.face, (v) => set('face', v))),
       );
     }
-    out.push(fields(...rows));
-    if (s.mode === 'input') {
+    out.push(fields(...rows.filter(Boolean)));
+    if (s.mode !== 'inPlace') {
       const custom = app.doc.playMotion?.[m.name];
       out.push(
         h(
@@ -91,7 +104,7 @@ function content(app, redraw) {
                 kind: 'ghost',
                 title: t('Back to the guessed inputs and the default numbers'),
                 onclick: () => {
-                  app.doc.playMotion[m.name] = { mode: 'input' };
+                  app.doc.playMotion[m.name] = { mode: s.mode };
                   changed();
                 },
               })
@@ -110,7 +123,7 @@ function content(app, redraw) {
   out.push(
     fields(
       fieldRow('', checkbox(t('Ground'), stage.ground, (v) => setStage('ground', v), { title: t('A ground line under the character, where it lands') })),
-      fieldRow('', checkbox(t('Camera follows'), stage.follow, (v) => setStage('follow', v), { title: t('The view follows the character when it moves by input') })),
+      fieldRow('', checkbox(t('Camera follows'), stage.follow, (v) => setStage('follow', v), { title: t('The view follows the character when it moves') })),
     ),
   );
   const setBackgrounds = (list) => setStage('backgrounds', list);

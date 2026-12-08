@@ -5,17 +5,21 @@
 // - Driven by input: a direction input moves it at `speed` units a second, a jump input launches it
 //   at `jumpSpeed` while it stands on the ground, `gravity` pulls it back down, and it turns to face
 //   the way it moves. A "grounded" bool input, when there is one, is set by Play mode itself.
+// - Root motion: as driven by input, but what the animations move a bone (`bone`, guessed as the
+//   one that travels) moves the character along the ground, and that bone stays in place in the
+//   pose (src/core/rootmotion.js). No foot sliding: a walk goes as far as it steps.
 //
 // The settings are kept per machine in the work file (`doc.playMotion`), exports leave them out.
 // The position is applied to the pose (rootOffset), so the stage, the camera and the
 // hitboxes all see the character where it is.
 
 import { Affine } from '../core/math.js';
+import { guessRootBone, machineRootMotion } from '../core/rootmotion.js';
 
 /** Movement modes. */
-export const MOTION_MODES = ['inPlace', 'input'];
+export const MOTION_MODES = ['inPlace', 'input', 'root'];
 
-export const MOTION_DEFAULTS = Object.freeze({ mode: 'inPlace', speed: 300, jumpSpeed: 900, gravity: 2400, face: true, move: null, jump: null, grounded: null });
+export const MOTION_DEFAULTS = Object.freeze({ mode: 'inPlace', speed: 300, jumpSpeed: 900, gravity: 2400, face: true, move: null, jump: null, grounded: null, bone: null });
 
 const words = (name) =>
   String(name)
@@ -66,6 +70,8 @@ export function motionFor(m, stored) {
     move: input('move'),
     jump: input('jump'),
     grounded: input('grounded'),
+    /** The root motion bone's name, or null to guess it. */
+    bone: typeof o.bone === 'string' && o.bone ? o.bone : null,
   };
 }
 
@@ -103,10 +109,19 @@ export class PlayMotion {
   }
 
   get moving() {
-    return this.settings.mode === 'input';
+    return this.settings.mode === 'input' || this.settings.mode === 'root';
   }
 
-  update(dt, values, ops = []) {
+  /** Whether the animations move the character (root motion), not the speed setting. */
+  get rooted() {
+    return this.settings.mode === 'root';
+  }
+
+  /**
+   * `root` is how far the root motion bone moved along x in this update (root motion mode), as the
+   * character faces right.
+   */
+  update(dt, values, ops = [], root = 0) {
     const s = this.settings;
     const out = [];
     if (!this.moving) return out;
@@ -115,9 +130,15 @@ export class PlayMotion {
     let push = pushOf(move, values.get(s.move));
     // A speed with no direction (0 to 2, say) moves the way the character faces.
     if (move?.type === 'number' && !(move.min < 0)) push *= this.facing;
-    this.vx = push * s.speed;
-    this.x += this.vx * dt;
+    // Turned first, so a root motion step goes the new way.
     if (s.face && Math.abs(push) > 1e-6 && !(move?.type === 'number' && !(move.min < 0))) this.facing = push < 0 ? -1 : 1;
+    if (this.rooted) {
+      this.vx = dt > 0 ? (root * this.facing) / dt : 0;
+      this.x += root * this.facing;
+    } else {
+      this.vx = push * s.speed;
+      this.x += this.vx * dt;
+    }
     // Jumping and falling.
     const jump = this.inputs.get(s.jump);
     let jumped = false;
@@ -160,4 +181,25 @@ export function rootOffset(sk, pose, x, y, facing) {
     const mirror = new Affine(-1, 0, 0, 1, 2 * x, 0);
     for (const w of pose.world) if (w) Affine.multiply(mirror, w, w);
   }
+}
+
+/** The index of the root motion bone of `sk` for `settings` (its `bone`, else a guess), or -1. */
+export function rootBoneOf(sk, settings) {
+  const named = settings?.bone ? sk.bones.findIndex((b) => b.name === settings.bone) : -1;
+  return named >= 0 ? named : guessRootBone(sk);
+}
+
+/**
+ * Root motion for one update: how far the machine's animations moved bone `bone` along x (in
+ * skeleton space, as set up), after which the bone is held at its setup x in `pose` so the
+ * character, not the bone, moves. Call it after the machine applied its pose, before rootOffset.
+ */
+export function takeRootMotion(sk, sm, pose, bone) {
+  if (bone < 0 || !sm || !pose.local[bone]) return 0;
+  const [dx, dy] = machineRootMotion(sm, bone);
+  // The delta is in the bone's parent space: turned into skeleton space by the parent's transform.
+  const parent = sk.bones[bone].parent;
+  const p = parent !== null && parent !== undefined && parent >= 0 ? pose.world[parent] : null;
+  pose.local[bone].x = sk.bones[bone].setup.x;
+  return p ? p.a * dx + p.c * dy : dx;
 }

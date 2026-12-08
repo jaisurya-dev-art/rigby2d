@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Skeleton } from '../src/core/model.js';
 import { Pose } from '../src/core/pose.js';
-import { PlayMotion, guessMotionInputs, motionFor, pushOf, rootOffset } from '../src/editor/playmotion.js';
+import { PlayMotion, guessMotionInputs, motionFor, pushOf, rootBoneOf, rootOffset, takeRootMotion } from '../src/editor/playmotion.js';
+import { readSkeletonJson } from '../src/core/interop.js';
+import { StateMachine } from '../src/core/statemachine.js';
 
 const hero = {
   name: 'hero',
@@ -135,4 +137,40 @@ test('mirroring reaches bones that ignore their parent\'s reflection', () => {
   assert.ok(Math.abs(q[0] - (50 - tip[0])) < 1e-9 && Math.abs(q[1] - tip[1]) < 1e-9);
   // Placed, not moved in its own space: the next update keeps the place.
   assert.equal(pose.placement.tx, 50);
+});
+
+test('root motion moves the character by what the animation stepped, the way it faces', () => {
+  const m = new PlayMotion(hero, motionFor(hero, { hero: { mode: 'root' } }));
+  assert.ok(m.moving && m.rooted);
+  m.update(0.1, new Map([['move', [1, 0]]]), [], 12);
+  assert.equal(m.x, 12);
+  // Turned left, the same step goes left.
+  m.update(0.1, new Map([['move', [-1, 0]]]), [], 12);
+  assert.equal(m.facing, -1);
+  assert.equal(m.x, 0);
+});
+
+test('root motion takes the bone movement and holds the bone', () => {
+  const sk = readSkeletonJson(
+    {
+      skeleton: {},
+      bones: [{ name: 'root' }, { name: 'hip', parent: 'root', x: 5, y: 50 }],
+      slots: [],
+      animations: { walk: { bones: { hip: { translate: [{ time: 0, x: 0 }, { time: 1, x: 100 }] } } } },
+      stateMachines: { version: 1, machines: [{ name: 'm', inputs: [], layers: [{ name: 'base', entry: 'walk', states: [{ name: 'walk', type: 'animation', animation: 'walk' }] }] }] },
+    },
+    'walker',
+  ).skeleton;
+  assert.equal(rootBoneOf(sk, motionFor({}, {})), 1);
+  assert.equal(rootBoneOf(sk, { bone: 'root' }), 0);
+  const sm = new StateMachine(sk, 'm');
+  const pose = new Pose(sk);
+  sm.update(0);
+  sm.update(0.5);
+  sm.apply(pose);
+  assert.equal(pose.local[1].x, 55);
+  const dx = takeRootMotion(sk, sm, pose, 1);
+  assert.ok(Math.abs(dx - 50) < 1e-9);
+  // The bone is back at its setup x: the character moves instead.
+  assert.equal(pose.local[1].x, 5);
 });

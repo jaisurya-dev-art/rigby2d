@@ -8,15 +8,18 @@
 // The character plays in place, or moves on the stage driven by its inputs (playmotion.js): the
 // ground, backgrounds and a camera that follows it (playstage.js, drawn by glview.js).
 //
+// A gamepad drives the inputs too (Back stops, Start pauses). F6 pauses, F7 steps one frame and
+// F8 slows the play down (1×, 0.5×, 0.25×); the banner has the same buttons.
+//
 // Every play is recorded as a debugger session: with the State machine panel open, the play stays
 // there after it stops, paused, so its timeline can be scrubbed and saved like any preview.
 
-import { PlayControls, bindingRows, bindingsFor, keyLabel } from './playcontrols.js';
-import { PlayMotion, motionFor, rootOffset } from './playmotion.js';
+import { PAD, PlayControls, bindingRows, bindingsFor, keyLabel, padLabel } from './playcontrols.js';
+import { PlayMotion, motionFor, rootBoneOf, rootOffset, takeRootMotion } from './playmotion.js';
 import { follow, stageFor } from './playstage.js';
 import * as machineUi from './machineui.js';
 import { h } from './widgets.js';
-import { uiIcon } from './ui.js';
+import { iconButton, uiIcon } from './ui.js';
 import { statusMessage, t } from './i18n.js';
 import { has } from './workspaces.js';
 
@@ -26,6 +29,10 @@ const LOCKED = ['#menubar', '#dock-left', '#dock-right', '#dock-bottom', '#split
 const HUD_EVERY = 0.1;
 /** Events kept in the HUD. */
 const EVENTS_SHOWN = 4;
+/** Play speeds F8 goes through. */
+const SPEEDS = [1, 0.5, 0.25];
+/** Seconds of a frame step. */
+const FRAME = 1 / 60;
 
 const play = {
   on: false,
@@ -39,6 +46,8 @@ const play = {
   frameOps: [],
   /** Input changes the motion asked for, run before the next update. */
   motionOps: [],
+  /** The root motion bone (an index, -1 for none). */
+  rootBone: -1,
   /** Half the character's height: the camera follows its middle. */
   middle: 0,
   /** The view before play (the camera may follow the character away). */
@@ -51,6 +60,10 @@ const play = {
   fps: 0,
   /** What hideOverlays was before play. */
   overlays: false,
+  /** The preview's speed before play (Play mode has its own). */
+  speedBefore: 1,
+  /** The gamepad's id, or null when none is connected. */
+  pad: null,
 };
 
 /** Whether Play mode is running. */
@@ -92,6 +105,7 @@ export function start(app) {
   play.machine = m.name;
   play.controls = new PlayControls(m, bindingsFor(m, app.doc.playControls));
   play.motion = new PlayMotion(m, motionFor(m, app.doc.playMotion));
+  play.rootBone = rootBoneOf(app.doc, play.motion.settings);
   play.view = { panX: app.view.panX, panY: app.view.panY };
   play.frameOps = [];
   play.motionOps = [];
@@ -101,7 +115,8 @@ export function start(app) {
     const motion = play.motion;
     if (!motion?.moving) return;
     const values = new Map([motion.settings.move, motion.settings.jump, motion.settings.grounded].filter(Boolean).map((n) => [n, preview.get(n)]));
-    play.motionOps.push(...motion.update(step, values, play.frameOps));
+    const root = motion.rooted ? takeRootMotion(app.doc, preview.sm, pose, play.rootBone) : 0;
+    play.motionOps.push(...motion.update(step, values, play.frameOps, root));
     play.frameOps = [];
     rootOffset(app.doc, pose, motion.x, motion.y, motion.facing);
   };
@@ -111,6 +126,9 @@ export function start(app) {
   play.sinceHud = HUD_EVERY;
   play.overlays = app.hideOverlays;
   app.hideOverlays = true;
+  play.speedBefore = preview.speed;
+  preview.speed = 1;
+  play.pad = null;
   document.activeElement?.blur?.();
   for (const sel of LOCKED) document.querySelector(sel)?.setAttribute('inert', '');
   document.querySelector('#app')?.classList.add('play-mode');
@@ -134,6 +152,8 @@ export function stop(app) {
   app.hideOverlays = play.overlays;
   const preview = machineUi.preview;
   preview.adjust = null;
+  preview.speed = play.speedBefore;
+  preview.stepOnce = 0;
   // Back where it started: the character at its place (the pose without the play's movement) and the view.
   if (play.motion?.moving) {
     if (preview.pose) preview.pose.placement = null;
@@ -163,7 +183,11 @@ export function tick(app, dt) {
     stop(app);
     return;
   }
-  const ops = [...play.motionOps, ...play.controls.update(Math.min(dt, 0.1) * preview.speed)];
+  readPad(app);
+  if (!play.on) return;
+  // Paused, the controls move on only with a frame step (so keys ramp as they would have).
+  const seconds = preview.paused ? preview.stepOnce : Math.min(dt, 0.1) * preview.speed;
+  const ops = [...play.motionOps, ...play.controls.update(seconds)];
   play.motionOps = [];
   for (const op of ops) {
     if (op[0] === 'fire') preview.fire(op[1]);
@@ -183,6 +207,55 @@ export function tick(app, dt) {
     play.sinceHud = 0;
     updateHud(app);
   }
+}
+
+/** The first gamepad connected, or null. */
+function gamepad() {
+  try {
+    return [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Feeds the gamepad to the controls; its Back button stops and Start pauses. */
+function readPad(app) {
+  const g = gamepad();
+  const id = g?.id ?? null;
+  if (id !== play.pad) {
+    play.pad = id;
+    if (id) app.setStatus(statusMessage('Gamepad connected: {name}', { name: id }));
+    const m = app.doc.stateMachines?.machines?.find((x) => x?.name === play.machine);
+    if (m) buildHud(app, m);
+  }
+  play.controls.setPad(g ? { buttons: g.buttons.map((b) => b.pressed), axes: [...g.axes] } : null);
+  const pressed = play.controls.padPressed;
+  if (pressed.has(PAD.back)) stop(app);
+  else if (pressed.has(PAD.start)) togglePause(app);
+}
+
+/** Pauses or resumes the play. */
+function togglePause(app) {
+  const preview = machineUi.preview;
+  if (preview.paused) preview.goLive();
+  preview.paused = !preview.paused;
+  updateTransport(app);
+}
+
+/** Runs one frame (pausing first). */
+function frameStep(app) {
+  const preview = machineUi.preview;
+  if (!preview.paused) preview.paused = true;
+  preview.goLive();
+  preview.stepOnce = FRAME;
+  updateTransport(app);
+}
+
+/** Sets the play speed, or the next of SPEEDS when `speed` is not given. */
+function setSpeed(app, speed) {
+  const preview = machineUi.preview;
+  preview.speed = speed ?? SPEEDS[(SPEEDS.indexOf(preview.speed) + 1) % SPEEDS.length];
+  updateTransport(app);
 }
 
 /** Keeps the moving character in view (Stage: Camera follows). */
@@ -207,6 +280,14 @@ function onKeyDown(e) {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!e.repeat) stop(app);
+    return;
+  }
+  const own = { F6: togglePause, F7: frameStep, F8: (a) => setSpeed(a) }[e.code];
+  if (own) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // Holding F7 steps on, frame by frame.
+    if (!e.repeat || e.code === 'F7') own(app);
     return;
   }
   // The editor's shortcuts are off while playing: only the game's keys do something.
@@ -252,6 +333,15 @@ function inputKeys(input, binding) {
   return h('span', { class: 'play-keys' }, ...rows[0].keys.map(kbd));
 }
 
+/** The gamepad buttons or stick of one input, while a gamepad is connected. */
+function padKeys(p) {
+  if (!play.pad || !p) return null;
+  const parts = [];
+  if (p.stick) parts.push(p.stick === 'right' ? t('Right stick') : t('Left stick'));
+  else parts.push(...p.buttons.map(padLabel));
+  return parts.length ? h('span', { class: 'play-keys play-pad' }, ...parts.map((x) => h('kbd', null, x))) : null;
+}
+
 function buildHud(app, m) {
   play.hud?.remove();
   const center = document.querySelector('#center');
@@ -260,7 +350,8 @@ function buildHud(app, m) {
   const controls = (m.inputs ?? [])
     .map((input) => {
       const keys = inputKeys(input, bindings[input.name]);
-      return keys ? h('div', { class: 'play-control' }, keys, h('span', { class: 'play-control-name' }, input.name)) : null;
+      const pad = padKeys(play.controls.pad[input.name]);
+      return keys || pad ? h('div', { class: 'play-control' }, keys, pad, h('span', { class: 'play-control-name' }, input.name)) : null;
     })
     .filter(Boolean);
   play.hud = h(
@@ -269,9 +360,10 @@ function buildHud(app, m) {
     h(
       'div',
       { class: 'play-banner', role: 'status' },
-      uiIcon('gamepad-2', 'sm'),
+      h('span', { class: `play-banner-icon${play.pad ? ' pad-on' : ''}`, title: play.pad ? t('Gamepad connected: {name}', { name: play.pad }) : t('Keyboard. Connect a gamepad to play with it.') }, uiIcon('gamepad-2', 'sm')),
       h('span', { class: 'play-banner-name' }, m.name),
       h('span', { class: 'play-banner-hint' }, t('Esc or F5 stops')),
+      h('span', { class: 'play-transport' }),
     ),
     h('div', { class: 'play-card play-state' }, h('div', { class: 'play-card-title' }, t('State')), h('div', { class: 'play-layers' }), h('div', { class: 'play-inputs' }), h('div', { class: 'play-events' }), h('div', { class: 'play-fps' })),
     h(
@@ -282,7 +374,36 @@ function buildHud(app, m) {
     ),
   );
   center.append(play.hud);
+  updateTransport(app);
   updateHud(app);
+}
+
+/** The banner's pause, frame step and speed buttons. */
+function updateTransport(app) {
+  const el = play.hud?.querySelector('.play-transport');
+  if (!el) return;
+  const preview = machineUi.preview;
+  // Redrawn only when it changed (the State machine panel can pause too), so clicks land.
+  const key = `${preview.paused}|${preview.speed}`;
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.replaceChildren(
+    iconButton(preview.paused ? 'play' : 'pause', { size: 'sm', title: preview.paused ? t('Resume') : t('Pause'), shortcut: 'F6', onclick: () => togglePause(app) }),
+    iconButton('step-forward', { size: 'sm', title: t('Next frame'), shortcut: 'F7', onclick: () => frameStep(app) }),
+    ...SPEEDS.map((v) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: `play-speed${preview.speed === v ? ' active' : ''}`,
+          'aria-pressed': preview.speed === v ? 'true' : 'false',
+          title: t('Play speed. F8 goes through them.'),
+          onclick: () => setSpeed(app, v),
+        },
+        `${v}×`,
+      ),
+    ),
+  );
 }
 
 const fmt = (v) => {
@@ -295,6 +416,7 @@ const fmt = (v) => {
 function updateHud(app) {
   const hud = play.hud;
   if (!hud) return;
+  updateTransport(app);
   const preview = machineUi.preview;
   const layers = preview.layers().map((l) =>
     h(
