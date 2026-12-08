@@ -129,3 +129,6 @@ This table is generated from the editor's keymap, so it always matches the curre
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Run the script in the script editor. |
 | <kbd>F</kbd> or <kbd>Home</kbd> | Frame every state (State machine graph, when it has the focus). |
 | <kbd>/</kbd> | Search these docs. |
+| <kbd>F5</kbd> | Play mode: start or stop (Game workspace). <kbd>Esc</kbd> also stops. See [Play mode](play-mode.md). |
+| <kbd>F4</kbd> | While playing: restart (entry states, default inputs, back in place). |
+| <kbd>F6</kbd> / <kbd>F7</kbd> / <kbd>F8</kbd> / <kbd>F9</kbd> | While playing: pause, one frame forward, slow motion, record a video. |
