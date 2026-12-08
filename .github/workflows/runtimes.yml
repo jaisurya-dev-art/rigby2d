@@ -74,7 +74,8 @@ jobs:
           dotnet pack runtimes/csharp/Rigby2D.Core -c Release --no-build -o "$RUNNER_TEMP/nuget"
 
   # The Godot node through its own API: the RigbySkeleton2D tests (playback, events, scenes and a
-  # state machine replaying machine.golden.json), in a headless Godot 4.3.
+  # state machine replaying machine.golden.json), in a headless Godot 4.3, then the same through the
+  # C# wrappers in the Godot .NET build.
   godot:
     runs-on: ubuntu-latest
     steps:
@@ -96,3 +97,16 @@ jobs:
           cp runtimes/rust/target/release/librigby_godot.so runtimes/godot/addons/rigby2d/bin/
           "$GODOT" --headless --path runtimes/godot --import || true
           "$GODOT" --headless --path runtimes/godot --script res://tests/test_runtime.gd
+      # The C# wrappers (addons/rigby2d/csharp) on the same nodes, in the Godot .NET build.
+      - name: Godot 4.3 .NET
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot-net.zip" https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_mono_linux_x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot-net.zip" -d "$RUNNER_TEMP/godot-net"
+          echo "GODOT_NET=$RUNNER_TEMP/godot-net/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64" >> "$GITHUB_ENV"
+      - name: C# wrapper tests
+        working-directory: runtimes/godot/tests/csharp
+        run: |
+          cp -r ../../addons .
+          dotnet build
+          "$GODOT_NET" --headless --import || true
+          "$GODOT_NET" --headless

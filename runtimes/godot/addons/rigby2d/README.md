@@ -118,6 +118,54 @@ func _physics_process(_delta):
         $Hero.fire("jump")
 ```
 
+## C#
+
+In a Godot .NET project, the addon's `csharp` folder gives both nodes typed C# wrappers, so you
+don't need `Call()` or method names in strings. Godot compiles them with your scripts. They're in the
+`Rigby2D` namespace.
+
+```csharp
+using Godot;
+using Rigby2D;
+
+public partial class Player : CharacterBody2D
+{
+    RigbySkeleton2D _hero;
+
+    public override void _Ready()
+    {
+        _hero = GetNode("Hero").AsRigbySkeleton();
+        _hero.AnimationEvent += e => GD.Print(e.Name, " ", e.Int);
+        _hero.UseStateMachine("hero");
+        _hero.StateEntered += (layer, state) => GD.Print(layer, " ", state);
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        _hero.SetInput("speed", Mathf.Abs(Velocity.X) / 200.0);
+        _hero.SetInput("grounded", IsOnFloor());
+        if (Input.IsActionJustPressed("jump")) _hero.Fire("jump");
+    }
+}
+```
+
+- **Get one:** `node.AsRigbySkeleton()` or `RigbySkeleton2D.From(node)` wraps a node from the scene
+  tree. `RigbySkeleton2D.Create("res://hero.skel", "res://hero.atlas")` makes a new one: add it with
+  `AddChild(hero)`, since it converts to `Node2D`, or use `hero.Node`. `RigbyScene2D` works the same way
+  for scenes, with `AsRigbyScene()`.
+- **Members** are the node's, in C# style: properties such as `Animation`, `Looping`, `Playing`, `Speed`,
+  `Skin` and `StateMachine`, and methods such as `Play`, `Queue`, `SetInput`, `Fire`, `Travel` and
+  `GetBoneTransform`. Optional arguments have defaults, so `Play("walk")` loops with a 0.2 s
+  crossfade. `GetBoneGlobalTransform(bone)` attaches nodes to bones in global space.
+- **Signals are C# events**: `AnimationEvent` (a `RigbyAnimationEvent` with `Track`, `Name`, `Int`,
+  `Float`, `String` and `AudioPath`), `AnimationStarted`, `AnimationCompleted`, `AnimationEnded`,
+  `StateEntered`, `StateExited`, `TransitionStarted`, `TransitionEnded` and, on scenes, `ShotFinished`.
+  For `ToSignal` and tweens, `RigbySkeleton2D.SignalName` and `RigbySkeleton2D.PropertyName` hold the
+  Godot names.
+
+The wrappers need Godot 4.3 or newer with .NET. A headless test in `tests/csharp` runs them against
+the real nodes on every commit.
+
 ## Scenes
 
 `RigbyScene2D` plays a scene made in the Rigby2D editor: a stage with backgrounds and a camera,

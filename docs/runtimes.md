@@ -320,6 +320,14 @@ For scenes, the `RigbyScene2D` node plays a `.scene.json` export: the stage, eve
 and their clips, with the stage's camera available for a `Camera2D`. See the
 [Godot guide](../runtimes/godot/addons/rigby2d/README.md) for every property and method.
 
+In C#, the addon's typed wrappers replace `Call()` and string method names:
+
+```csharp
+var hero = GetNode("Hero").AsRigbySkeleton();   // using Rigby2D;
+hero.AnimationEvent += e => GD.Print(e.Name);
+hero.Play("walk");
+```
+
 ## Ren'Py
 
 Copy `runtimes/renpy/game/rigby2d/` and `runtimes/renpy/game/rigby2d.rpy` into your game's `game/`

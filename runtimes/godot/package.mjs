@@ -71,6 +71,8 @@ function zip(files) {
 const read = (p) => fs.readFileSync(path.join(here, p));
 const addon = [
   ...['rigby2d.gdextension', 'README.md', 'THIRD_PARTY_NOTICES.md'].map((f) => ({ path: `addons/rigby2d/${f}`, bytes: read(`addons/rigby2d/${f}`) })),
+  // Typed C# wrappers of the nodes; Godot .NET projects compile them, others ignore them.
+  ...fs.readdirSync(path.join(here, 'addons/rigby2d/csharp')).filter((f) => f.endsWith('.cs')).map((f) => ({ path: `addons/rigby2d/csharp/${f}`, bytes: read(`addons/rigby2d/csharp/${f}`) })),
   { path: 'addons/rigby2d/LICENSE-MIT', bytes: fs.readFileSync(path.join(repo, 'LICENSE-MIT')) },
   { path: 'addons/rigby2d/LICENSE-APACHE', bytes: fs.readFileSync(path.join(repo, 'LICENSE-APACHE')) },
   { path: `addons/rigby2d/bin/${library}`, bytes: fs.readFileSync(built) },
