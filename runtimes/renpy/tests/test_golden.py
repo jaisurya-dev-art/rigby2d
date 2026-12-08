@@ -146,7 +146,7 @@ class GoldenTest(unittest.TestCase):
         for path in files:
             with open(path) as fh:
                 golden = json.load(fh)
-            if "scene" in golden:
+            if "scene" in golden or "machine" in golden:
                 continue
             label = golden.get("label", "?")
             source = os.path.join(REPO, golden["file"])
@@ -250,11 +250,21 @@ def replay_machine(sk, golden, frames, label):
 class MachineGoldenTest(unittest.TestCase):
 
     def test_machines_match_the_javascript_runtime(self):
-        with open(MACHINE_GOLDEN) as fh:
-            golden = json.load(fh)
-        sk = read_skeleton_json(golden["skeleton"])
-        self.assertIsNotNone(sk.state_machines)
-        problems = replay_machine(sk, golden, golden["frames"], "machine.golden.json (json)")
+        # The checked-in machine files (machine.golden.json and sessions made with machine.mjs
+        # --session), and any in RIGBY_GOLDEN_DIR, like the other runtimes' golden tests.
+        paths = sorted(glob.glob(os.path.join(os.path.dirname(MACHINE_GOLDEN), "*.golden.json")))
+        extra = os.environ.get("RIGBY_GOLDEN_DIR")
+        if extra:
+            paths.extend(sorted(glob.glob(os.path.join(extra, "*.golden.json"))))
+        problems = []
+        for path in paths:
+            with open(path) as fh:
+                golden = json.load(fh)
+            if "machine" not in golden:
+                continue
+            sk = read_skeleton_json(golden["skeleton"])
+            self.assertIsNotNone(sk.state_machines)
+            problems.extend(replay_machine(sk, golden, golden["frames"], "%s (json)" % os.path.basename(path)))
         self.assertFalse(problems, "\n".join(problems[:12]))
 
 

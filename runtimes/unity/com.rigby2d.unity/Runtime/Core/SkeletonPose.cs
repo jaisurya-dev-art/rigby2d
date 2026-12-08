@@ -605,7 +605,7 @@ namespace Rigby2D
 
         void Aim(int b, double fx, double fy, double tx, double ty, double gx, double gy, double mix)
         {
-            double delta = MathUtil.WrapDegrees(MathUtil.AngleOf(gx - fx, gy - fy) - MathUtil.AngleOf(tx - fx, ty - fy));
+            double delta = MathUtil.TurnDegrees(MathUtil.AngleOf(gx - fx, gy - fy) - MathUtil.AngleOf(tx - fx, ty - fy));
             Applied[b].Rotation += delta * mix * ParentSign(b);
         }
 
@@ -669,7 +669,7 @@ namespace Rigby2D
             // A mirrored chain bends the other way on screen.
             double bend = (state.BendPositive ? 1.0 : -1.0) * (World[p].Determinant < 0.0 ? -1.0 : 1.0);
             double want = MathUtil.AngleOf(gx - ppx, gy - ppy) - bend * angle;
-            double delta = MathUtil.WrapDegrees(want - MathUtil.AngleOf(ccx - ppx, ccy - ppy));
+            double delta = MathUtil.TurnDegrees(want - MathUtil.AngleOf(ccx - ppx, ccy - ppy));
             Applied[p].Rotation += delta * mix * ParentSign(p);
             UpdateBranch(p);
             FinishTwoBone(ch, gx, gy, mix);
@@ -679,7 +679,7 @@ namespace Rigby2D
         {
             double ccx = World[ch].Tx, ccy = World[ch].Ty;
             World[ch].Apply(Num.Max(sk.Bones[ch].Length, 1e-3), 0.0, out double tipx, out double tipy);
-            double delta = MathUtil.WrapDegrees(MathUtil.AngleOf(gx - ccx, gy - ccy) - MathUtil.AngleOf(tipx - ccx, tipy - ccy));
+            double delta = MathUtil.TurnDegrees(MathUtil.AngleOf(gx - ccx, gy - ccy) - MathUtil.AngleOf(tipx - ccx, tipy - ccy));
             Applied[ch].Rotation += delta * mix * ParentSign(ch);
             UpdateBranch(ch);
         }

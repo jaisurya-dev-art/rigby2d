@@ -532,11 +532,12 @@ init -1500 python in rigby:
                 if sle.tag is not None and sle.displayable is not None:
                     yield layer, sle.tag, sle.displayable
 
-    def _assign_keys():
+    def _assign_keys(force=False):
         """Names every Rigby displayable shown under a tag, so a character keeps playing (and
-        crossfades) when `show` changes its attributes."""
+        crossfades) when `show` changes its attributes. `force`: now, even when nothing new was
+        drawn (the script API asks for a tag before the next interaction has named it)."""
         global _showing
-        if not _showing:
+        if not _showing and not force:
             return
         _showing = False
         try:
@@ -557,6 +558,10 @@ init -1500 python in rigby:
                     x._key = key
                     _owners[key] = x
                     seen.add(key)
+                    # Drawn before its tag was known: it keeps playing, under the tag.
+                    unique = ("_unique", id(x))
+                    if key not in _runtimes and unique in _runtimes:
+                        _runtimes[key] = _runtimes.pop(unique)
 
             d.visit_all(visit)
         for key in list(_owners):
@@ -935,8 +940,16 @@ init -1500 python in rigby:
 
     # ---- script API ---------------------------------------------------------------------------------
 
-    def _runtimes_or_error(tag, layer=None):
+    def _runtimes_now(tag, layer=None):
         rts = _runtimes_for_tag(tag, layer)
+        if not rts:
+            # Shown in this interaction: name it now rather than at the next one.
+            _assign_keys(force=True)
+            rts = _runtimes_for_tag(tag, layer)
+        return rts
+
+    def _runtimes_or_error(tag, layer=None):
+        rts = _runtimes_now(tag, layer)
         if not rts:
             raise Exception("No Rigby2D image is showing with the tag {!r}.".format(tag))
         return rts
@@ -984,7 +997,7 @@ init -1500 python in rigby:
     def bone_position(tag, bone, layer=None):
         """Where bone `bone` of `tag` is, in pixels inside the image (to place speech bubbles,
         held props or effects), or None."""
-        for rt in _runtimes_for_tag(tag, layer):
+        for rt in _runtimes_now(tag, layer):
             i = rt.sk.find_bone(bone)
             d = rt.owner
             if i is None or getattr(d, "transform", None) is None:

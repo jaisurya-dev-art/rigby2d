@@ -843,7 +843,7 @@ double Pose::parent_sign(const SkeletonData& sk, size_t b) const {
 }
 
 void Pose::aim(const SkeletonData& sk, size_t b, const double* from, const double* tip, const double* target, double mix) {
-    double delta = wrap_degrees(angle_of(target[0] - from[0], target[1] - from[1]) - angle_of(tip[0] - from[0], tip[1] - from[1]));
+    double delta = turn_degrees(angle_of(target[0] - from[0], target[1] - from[1]) - angle_of(tip[0] - from[0], tip[1] - from[1]));
     applied[b].rotation += delta * mix * parent_sign(sk, b);
 }
 
@@ -909,7 +909,7 @@ void Pose::solve_ik(const SkeletonData& sk, const IkData& c, const IkState& stat
     // A mirrored chain bends the other way on screen.
     double bend = (state.bend_positive ? 1.0 : -1.0) * (world[p].determinant() < 0.0 ? -1.0 : 1.0);
     double desired = angle_of(target[0] - pp[0], target[1] - pp[1]) - bend * angle;
-    double delta = wrap_degrees(desired - angle_of(cc[0] - pp[0], cc[1] - pp[1]));
+    double delta = turn_degrees(desired - angle_of(cc[0] - pp[0], cc[1] - pp[1]));
     applied[p].rotation += delta * mix * parent_sign(sk, p);
     update_branch(sk, p);
     finish_two_bone(sk, ch, target, mix);
@@ -919,7 +919,7 @@ void Pose::finish_two_bone(const SkeletonData& sk, size_t ch, const double* targ
     double cc[2], tip[2];
     world[ch].apply(0.0, 0.0, cc[0], cc[1]);
     world[ch].apply(std::fmax(sk.bones[ch].length, 1e-3), 0.0, tip[0], tip[1]);
-    double delta = wrap_degrees(angle_of(target[0] - cc[0], target[1] - cc[1]) - angle_of(tip[0] - cc[0], tip[1] - cc[1]));
+    double delta = turn_degrees(angle_of(target[0] - cc[0], target[1] - cc[1]) - angle_of(tip[0] - cc[0], tip[1] - cc[1]));
     applied[ch].rotation += delta * mix * parent_sign(sk, ch);
     update_branch(sk, ch);
 }

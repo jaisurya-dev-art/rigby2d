@@ -92,6 +92,16 @@ export function wrapDegrees(d) {
   return d === -180 ? 180 : d;
 }
 
+/**
+ * The turn from one direction to another, in degrees (-180, 180]. A turn within 1e-9 of half a
+ * circle is +180, so a target straight behind a bone turns it the same way in every runtime
+ * (the last digit of atan2 differs between math libraries).
+ */
+export function turnDegrees(d) {
+  d = wrapDegrees(d);
+  return d < -180 + 1e-9 || d > 180 - 1e-9 ? 180 : d;
+}
+
 /** 2D affine matrix mapping (x, y) to (a*x + c*y + tx, b*x + d*y + ty). */
 export class Affine {
   constructor(a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0) {

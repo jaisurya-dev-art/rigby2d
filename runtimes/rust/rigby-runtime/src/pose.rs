@@ -3,7 +3,7 @@
 //! deformation, draw order and constraints. Behaves exactly like the JavaScript runtime's `Pose`.
 
 use crate::curve::{cubic4, sample_raw};
-use crate::math::{angle_of, lerp, wrap_degrees, Affine, Transform, DEG};
+use crate::math::{angle_of, lerp, turn_degrees, wrap_degrees, Affine, Transform, DEG};
 use crate::model::*;
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -635,7 +635,7 @@ impl Pose {
     }
 
     fn aim(&mut self, sk: &SkeletonData, b: usize, from: (f64, f64), tip: (f64, f64), target: (f64, f64), mix: f64) {
-        let delta = wrap_degrees(angle_of(target.0 - from.0, target.1 - from.1) - angle_of(tip.0 - from.0, tip.1 - from.1));
+        let delta = turn_degrees(angle_of(target.0 - from.0, target.1 - from.1) - angle_of(tip.0 - from.0, tip.1 - from.1));
         self.applied[b].rotation += delta * mix * self.parent_sign(sk, b);
     }
 
@@ -700,7 +700,7 @@ impl Pose {
         // A mirrored chain bends the other way on screen.
         let bend = (if state.bend_positive { 1.0 } else { -1.0 }) * (if self.world[p].determinant() < 0.0 { -1.0 } else { 1.0 });
         let desired = angle_of(target.0 - pp.0, target.1 - pp.1) - bend * angle;
-        let delta = wrap_degrees(desired - angle_of(cc.0 - pp.0, cc.1 - pp.1));
+        let delta = turn_degrees(desired - angle_of(cc.0 - pp.0, cc.1 - pp.1));
         self.applied[p].rotation += delta * mix * self.parent_sign(sk, p);
         self.update_branch(sk, p);
         self.finish_two_bone(sk, ch, target, mix);
@@ -709,7 +709,7 @@ impl Pose {
     fn finish_two_bone(&mut self, sk: &SkeletonData, ch: usize, target: (f64, f64), mix: f64) {
         let cc = self.world[ch].apply(0.0, 0.0);
         let tip = self.world[ch].apply(sk.bones[ch].length.max(1e-3), 0.0);
-        let delta = wrap_degrees(angle_of(target.0 - cc.0, target.1 - cc.1) - angle_of(tip.0 - cc.0, tip.1 - cc.1));
+        let delta = turn_degrees(angle_of(target.0 - cc.0, target.1 - cc.1) - angle_of(tip.0 - cc.0, tip.1 - cc.1));
         self.applied[ch].rotation += delta * mix * self.parent_sign(sk, ch);
         self.update_branch(sk, ch);
     }

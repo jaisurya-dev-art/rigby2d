@@ -20,6 +20,16 @@ namespace Rigby2D
             return w == -180.0 ? 180.0 : w;
         }
 
+        /// <summary>
+        /// The turn from one direction to another, in degrees (-180, 180]. A turn within 1e-9 of half a
+        /// circle is +180, so a target straight behind a bone turns it the same way in every runtime.
+        /// </summary>
+        public static double TurnDegrees(double d)
+        {
+            double w = WrapDegrees(d);
+            return w < -180.0 + 1e-9 || w > 180.0 - 1e-9 ? 180.0 : w;
+        }
+
         /// <summary>atan2(y, x) in degrees.</summary>
         public static double AngleOf(double x, double y) => Math.Atan2(y, x) / Deg;
 

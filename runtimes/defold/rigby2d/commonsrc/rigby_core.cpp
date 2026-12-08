@@ -301,6 +301,11 @@ double wrap_degrees(double d) {
     return w == -180.0 ? 180.0 : w;
 }
 
+double turn_degrees(double d) {
+    double w = wrap_degrees(d);
+    return w < -180.0 + 1e-9 || w > 180.0 - 1e-9 ? 180.0 : w;
+}
+
 double angle_of(double x, double y) {
     return std::atan2(y, x) / DEG;
 }

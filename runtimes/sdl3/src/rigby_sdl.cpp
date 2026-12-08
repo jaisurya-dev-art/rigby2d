@@ -114,8 +114,23 @@ Character::Character(const Skeleton& s) : skeleton(s), pose(s.data) {
 }
 
 void Character::update(double dt) {
+    if (machine) {
+        // The tracks' playback rate scales the machine's time too, as in the Defold runtime.
+        machine->update(skeleton.data, dt * state.speed);
+        machine->apply(skeleton.data, pose);
+        return;
+    }
     state.update(skeleton.data, dt);
     state.apply(skeleton.data, pose);
+}
+
+bool Character::use_state_machine(const std::string& name, std::string& err) {
+    std::unique_ptr<StateMachine> m(new StateMachine());
+    if (!m->init(skeleton.data, name, err)) return false;
+    state.stop();
+    state.drain_events();
+    machine = std::move(m);
+    return true;
 }
 
 bool Character::set_skin(const std::string& name) {

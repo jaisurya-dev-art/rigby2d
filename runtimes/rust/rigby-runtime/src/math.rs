@@ -18,6 +18,18 @@ pub fn wrap_degrees(d: f64) -> f64 {
     }
 }
 
+/// The turn from one direction to another, in degrees (-180, 180]. A turn within 1e-9 of half a
+/// circle is +180, so a target straight behind a bone turns it the same way in every runtime (the
+/// last digit of atan2 differs between math libraries).
+pub fn turn_degrees(d: f64) -> f64 {
+    let w = wrap_degrees(d);
+    if !(-180.0 + 1e-9..=180.0 - 1e-9).contains(&w) {
+        180.0
+    } else {
+        w
+    }
+}
+
 /// `atan2(y, x)` in degrees.
 #[inline]
 pub fn angle_of(x: f64, y: f64) -> f64 {

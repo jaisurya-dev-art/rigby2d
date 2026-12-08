@@ -13,6 +13,13 @@
 //   c.update(dt);
 //   c.draw(renderer, rigby::sdl::View(640, 600, 0.5f));
 //
+// A state machine made in the editor plays the character instead of its tracks:
+//
+//   c.use_state_machine("hero", err);
+//   c.machine->set("speed", rigby::MachineValue::number(3));
+//   c.machine->fire("jump");
+//   // update and draw as above; c.machine_events() reports states, transitions and keys
+//
 // Not drawn: two-colour tint (the dark colour; SDL_RenderGeometry has one colour per vertex). Screen
 // blending uses a custom SDL blend mode, which every GPU renderer supports; the software renderer
 // falls back to additive.
@@ -71,13 +78,21 @@ public:
     const Skeleton& skeleton;
     Pose pose;
     AnimationState state;
+    /// The state machine playing the character, when one is in use (see use_state_machine).
+    std::unique_ptr<StateMachine> machine;
     /// Multiplies every colour (straight alpha): fades and flashes.
     float tint[4];
 
     explicit Character(const Skeleton& s);
 
-    /// Advances the animations by `dt` seconds (physics included) and poses the skeleton.
+    /// Advances the animations (or the state machine) by `dt` seconds, physics included, and poses
+    /// the skeleton.
     void update(double dt);
+    /// Plays the skeleton's state machine `name` (the first when empty) instead of the animation
+    /// tracks, which are cleared. False with `err`, changing nothing, when there is no such machine.
+    bool use_state_machine(const std::string& name, std::string& err);
+    /// Stops the state machine: `state` plays the character again.
+    void stop_state_machine() { machine.reset(); }
     /// Sets the active skin by name (empty = the default skin). False when there is no such skin.
     bool set_skin(const std::string& name);
     /// Draws the posed skeleton with `renderer` at `view`.
@@ -85,6 +100,9 @@ public:
 
     /// Events fired since the last call (starts, completes, user events): see AnimationState.
     std::vector<StateEvent> events() { return state.drain_events(); }
+    /// State machine events since the last call (entered and left states, transitions, keys).
+    /// Names: machine->data->layers[e.layer].name and .states[e.state].name.
+    std::vector<MachineEvent> machine_events() { return machine ? machine->drain_events() : std::vector<MachineEvent>(); }
 
 private:
     RenderOutput output_;

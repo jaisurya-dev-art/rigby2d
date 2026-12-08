@@ -31,6 +31,13 @@ def wrap_degrees(d):
     return 180.0 if w == -180.0 else w
 
 
+def turn_degrees(d):
+    """The turn from one direction to another, in degrees (-180, 180]. A turn within 1e-9 of half a
+    circle is +180, so a target straight behind a bone turns it the same way in every runtime."""
+    w = wrap_degrees(d)
+    return 180.0 if w < -180.0 + 1e-9 or w > 180.0 - 1e-9 else w
+
+
 def angle_of(x, y):
     """``atan2(y, x)`` in degrees."""
     return _atan2(y, x) / DEG

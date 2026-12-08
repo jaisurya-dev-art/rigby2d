@@ -61,6 +61,30 @@ c.draw(renderer, rigby::sdl::View(640, 600, 0.5f));   // origin on screen, pixel
   world transforms (to attach a weapon to a hand, say).
 - Your own image loading: `nila.load(renderer, skel, atlas, err, [](SDL_Renderer* r, const std::string& path) { ... return texture; })`.
 
+### State machines
+
+A [state machine](../../docs/state-machines-format.md) made in the editor travels with the export
+and plays the character instead of its tracks. Your game sets inputs; the machine picks the
+animations:
+
+```cpp
+if (!c.use_state_machine("hero", err)) SDL_Log("%s", err.c_str());   // "" = the first machine
+
+// every frame
+c.machine->set("speed", rigby::MachineValue::number(player_speed));
+if (jump_pressed) c.machine->fire("jump");
+c.update(dt);
+for (const rigby::MachineEvent& e : c.machine_events()) {
+    if (e.kind == rigby::MachineEvent::StateEnter)
+        SDL_Log("entered %s", c.machine->data->layers[e.layer].states[e.state].name.c_str());
+}
+c.draw(renderer, view);
+```
+
+- `c.machine->travel("base", "aim")` walks a layer to a state along the fewest transitions, and
+  `c.machine->set_state(nila.data, "base", "idle", 0.2)` switches now, with a crossfade.
+- `c.state.speed` still scales time. `c.stop_state_machine()` hands the character back to `c.state`.
+
 ## Limits
 
 - Two-colour tint (a slot's dark colour) is not drawn: `SDL_RenderGeometry` takes one colour per

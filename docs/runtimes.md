@@ -364,6 +364,7 @@ inputs; the machine picks the animations.
 | Phaser, PixiJS | `skeleton.useStateMachine('hero')` | `machine.set('speed', 3)`, `machine.fire('jump')` | `'stateEnter'`, `'stateExit'`, `'transitionStart'`, `'transitionEnd'`, `'event'` |
 | Cocos Creator | *State Machine* in the Inspector, or `useStateMachine('hero')` | `machine.set('speed', 3)`, `machine.fire('jump')` | `RigbySkeleton.STATE_ENTER`, `STATE_EXIT`, `TRANSITION_START`, `TRANSITION_END`, `EVENT` |
 | Ren'Py | `Rigby("images/hero", state_machine="hero")` | `$ rigby.set_input("hero", "mood", "happy")`, `$ rigby.fire("hero", "wave")` | `on_event` for event keys |
+| SDL3 | `character.use_state_machine("hero", err)` | `character.machine->set("speed", MachineValue::number(3))`, `fire("jump")` | `character.machine_events()` |
 | Python, C++, C# | `StateMachine(sk, "hero")` | `set`, `fire`, `travel`, `set_state` | `drain_events()` |
 
 Inputs take a bool, a number (clamped to its range), an enum value's name or a 2D vector; setting

@@ -15,7 +15,7 @@ import {
   solveSlider,
   solveTransform,
 } from './constraints.js';
-import { Affine, cloneTransform, copyTransform, lerp, toAffine, wrapDegrees } from './math.js';
+import { Affine, cloneTransform, copyTransform, lerp, toAffine, turnDegrees, wrapDegrees } from './math.js';
 import { sequenceFrameName, sequenceIndexAt, sequenceSetupIndex } from './sequence.js';
 import { vertexCount } from './model.js';
 
@@ -421,7 +421,7 @@ export class Pose {
       return p !== null && this.world[p].determinant() < 0 ? -1 : 1;
     };
     const aim = (b, from, tip) => {
-      const delta = wrapDegrees(angleOf(sub(target, from)) - angleOf(sub(tip, from)));
+      const delta = turnDegrees(angleOf(sub(target, from)) - angleOf(sub(tip, from)));
       this.applied[b].rotation += delta * mix * parentSign(b);
     };
     if (c.bones.length === 1) {
@@ -472,7 +472,7 @@ export class Pose {
     // A mirrored chain bends the other way on screen.
     const bend = (state.bendPositive ? 1 : -1) * (this.world[p].determinant() < 0 ? -1 : 1);
     const desired = angleOf(sub(target, P)) - bend * A;
-    const delta = wrapDegrees(desired - angleOf(sub(C, P)));
+    const delta = turnDegrees(desired - angleOf(sub(C, P)));
     this.applied[p].rotation += delta * mix * parentSign(p);
     this.updateBranch(sk, p);
     this.finishTwoBone(sk, p, ch, target, mix, state, parentSign);
@@ -481,7 +481,7 @@ export class Pose {
   finishTwoBone(sk, p, ch, target, mix, state, parentSign) {
     const C = this.world[ch].apply([0, 0]);
     const tip = this.world[ch].apply([Math.max(sk.bones[ch].length, 1e-3), 0]);
-    const delta = wrapDegrees(angleOf(sub(target, C)) - angleOf(sub(tip, C)));
+    const delta = turnDegrees(angleOf(sub(target, C)) - angleOf(sub(tip, C)));
     this.applied[ch].rotation += delta * mix * parentSign(ch);
     this.updateBranch(sk, ch);
   }

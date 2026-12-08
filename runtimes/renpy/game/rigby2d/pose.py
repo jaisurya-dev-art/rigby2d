@@ -12,7 +12,7 @@ import math
 from . import model as M
 from .curve import STEPPED, cubic4, ease, sample_raw
 from .mathx import (
-    DEG, IDENTITY, angle_of, clamp, decompose, determinant, inverse, mul, rotate_linear, to_affine, wrap_degrees,
+    DEG, IDENTITY, angle_of, clamp, decompose, determinant, inverse, mul, rotate_linear, to_affine, turn_degrees, wrap_degrees,
 )
 
 EPSILON = 1e-5
@@ -496,7 +496,7 @@ class Pose(object):
         return 1.0
 
     def _aim(self, b, frm, tip, target, mix):
-        delta = wrap_degrees(angle_of(target[0] - frm[0], target[1] - frm[1]) - angle_of(tip[0] - frm[0], tip[1] - frm[1]))
+        delta = turn_degrees(angle_of(target[0] - frm[0], target[1] - frm[1]) - angle_of(tip[0] - frm[0], tip[1] - frm[1]))
         self.applied[b][2] += delta * mix * self._parent_sign(b)
 
     def _solve_ik(self, c, state):
@@ -557,7 +557,7 @@ class Pose(object):
         # A mirrored chain bends the other way on screen.
         bend = (1.0 if state[2] else -1.0) * (-1.0 if determinant(pw) < 0.0 else 1.0)
         desired = angle_of(target[0] - pp[0], target[1] - pp[1]) - bend * angle
-        delta = wrap_degrees(desired - angle_of(cc[0] - pp[0], cc[1] - pp[1]))
+        delta = turn_degrees(desired - angle_of(cc[0] - pp[0], cc[1] - pp[1]))
         self.applied[p][2] += delta * mix * self._parent_sign(p)
         self._update_branch(p)
         self._finish_two_bone(ch, target, mix)
@@ -567,7 +567,7 @@ class Pose(object):
         cc = (w[4], w[5])
         length = max(self.sk.bones[ch].length, 1e-3)
         tip = (w[0] * length + w[4], w[1] * length + w[5])
-        delta = wrap_degrees(angle_of(target[0] - cc[0], target[1] - cc[1]) - angle_of(tip[0] - cc[0], tip[1] - cc[1]))
+        delta = turn_degrees(angle_of(target[0] - cc[0], target[1] - cc[1]) - angle_of(tip[0] - cc[0], tip[1] - cc[1]))
         self.applied[ch][2] += delta * mix * self._parent_sign(ch)
         self._update_branch(ch)
 

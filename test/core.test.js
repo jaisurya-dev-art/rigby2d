@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { Animation, makeKey, resort, sample, setKey } from '../src/core/animation.js';
 import { EASE_IN_OUT, LINEAR, STEPPED, ease } from '../src/core/curve.js';
-import { toAffine, transform } from '../src/core/math.js';
+import { toAffine, transform, turnDegrees } from '../src/core/math.js';
 import { Skeleton, makeBone } from '../src/core/model.js';
 import { Pose } from '../src/core/pose.js';
 import { AnimationState } from '../src/core/state.js';
@@ -16,6 +16,18 @@ test('curve endpoints and symmetry', () => {
   assert.ok(Math.abs(ease(EASE_IN_OUT, 0.5) - 0.5) < 1e-3);
   assert.ok(ease(EASE_IN_OUT, 0.25) < 0.25);
   assert.equal(ease(STEPPED, 0.99), 0);
+});
+
+test('a turn of half a circle goes the same way however the last digit falls', () => {
+  // IK aims a bone at its target with this turn. A target straight behind the bone is +180 even
+  // when atan2's last digit (which differs between math libraries) lands it just past -180.
+  assert.equal(turnDegrees(180), 180);
+  assert.equal(turnDegrees(-180), 180);
+  assert.equal(turnDegrees(-179.99999999999997), 180);
+  assert.equal(turnDegrees(179.99999999999997), 180);
+  assert.equal(turnDegrees(540 - 1e-12), 180);
+  assert.ok(Math.abs(turnDegrees(-179.9) + 179.9) < 1e-12);
+  assert.equal(turnDegrees(90), 90);
 });
 
 test('affine inverse and decompose roundtrip', () => {

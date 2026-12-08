@@ -55,6 +55,11 @@ jobs:
           cmake --install "$RUNNER_TEMP/SDL/build" --prefix "$RUNNER_TEMP/sdl3"
           cmake -S runtimes/sdl3 -B "$RUNNER_TEMP/rigby-sdl3" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3" -DRIGBY_SDL_IMAGE=OFF
           cmake --build "$RUNNER_TEMP/rigby-sdl3" --parallel
+          # Characters play state machines like the runtime (a software renderer, no window).
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -I "$RUNNER_TEMP/sdl3/include" -I runtimes/sdl3/include -I runtimes/defold/rigby2d/include \
+            runtimes/sdl3/test/machine.cpp runtimes/sdl3/src/rigby_sdl.cpp runtimes/defold/rigby2d/commonsrc/rigby_*.cpp \
+            -L "$RUNNER_TEMP/sdl3/lib" -L "$RUNNER_TEMP/sdl3/lib64" -lSDL3 -o "$RUNNER_TEMP/machine-sdl3"
+          LD_LIBRARY_PATH="$RUNNER_TEMP/sdl3/lib:$RUNNER_TEMP/sdl3/lib64" "$RUNNER_TEMP/machine-sdl3" "$GITHUB_WORKSPACE"
       - name: Python runtime (Ren'Py)
         run: |
           node runtimes/renpy/tests/make_golden.mjs --large "$RUNNER_TEMP/golden-py"
