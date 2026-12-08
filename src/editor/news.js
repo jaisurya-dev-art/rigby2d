@@ -7,7 +7,7 @@ import { fetchBytes } from './platform.js';
 
 export const NEWS_URL = 'https://rigby2d.com/news.json';
 export const DEVLOG_URL = 'https://rigby2d.com/blog/';
-export const COMMUNITY_URL = 'https://discord.gg/PGgaTwbNH';
+export const COMMUNITY_URL = 'https://discord.gg/VQZ875eq6s';
 /** The community's #showcase forum on Discord, where shared clips go. */
 export const SHOWCASE_URL = 'https://discord.com/channels/1568464683487334422/1568464818615091362';
 const CACHE = 'rigby.news';

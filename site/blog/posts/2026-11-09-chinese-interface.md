@@ -39,7 +39,7 @@ Help menu has a new home for support and community links. The release is coming 
 After Reddit banned r/rigby2d ([here's what happened](https://rigby2d.com/blog/fck-reddit.html)),
 we moved the community to Discord, and it has already grown into a nice place to hang out.
 
-**[Join the Rigby2D Discord](https://discord.gg/PGgaTwbNH)**
+**[Join the Rigby2D Discord](https://discord.gg/VQZ875eq6s)**
 
 Show your work in **#showcase**, ask in **#help**, shape the next version in **#feature-requests**,
 and our Chinese-speaking users have their own **#中文** channel. *File ▸ Share to Discord…* in the

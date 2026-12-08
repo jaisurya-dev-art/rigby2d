@@ -22,7 +22,7 @@ We won't spoil the rest here. Five chapters, one mammoth, and a lot of new thing
 
 ## Watch it with us
 
-Join the premiere's live chat, and come to our [Discord](https://discord.gg/PGgaTwbNH) after to tell
+Join the premiere's live chat, and come to our [Discord](https://discord.gg/VQZ875eq6s) after to tell
 us what you think. When it ends, 0.6 will be out: download it from GitHub, or open it in your
 browser at [rigby2d.com](https://rigby2d.com).
 

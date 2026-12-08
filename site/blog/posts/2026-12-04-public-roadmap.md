@@ -41,5 +41,5 @@ Rigby2D is free and stays free. It's built by one developer around a day job, so
 or a one-time gift on [Ko-fi](https://ko-fi.com/rigby2d) buys back the hours, starting with
 [Rigby2D Fridays](/fund/). Studios and engines can become a [Runtime Partner](/partners/).
 
-Want something that isn't on the roadmap? Tell me on [Discord](https://discord.gg/PGgaTwbNH) or open an
+Want something that isn't on the roadmap? Tell me on [Discord](https://discord.gg/VQZ875eq6s) or open an
 issue on [GitHub](https://github.com/jaisurya-dev-art/rigby2d/issues). Thank you for being here.

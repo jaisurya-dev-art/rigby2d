@@ -13,7 +13,7 @@ lang: zh-CN
 
 所以这次舞台交给你。创作能真正展示 Rigby2D 实力的角色吧。
 
-**[在 Discord 上参加挑战](https://discord.gg/PGgaTwbNH)**
+**[在 Discord 上参加挑战](https://discord.gg/VQZ875eq6s)**
 
 ## 两个赛道
 
@@ -36,7 +36,7 @@ lang: zh-CN
 
 ## 如何提交
 
-1. 加入 [Rigby2D Discord](https://discord.gg/PGgaTwbNH)，打开 **#art-challenge**。
+1. 加入 [Rigby2D Discord](https://discord.gg/VQZ875eq6s)，打开 **#art-challenge**。
 2. 点击 **New Post（新帖子）**，用你的角色名字作为标题。
 3. 选择标签：**Art only** 或 **Art + Rig**。
 4. 附上预览（图片或 GIF）和源文件（PSD、SVG 或 `.rigby`）。在编辑器中，*文件 ▸ 分享到 Discord…*

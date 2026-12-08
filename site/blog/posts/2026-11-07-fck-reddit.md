@@ -15,7 +15,7 @@ do know is that a community shouldn't live on a platform that can switch it off 
 
 ## Our new home: Discord
 
-**[Join the Rigby2D Discord](https://discord.gg/PGgaTwbNH)**
+**[Join the Rigby2D Discord](https://discord.gg/VQZ875eq6s)**
 
 - **#showcase**: show what you made: rigs, animations, games and works in progress.
 - **#help**: one thread per question, so answers are easy to find later.

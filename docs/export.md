@@ -147,7 +147,7 @@ Next: [play the export in your game](runtimes.md).
    **Fit the animation** frames the character itself; a project with a fixed framing can keep it.
    GIFs sit on a background colour, or are transparent with hard edges.
 2. Choose where to save the file. The clip is rendered (up to 20 seconds) and saved.
-3. The **#showcase** forum of the [Rigby2D Discord](https://discord.gg/PGgaTwbNH) opens. Start a post,
+3. The **#showcase** forum of the [Rigby2D Discord](https://discord.gg/VQZ875eq6s) opens. Start a post,
    drop the file in, pick a tag and post. (First time? Join with the link above.)
 
 GIFs use one palette for the whole clip and store only what changes between frames, so a short

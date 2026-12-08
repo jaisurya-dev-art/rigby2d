@@ -6,7 +6,7 @@
 // `base` is the way back to the site's root from the page ('./', '../' or '/'); `mark` and
 // `lockup` are the brand images as that page can reach them.
 
-export const DISCORD = 'https://discord.gg/PGgaTwbNH';
+export const DISCORD = 'https://discord.gg/VQZ875eq6s';
 export const GITHUB = 'https://github.com/jaisurya-dev-art/rigby2d';
 export const X = 'https://x.com/Rigby2d';
 

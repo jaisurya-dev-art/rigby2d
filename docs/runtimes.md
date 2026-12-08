@@ -391,7 +391,7 @@ and their authors maintain them; report their issues there.
 | --- | --- | --- |
 | [RigAxis](https://github.com/zrurf/RigAxis) by zrurf | Unreal Engine 5 | `.skel`, skeleton `.json` and `.atlas` importers, tracks with crossfades, Blueprint events, a bone follower, scenes with parallax and camera. Bundles the Rigby2D Rust runtime. Tested on Windows. |
 
-Built something on Rigby2D? Tell us on [Discord](https://discord.gg/PGgaTwbNH) or open an issue, and we'll
+Built something on Rigby2D? Tell us on [Discord](https://discord.gg/VQZ875eq6s) or open an issue, and we'll
 list it here.
 
 ## Performance

@@ -13,7 +13,7 @@ skins and face poses can do in the hands of a real artist.
 
 So we're handing the stage to you. Make the characters that show what Rigby2D can really do.
 
-**[Join the challenge on Discord](https://discord.gg/PGgaTwbNH)**
+**[Join the challenge on Discord](https://discord.gg/VQZ875eq6s)**
 
 ## Two tracks
 
@@ -37,7 +37,7 @@ counts.
 
 ## How to submit
 
-1. Join the [Rigby2D Discord](https://discord.gg/PGgaTwbNH) and open **#art-challenge**.
+1. Join the [Rigby2D Discord](https://discord.gg/VQZ875eq6s) and open **#art-challenge**.
 2. Click **New Post** and use your character's name as the title.
 3. Pick a tag: **Art only** or **Art + Rig**.
 4. Attach a preview (an image or a GIF) and your source file (PSD, SVG or `.rigby`). In the editor,

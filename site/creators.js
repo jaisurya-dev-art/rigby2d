@@ -39,7 +39,7 @@ export function creatorsSection(data, base = './') {
           <div class="creator-grid">
             ${list.map((c) => card(c, base)).join('\n            ')}
           </div>
-          <p class="creator-cta">Made a video, tutorial or stream about Rigby2D? <a href="https://discord.gg/PGgaTwbNH" rel="noopener" data-goatcounter-click="site-creators-discord">Tell us on Discord</a> and we will feature it here.</p>
+          <p class="creator-cta">Made a video, tutorial or stream about Rigby2D? <a href="https://discord.gg/VQZ875eq6s" rel="noopener" data-goatcounter-click="site-creators-discord">Tell us on Discord</a> and we will feature it here.</p>
         </div>
       </section>`;
 }

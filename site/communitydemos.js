@@ -16,7 +16,7 @@ export const LICENSES = {
 };
 
 const FORM = 'https://github.com/jaisurya-dev-art/rigby2d/issues/new?template=demo-submission.yml';
-const DISCORD = 'https://discord.gg/PGgaTwbNH';
+const DISCORD = 'https://discord.gg/VQZ875eq6s';
 
 /**
  * Problems with the data, as messages (none when it is fine): every demo needs an id, a title, an

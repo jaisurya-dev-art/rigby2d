@@ -38,7 +38,7 @@ lang: zh-CN
 Reddit 封禁了 r/rigby2d 之后（[事情经过见这里](https://rigby2d.com/blog/fck-reddit.html)），
 我们把社区搬到了 Discord，那里已经成了一个很不错的交流场所。
 
-**[加入 Rigby2D Discord](https://discord.gg/PGgaTwbNH)**
+**[加入 Rigby2D Discord](https://discord.gg/VQZ875eq6s)**
 
 在 **#showcase** 展示你的作品，在 **#help** 提问，在 **#feature-requests** 参与决定下一个版本，
 中文用户还有专属的 **#中文** 频道。编辑器中的 *文件 ▸ 分享到 Discord…* 可以把你的动画转成 GIF，
