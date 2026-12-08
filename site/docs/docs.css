@@ -1,6 +1,14 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Rigby2D documentation: the website's charcoal and steel-blue palette, laid out for reading. */
 
+/* Inter for every visitor, not only those who have it installed (SIL Open Font License, rsms.me/inter). */
+@font-face {
+  font-family: 'Inter';
+  src: url('../fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --bg: #0a0a0b;
   --bg-alt: #101113;

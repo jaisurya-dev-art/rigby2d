@@ -72,3 +72,9 @@ The "Coming from DragonBones" section of rigby2d.com shows five DragonBones demo
 4.0, Copyright (c) 2012-2018 The DragonBones team and other contributors. Source:
 <https://github.com/DragonBones/Demos>. Details in `site/showcase/dragonbones/README.md`. Rigby2D is
 not affiliated with DragonBones.
+
+## Inter typeface (website only)
+
+rigby2d.com and its documentation use Inter, kept in `site/fonts/InterVariable.woff2`. Copyright (c)
+2016 The Inter Project Authors (Rasmus Andersson). Licensed under the SIL Open Font License 1.1:
+<https://openfontlicense.org>. Source: <https://github.com/rsms/inter>.

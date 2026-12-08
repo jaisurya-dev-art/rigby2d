@@ -328,7 +328,10 @@ function devlogFiles() {
       this.emitFile({ type: 'asset', fileName: 'blog/index.html', source: indexPage(posts) });
       this.emitFile({ type: 'asset', fileName: 'blog/feed.xml', source: feedXml(posts) });
       this.emitFile({ type: 'asset', fileName: 'news.json', source: newsJson(posts) });
-      this.emitFile({ type: 'asset', fileName: 'blog/site.css', source: fs.readFileSync(path.join(here, 'style.css')) });
+      // A plain copy, not processed by Vite: its font points at an unhashed copy from the site root.
+      const css = fs.readFileSync(path.join(here, 'style.css'), 'utf8').replace("url('./fonts/InterVariable.woff2')", "url('/fonts/InterVariable.woff2')");
+      this.emitFile({ type: 'asset', fileName: 'blog/site.css', source: css });
+      this.emitFile({ type: 'asset', fileName: 'fonts/InterVariable.woff2', source: fs.readFileSync(path.join(here, 'fonts/InterVariable.woff2')) });
       for (const [name, src] of [
         ['icon.svg', 'branding/rigby2d-icon-dark.svg'],
         ['mark.svg', 'branding/rigby2d-mark.svg'],

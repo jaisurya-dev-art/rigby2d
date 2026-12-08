@@ -1,6 +1,14 @@
 /* SPDX-License-Identifier: MIT OR Apache-2.0 */
 /* Rigby2D website. Colours follow the brand lockup: charcoal, steel blues and off-white. */
 
+/* Inter for every visitor, not only those who have it installed (SIL Open Font License, rsms.me/inter). */
+@font-face {
+  font-family: 'Inter';
+  src: url('./fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --bg: #0a0a0b;
   --bg-alt: #111214;
@@ -3918,8 +3926,7 @@ dialog.thanks .goal {
 }
 
 /* ---- 0.6 Mammoth release ---- */
-@font-face { font-family: 'Inter Mammoth'; src: url('./mammoth/InterVariable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-.mammoth { font-family: 'Inter Mammoth', Inter, system-ui, sans-serif; }
+.mammoth { font-family: var(--font); }
 .mammoth .btn { font-family: inherit; }
 .mammoth { position: relative; min-height: min(100svh, 980px); display: flex; align-items: flex-end; overflow: hidden; background: #03080b; isolation: isolate; }
 .mammoth-art { position: absolute; inset: 0 0 0 30%; z-index: -2; background: url('./mammoth/hero.jpg') 100% 42% / auto 118% no-repeat; animation: mammoth-push 24s ease-out both;
