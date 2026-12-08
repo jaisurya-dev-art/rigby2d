@@ -3,7 +3,7 @@
 // C# events, the scene node, and a state machine replaying machine.golden.json like
 // test_runtime.gd does. Needs the Godot .NET build (4.3+) and the .NET 8 SDK. From this folder:
 //
-//   cp -r ../../addons .          (with the built library in addons/rigby2d/bin)
+//   cp -r ../../addons ../../demo .   (with the built library in addons/rigby2d/bin)
 //   dotnet build
 //   godot --headless --import     (once)
 //   godot --headless
@@ -19,9 +19,9 @@ using Rigby2D;
 
 public partial class Test : Node2D
 {
-    const string Skel = "res://../../demo/rigbytron/rigbytron.skel";
-    const string Atlas = "res://../../demo/rigbytron/rigbytron.atlas";
-    const string Scene = "res://../../demo/scene/scene.scene.json";
+    const string Skel = "res://demo/rigbytron/rigbytron.skel";
+    const string Atlas = "res://demo/rigbytron/rigbytron.atlas";
+    const string Scene = "res://demo/scene/scene.scene.json";
     const string Golden = "res://../../../rust/rigby-runtime/tests/golden/machine.golden.json";
 
     readonly List<string> _failures = new();

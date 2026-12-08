@@ -106,7 +106,7 @@ jobs:
       - name: C# wrapper tests
         working-directory: runtimes/godot/tests/csharp
         run: |
-          cp -r ../../addons .
+          cp -r ../../addons ../../demo .
           dotnet build
           "$GODOT_NET" --headless --import || true
           "$GODOT_NET" --headless
