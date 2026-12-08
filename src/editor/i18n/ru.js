@@ -1360,6 +1360,7 @@ export default {
   "String": "Строка",
   "Studio": "Студия",
   "Runtime Partner": "Партнёр по рантаймам",
+  "Studio Partner": "Студия-партнёр",
   "Subtract": "Вычесть",
   "Support Rigby2D": "Поддержать Rigby2D",
   "Support Rigby2D ↗": "Поддержать Rigby2D ↗",

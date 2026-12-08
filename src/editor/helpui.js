@@ -396,7 +396,7 @@ export async function openSupporters() {
   if (left > 0) seats.push(h('li', { class: 'sp-person open' }, h('span', { class: 'sp-avatar empty', 'aria-hidden': 'true' }, `#${foundingIds.length + 1}`), h('span', { class: 'sp-text' }, h('span', { class: 'sp-name' }, t('Your name here')), h('span', { class: 'sp-note' }, t('From $3 a month')))));
 
   const section = (title, count, list) => h('section', { class: 'sp-section' }, h('h3', null, title, count ? h('span', { class: 'sp-count' }, count) : null), list);
-  const tierName = (n = 0) => (n >= 1000 ? t('Runtime Partner') : n >= 250 ? t('Studio') : n >= 50 ? t('Indie Team') : n >= 10 ? t('Sponsor') : t('Backer'));
+  const tierName = (n = 0) => (n >= 2500 ? t('Studio Partner') : n >= 1000 ? t('Runtime Partner') : n >= 250 ? t('Studio') : n >= 50 ? t('Indie Team') : n >= 10 ? t('Sponsor') : t('Backer'));
 
   const parts = [
     goalCard,

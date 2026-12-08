@@ -1341,6 +1341,7 @@ export default {
   "String": "Stringa",
   "Studio": "Studio",
   "Runtime Partner": "Partner dei runtime",
+  "Studio Partner": "Studio partner",
   "Subtract": "Sottrai",
   "Support Rigby2D": "Sostieni Rigby2D",
   "Support Rigby2D ↗": "Sostieni Rigby2D ↗",
