@@ -1946,6 +1946,7 @@ h3 {
 .engine-rust { --brand: #f74c00; }
 .engine-renpy { --brand: #ff8fa3; }
 .engine-sdl3 { --brand: #659ad2; }
+.engine-dotnet { --brand: #a179dc; }
 .engines {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
