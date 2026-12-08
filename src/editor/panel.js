@@ -18,7 +18,7 @@ import { poseToWire } from './posewire.js';
 import { installKeyboard } from './keys.js';
 import { closeMenu, isMenuOpen, widgetState, h } from './widgets.js';
 import { uiIcon } from './ui.js';
-import { EV_SYNC, EV_CONTROL, EV_CLOSED, EV_IMAGE, PANELS } from './dock.js';
+import { EV_SYNC, EV_CONTROL, EV_CLOSED, EV_IMAGE, EV_PICK, PANELS } from './dock.js';
 import { layoutHotkeyDigit, listenForPlacement } from './panelsync.js';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { blockNativeContextMenu } from './platform.js';
@@ -286,6 +286,30 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Picking a bone (a constraint's driver, a mask's bones): this window has no viewport, so the editor
+// window picks. Its status line and highlight show the prompt; the bone clicked there comes back
+// here, where `done` makes the edit like any other in this window.
+{
+  const finishHere = app.finishPick.bind(app);
+  app.startPick = (prompt, done, vars) => {
+    app.pick = { prompt, done };
+    app.changed();
+    emit(EV_CONTROL, { pickStart: { panel: panelId, prompt, vars } });
+  };
+  app.finishPick = (bone) => {
+    if (app.pick && (bone === null || bone === undefined)) emit(EV_CONTROL, { pickCancel: panelId });
+    finishHere(bone);
+  };
+  listen(EV_PICK, (e) => {
+    if (e.payload?.panel !== panelId || !app.pick) return;
+    const bone = e.payload.bone;
+    if (bone === null || bone === undefined) {
+      app.pick = null;
+      app.changed();
+    } else finishHere(bone);
+  });
+}
 
 // Ask the editor for the first full state (it holds the open project).
 emit(EV_CONTROL, { ready: true });

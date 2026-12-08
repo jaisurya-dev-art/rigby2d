@@ -447,9 +447,14 @@ export class App {
     this.changed();
   }
 
-  /** Starts picking a bone: the next bone clicked in the viewport or tree goes to `done`. */
-  startPick(prompt, done, vars) {
-    this.pick = { prompt, done };
+  /**
+   * Starts picking a bone: the next bone clicked in the viewport or tree goes to `done`.
+   * `cancelled` runs when the pick ends without a bone (Esc, the button again, or another pick).
+   */
+  startPick(prompt, done, vars, cancelled) {
+    const previous = this.pick;
+    this.pick = { prompt, done, cancelled };
+    previous?.cancelled?.();
     this.setStatus(statusMessage('{prompt} (Esc cancels)', { prompt: statusMessage(prompt, vars) }));
     this.changed();
   }
@@ -459,7 +464,10 @@ export class App {
     const p = this.pick;
     this.pick = null;
     if (p && bone !== null && bone !== undefined) p.done(bone);
-    else if (p) this.setStatus(statusMessage('Picking cancelled'));
+    else if (p) {
+      this.setStatus(statusMessage('Picking cancelled'));
+      p.cancelled?.();
+    }
     this.changed();
   }
 

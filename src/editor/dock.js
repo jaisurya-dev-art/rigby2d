@@ -35,3 +35,8 @@ export const EV_PLACE = 'rigby:panel-place';
  *  window's { needImage } request. Images are not in the state snapshot (large, rarely needed), so a
  *  detached window fetches each one on demand the first time it has to draw it. */
 export const EV_IMAGE = 'rigby:panel-image';
+
+/** Editor → a window: { panel, bone } the bone clicked for that window's pick (null: cancelled). A
+ *  detached window has no viewport, so it sends { pickStart: { prompt, vars } } and the editor
+ *  window picks for it (see panel.js and panelsync). */
+export const EV_PICK = 'rigby:panel-pick';

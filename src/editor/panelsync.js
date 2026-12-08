@@ -8,7 +8,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { emit, listen } from '@tauri-apps/api/event';
-import { EV_SYNC, EV_CONTROL, EV_CLOSED, EV_PLACE, EV_IMAGE, PANELS, panelLabel } from './dock.js';
+import { EV_SYNC, EV_CONTROL, EV_CLOSED, EV_PLACE, EV_IMAGE, EV_PICK, PANELS, panelLabel } from './dock.js';
 import { saveSetting } from './app.js';
 import { keySelectionIndices, applyKeySelection } from './keyorder.js';
 import { byHotkey, layoutHotkeyDigit, loadLayouts } from './layouts.js';
@@ -242,6 +242,20 @@ export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = nul
       }
       if (p.action) return void runForwardedAction(p.action);
       if (p.needImage) return void sendImage(p.needImage);
+      // A detached panel's "pick a bone" button: the click happens here, the answer goes back.
+      if (p.pickStart) {
+        const { panel, prompt, vars } = p.pickStart;
+        let open = true;
+        const answer = (bone) => {
+          if (!open) return;
+          open = false;
+          emit(EV_PICK, { panel, bone });
+        };
+        app.startPick(prompt, answer, vars, () => answer(null));
+        app.pick.panel = panel;
+        return;
+      }
+      if (p.pickCancel) return void (app.pick?.panel === p.pickCancel && app.finishPick(null));
       // The popped-out State machine panel's preview pose (null when its preview stops).
       if ('machinePose' in p) return void onMachinePose?.(p.machinePose);
       applyFromPanel(p);
