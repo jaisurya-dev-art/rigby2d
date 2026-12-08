@@ -3,7 +3,8 @@
 // character moves (playmotion.js) and the stage (playstage.js). Both are kept in the work file only.
 
 import { MOTION_DEFAULTS, groundedInputs, jumpInputs, motionFor, moveInputs, rootBoneOf } from './playmotion.js';
-import { BACKGROUND_PREFIX, stageFor } from './playstage.js';
+import { BACKGROUND_PREFIX, autoDummyDistance, characterBounds, hasHitbox, stageFor } from './playstage.js';
+import { Pose } from '../core/pose.js';
 import * as machineUi from './machineui.js';
 import { decodeImage, stem } from './io.js';
 import * as platform from './platform.js';
@@ -24,6 +25,8 @@ export function playSettingsPanel(app, x, y) {
   const redraw = () => node.replaceChildren(...content(app, redraw));
   redraw();
   popupMenu(x, y, [node]);
+  // The viewport draws the stage while the panel is open, so backgrounds are set up by eye.
+  app.stagePreview = node;
   // The panel opens upward from the toolbar at the bottom of the viewport, inside the window.
   const menu = node.closest('.popup');
   if (menu) {
@@ -115,6 +118,7 @@ function content(app, redraw) {
   }
   // The stage, for every machine.
   const stage = stageFor(app.doc.playStage);
+  const hitbox = hasHitbox(app.doc);
   const setStage = (key, value) => {
     app.doc.playStage = { ...(app.doc.playStage ?? {}), [key]: value };
     changed();
@@ -131,11 +135,28 @@ function content(app, redraw) {
         }),
       ),
       fieldRow('', checkbox(t('Dummy'), stage.dummy, (v) => setStage('dummy', v), { title: t('A target to walk up to and hit. It flinches when a hitbox touches it.') })),
-      stage.dummy
-        ? fieldRow(t('Distance'), Object.assign(dragValue(stage.dummyDistance, (v) => setStage('dummyDistance', v), { speed: 5, decimals: 0 }), { title: t('How far in front of the character the dummy stands') }))
+      stage.dummy && hitbox
+        ? fieldRow(
+            t('Distance'),
+            Object.assign(dragValue(stage.dummyDistance ?? autoDummyDistance(characterBounds(app.doc, new Pose(app.doc))), (v) => setStage('dummyDistance', v), { speed: 5, decimals: 0 }), {
+              title: t('How far in front of the character the dummy stands'),
+            }),
+            stage.dummyDistance !== null ? button(t('Auto'), { size: 'sm', kind: 'ghost', title: t('Just clear of the character, from its size'), onclick: () => setStage('dummyDistance', null) }) : null,
+          )
         : null,
     ),
   );
+  out.push(
+    fields(
+      fieldRow(
+        t('Input buffer'),
+        Object.assign(dragValue(stage.buffer, (v) => setStage('buffer', Math.min(2, Math.max(0, v))), { speed: 0.01, decimals: 2, min: 0, max: 2, suffix: ' s' }), {
+          title: t('How long a pressed trigger waits when the machine cannot take it yet, as games buffer input. 0 turns it off.'),
+        }),
+      ),
+    ),
+  );
+  if (stage.dummy && !hitbox) out.push(hint(t('The dummy stands when the rig has a hitbox: a bounding box named hit, attack or weapon.')));
   const setBackgrounds = (list) => setStage('backgrounds', list);
   const rows = stage.backgrounds.map((b, i) => {
     const update = (key, value) => setBackgrounds(stage.backgrounds.map((x, k) => (k === i ? { ...x, [key]: value } : x)));

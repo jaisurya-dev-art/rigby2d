@@ -11,7 +11,7 @@ import { actorSlots } from '../core/scene.js';
 import { imageKey } from './actors.js';
 import { canvasRgba } from './canvascolors.js';
 import { viewSkip } from './visibility.js';
-import { parallaxTiles, stageFor } from './playstage.js';
+import { parallaxTiles, stageFor, stageShown } from './playstage.js';
 
 const BACKGROUND = [38 / 255, 38 / 255, 38 / 255, 1];
 const GRID = [48 / 255, 48 / 255, 48 / 255, 1];
@@ -155,8 +155,8 @@ export class GLView {
     const grid = canvasRgba('--canvas-grid', GRID);
     for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) r.line(x, y0, x, y1, px, grid);
     for (let y = Math.floor(y0 / step) * step; y <= y1; y += step) r.line(x0, y, x1, y, px, grid);
-    // Play mode draws its stage (backgrounds and the ground) instead of the axes.
-    if (app.playMode?.on) this.drawStage(app, r, { x0, x1, y0, y1, px, cameraX: -panX / zoom });
+    // Play mode, and its open settings, draw the stage (backgrounds and the ground) instead of the axes.
+    if (stageShown(app)) this.drawStage(app, r, { x0, x1, y0, y1, px, cameraX: -panX / zoom });
     else {
       r.line(x0, 0, x1, 0, px, X_AXIS);
       r.line(0, y0, 0, y1, px, Y_AXIS);

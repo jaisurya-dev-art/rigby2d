@@ -92,6 +92,8 @@ app.playMode = {
   toggle: () => has(app, 'play') && playMode.toggle(app),
   stop: () => playMode.stop(app),
   overlay: () => playMode.overlay(app),
+  /** The viewport's canvases, bottom first (what a recording copies). */
+  layers: () => [$('#viewport-gl'), $('#viewport')],
 };
 // Errors anywhere in the editor, and status messages, go to the log (View ▸ Log).
 log.installCapture(app);
@@ -801,7 +803,8 @@ const panels = [
   { el: $('#rig'), render: rigPanel.render, built: -1 },
   { el: $('#machine'), render: machineUi.render, built: -1 },
   { el: $('#properties .content'), render: inspector.render, built: -1, every: 200, poseEvery: 66 },
-  { el: $('#viewbar'), render: toolbar.render, built: -1 },
+  // The bar swaps to the Stop button when Play starts, which is not an edit: `stamp` rebuilds it.
+  { el: $('#viewbar'), render: toolbar.render, built: -1, stamp: () => !!app.playMode?.on },
   { el: $('#controls'), render: renderControls, built: -1, every: 66 },
 ];
 
@@ -823,6 +826,7 @@ let statusAt = 0;
 /** Redraws everything at once (the tutorial arena uses it; the frame loop normally does this). */
 function renderNow() {
   for (const p of panels) {
+    p.builtStamp = p.stamp?.();
     p.built = app.version;
     p.builtStructure = app.structureVersion;
     p.builtTime = app.timeVersion;
@@ -858,6 +862,8 @@ function frame(now) {
   }
 
   viewport.draw();
+  // Play mode's recording copies the frame just drawn (a WebGL canvas is readable only now).
+  playMode.recordFrame();
   // Picking a bone for a field: a crosshair over the viewport and the tree.
   if ($('#app').classList.contains('picking') !== !!app.pick) $('#app').classList.toggle('picking', !!app.pick);
   // Setup mode hides the timeline (keys are made in Animate), unless kept on or a lesson runs.
@@ -880,7 +886,9 @@ function frame(now) {
     const poseOnly = !structureChanged && p.built !== app.version;
     const changed = p.structural ? structureChanged : structureChanged || (poseOnly && (!p.poseEvery || now - (p.builtAt ?? 0) >= p.poseEvery));
     const timeMoved = p.every && p.builtTime !== app.timeVersion && now - (p.builtAt ?? 0) >= p.every;
-    if ((changed || timeMoved) && !editingIn(p.el)) {
+    const stamp = p.stamp?.();
+    if ((changed || timeMoved || stamp !== p.builtStamp) && !editingIn(p.el)) {
+      p.builtStamp = stamp;
       p.built = app.version;
       p.builtStructure = app.structureVersion;
       p.builtTime = app.timeVersion;

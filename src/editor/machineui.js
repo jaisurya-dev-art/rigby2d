@@ -693,9 +693,10 @@ function valueControl(app, m, input, { live: isLive }) {
   const value = isLive ? preview.get(input.name) : input.default;
   switch (input.type) {
     case 'bool':
-      return h('input', { type: 'checkbox', checked: !!value, onchange: (e) => set(e.target.checked), title: isLive ? t('Value') : t('Default') });
+      return checkbox('', !!value, (v) => set(v), { title: isLive ? t('Value') : t('Default') });
     case 'trigger':
-      return isLive ? button(t('Fire'), { size: 'sm', icon: 'zap', onclick: () => preview.set(input.name, true) }) : h('span', { class: 'sm-dim' }, t('Fires in the preview'));
+      // Not previewing, the button stays (rows keep one height) but waits for the preview.
+      return h('span', { title: isLive ? null : t('Fires in the preview') }, button(t('Fire'), { size: 'sm', icon: 'zap', disabled: !isLive, onclick: () => preview.set(input.name, true) }));
     case 'enum':
       return select(
         (input.values ?? []).map((v) => [v, v]),

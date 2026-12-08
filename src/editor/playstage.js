@@ -11,9 +11,11 @@
 // editor's image store (under BACKGROUND_PREFIX), saved with the work file but never packed into an
 // export's atlas. `parallax` 1 moves with the world, 0 stays put on screen; `y` is where its bottom
 // edge sits in the world (0 is the ground). `hitboxes` shows the bounding boxes while playing,
-// `dummy` puts a dummy `dummyDistance` in front of the character.
+// `dummy` puts a dummy `dummyDistance` in front of the character (null: just clear of it, from
+// its size). The dummy stands only for a rig with a hitbox: there is nothing to hit it with
+// otherwise. `buffer` is how long a trigger press waits for the machine (playcontrols.InputBuffer).
 
-export const STAGE_DEFAULTS = Object.freeze({ ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: 300 });
+export const STAGE_DEFAULTS = Object.freeze({ ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: null, buffer: 0.15 });
 /** Names of background images in the image store start with this. */
 export const BACKGROUND_PREFIX = 'play-stage/';
 
@@ -25,6 +27,14 @@ export function readBackground(b) {
   return { image: b.image, parallax: num(b.parallax, 0.5, 0, 1), y: num(b.y, 0, -1e6, 1e6), scale: num(b.scale, 1, 0.01, 100) };
 }
 
+/**
+ * Whether the viewport draws the stage: while playing, and while Play settings is open
+ * (`app.stagePreview` is its panel) so backgrounds are placed by eye.
+ */
+export function stageShown(app) {
+  return !!(app.playMode?.on || app.stagePreview?.isConnected);
+}
+
 /** The stage settings from `stored` (doc.playStage) over the defaults. */
 export function stageFor(stored) {
   const o = stored && typeof stored === 'object' ? stored : {};
@@ -33,7 +43,8 @@ export function stageFor(stored) {
     follow: typeof o.follow === 'boolean' ? o.follow : STAGE_DEFAULTS.follow,
     hitboxes: typeof o.hitboxes === 'boolean' ? o.hitboxes : STAGE_DEFAULTS.hitboxes,
     dummy: typeof o.dummy === 'boolean' ? o.dummy : STAGE_DEFAULTS.dummy,
-    dummyDistance: num(o.dummyDistance, STAGE_DEFAULTS.dummyDistance, -1e5, 1e5),
+    dummyDistance: Number.isFinite(o.dummyDistance) ? num(o.dummyDistance, 0, -1e6, 1e6) : null,
+    buffer: Number.isFinite(o.buffer) ? num(o.buffer, STAGE_DEFAULTS.buffer, 0, 2) : STAGE_DEFAULTS.buffer,
     backgrounds: (Array.isArray(o.backgrounds) ? o.backgrounds : []).map(readBackground).filter(Boolean),
   };
 }
@@ -72,6 +83,41 @@ export function follow(view, point, size, dt, { zone = [0.3, 0.4], ease = 6 } = 
 }
 
 // ---- hitboxes ----
+
+/**
+ * The character's drawn extent in its setup pose: { x0, x1, y0, y1 } in the world (from its
+ * images, else its bones), or null for an empty rig. `pose` is a posed Pose of `sk`.
+ */
+export function characterBounds(sk, pose) {
+  const pts = pose.quads(sk).flatMap((q) => q.positions);
+  if (!pts.length) for (const w of pose.world) if (w) pts.push([w.tx, w.ty]);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
+/** The dummy's size for a character of `bounds`: { width, height }. */
+export function dummySize(bounds) {
+  const tall = bounds ? Math.max(1, bounds.y1 - Math.min(0, bounds.y0)) : 200;
+  return { width: Math.max(20, tall * 0.3), height: Math.max(60, tall * 0.85) };
+}
+
+/** Where the dummy stands by default: just clear of the character's right side, with a gap. */
+export function autoDummyDistance(bounds) {
+  const { width } = dummySize(bounds);
+  return Math.round((bounds ? Math.max(0, bounds.x1) : 100) + width * 1.5);
+}
+
+/** Whether rig `sk` has a hitbox (a bounding box named as one) in any skin or slot. */
+export function hasHitbox(sk) {
+  for (let i = 0; i < sk.slots.length; i++) {
+    const own = sk.slots[i].attachments ?? [];
+    const skinned = (sk.skins ?? []).flatMap((skin) => sk.skinAttachments?.(i, skin.name) ?? []);
+    if ([...own, ...skinned].some((a) => a?.type === 'boundingbox' && boxKind(sk.slots[i].name, a.name) === 'hit')) return true;
+  }
+  return false;
+}
 
 const HIT_WORDS = ['hit', 'attack', 'weapon', 'strike', 'damage'];
 
@@ -182,4 +228,21 @@ export class Dummy {
     }
     return landed;
   }
+}
+
+/**
+ * Whether a layer of a running StateMachine (`sm.layers[i]`) is stuck in its state: no transition
+ * leaves it, from the state, its groups or Any State (a death state, often). Play mode offers a
+ * restart then.
+ */
+export function noWayOut(layer) {
+  const state = layer?.current?.state;
+  if (!state || layer.transition) return false;
+  const d = layer.data;
+  if (state.transitions?.length) return false;
+  if ((state.groups ?? []).some((g) => d.groups?.[g]?.transitions?.length)) return false;
+  return !(d.any ?? []).some((i) => {
+    const tr = d.transitions[i];
+    return tr && (tr.self || tr.to !== state.index);
+  });
 }

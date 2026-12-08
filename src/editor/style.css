@@ -6229,11 +6229,12 @@ input[type='range'] {
 }
 .sm-input {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr);
+  /* Every value starts in one column, so checkboxes, fields and buttons line up. */
+  grid-template-columns: auto minmax(0, 1fr) 112px;
   align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 1px 8px;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
@@ -6250,13 +6251,26 @@ input[type='range'] {
 }
 .sm-input-value {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   min-width: 0;
 }
 .sm-input-value .drag,
 .sm-input-value select {
   width: 100%;
-  max-width: 110px;
+}
+.sm-input-value .sm-pair {
+  width: 100%;
+}
+.sm-input-value .sm-pair .drag {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sm-input-value .ui-check span:empty {
+  display: none;
+}
+.sm-input-value .ui-btn {
+  height: 22px;
 }
 .sm-badge {
   padding: 0 6px;
@@ -6436,6 +6450,19 @@ input[type='range'] {
 #app.play-mode #viewport {
   cursor: grab;
 }
+#app.play-mode #viewport:active {
+  cursor: grabbing;
+}
+/* Playing, the viewport bar holds only Stop: it shrinks to it, bottom right. */
+#app.play-mode #viewbar {
+  /* Not a size container here: it takes the width of its one button. */
+  container-type: normal;
+  left: auto;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
 .play-hud {
   position: absolute;
   inset: 0;
@@ -6472,10 +6499,10 @@ input[type='range'] {
   position: absolute;
   left: 10px;
   display: grid;
-  gap: 6px;
-  min-width: 180px;
+  gap: 8px;
+  min-width: 190px;
   max-width: 260px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--surface-1) 85%, transparent);
@@ -6485,7 +6512,7 @@ input[type='range'] {
   top: 10px;
 }
 .play-controls {
-  bottom: 56px;
+  bottom: 10px;
 }
 .play-card-title {
   font-size: var(--text-xs);
@@ -6498,7 +6525,7 @@ input[type='range'] {
 .play-inputs,
 .play-control-list {
   display: grid;
-  gap: 3px;
+  gap: 5px;
 }
 .play-inputs:not(:empty) {
   padding-top: 6px;
@@ -6522,6 +6549,7 @@ input[type='range'] {
   white-space: nowrap;
 }
 .play-events:empty,
+.play-stuck:empty,
 .play-fps:empty,
 .play-inputs:empty {
   display: none;
@@ -6539,15 +6567,35 @@ input[type='range'] {
     transform: translateX(-4px);
   }
 }
+/* A layer with nothing leading out of its state: a note and the way to start over. */
+.play-stuck {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 200px;
+  color: var(--warning);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
 .play-fps {
   font-size: var(--text-xs);
   color: var(--fg-faint);
   font-variant-numeric: tabular-nums;
 }
-.play-control {
-  display: flex;
+/* Keys in one column, the input names lined up in the next. */
+.play-control-list {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
   align-items: center;
-  gap: var(--space-2);
+}
+.play-control {
+  display: contents;
+}
+.play-control-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .play-keys {
   display: inline-flex;
@@ -6573,18 +6621,42 @@ input[type='range'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
 }
+/* A bound key: one pill, the key and its remove button. */
 .play-chip {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  height: 22px;
+  padding-left: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.play-chip kbd {
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 .play-chip .ui-icon-btn-sm {
   width: 18px;
   height: 18px;
+  margin-right: 1px;
   color: var(--fg-faint);
 }
 .play-chip .ui-icon-btn-sm:hover {
+  color: var(--fg);
+}
+/* Add a key: a dashed empty slot after the keys. */
+.play-chips > .ui-icon-btn-sm {
+  width: 24px;
+  height: 22px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+}
+.play-chips > .ui-icon-btn-sm:hover {
+  border-color: var(--ui-accent);
   color: var(--fg);
 }
 .play-chip-wait {
@@ -6749,5 +6821,20 @@ input[type='range'] {
 @container (max-height: 300px) {
   .play-state {
     display: none;
+  }
+}
+/* Recording: the button turns red and pulses until it stops. */
+.play-transport .play-record.active svg {
+  color: var(--danger);
+  animation: play-recording 1.2s ease-in-out infinite;
+}
+@keyframes play-recording {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-transport .play-record.active svg {
+    animation: none;
   }
 }

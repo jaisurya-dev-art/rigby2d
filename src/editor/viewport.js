@@ -18,7 +18,7 @@ import { GLOW_COLORS } from './draworderdnd.js';
 import { h, popupMenu } from './widgets.js';
 import { statusMessage, t, tn } from './i18n.js';
 import { canvasColor } from './canvascolors.js';
-import { FLINCH } from './playstage.js';
+import { FLINCH, stageShown } from './playstage.js';
 import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked } from './visibility.js';
 import { boneMenu, slotMenu } from './tree.js';
 
@@ -134,7 +134,7 @@ export class Viewport {
       ctx.fillRect(0, 0, this.width, this.height);
       this.drawGrid();
       // Play mode's ground (the WebGL layer also draws its backgrounds).
-      if (app.playMode?.on && app.doc.playStage?.ground !== false) {
+      if (stageShown(app) && app.doc.playStage?.ground !== false) {
         const y = Math.round(this.toScreen([0, 0])[1]) + 0.5;
         this.line([0, y], [this.width, y], canvasColor('--fg-faint'), 2);
       }
@@ -439,7 +439,8 @@ export class Viewport {
     // Newest lowest: older pop-ups have risen above it.
     (popups ?? []).forEach((p, i, all) => {
       const [x, y] = this.toScreen(p.at);
-      const rise = 28 * p.life + (all.length - 1 - i) * 4;
+      // A hit pops up above the dummy's hit count, not over it.
+      const rise = 28 * p.life + (all.length - 1 - i) * 4 + (p.hit ? 24 : 0);
       ctx.globalAlpha = Math.max(0, 1 - p.life * p.life);
       ctx.lineWidth = 3;
       ctx.strokeStyle = shade;
@@ -1512,7 +1513,9 @@ export class Viewport {
       if (Math.hypot(up[0] - r.pos[0], up[1] - r.pos[1]) <= DRAG_THRESHOLD) this.contextMenu(r.pos, r.clientX, r.clientY);
     }
     if (e.button === 2) this.rightPress = null;
-    if (e.button === 1 || e.button === 2) this.panning = null;
+    // Play mode pans with any button, so any release ends it (also when play stopped mid-drag):
+    // with no button left down, nothing pans.
+    if (e.button === 1 || e.button === 2 || this.app.playMode?.on || e.buttons === 0) this.panning = null;
     if (this.meshPress && (e.button === 0 || e.type === 'pointercancel')) {
       this.meshPress.up();
       this.meshPress = false;

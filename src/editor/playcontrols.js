@@ -58,8 +58,8 @@ export function keyLabel(code) {
   return NAMES[code] ?? code;
 }
 
-/** Keys Play mode keeps for itself (stop, pause, a frame step, slow motion): never bound. */
-export const RESERVED_KEYS = new Set(['Escape', 'F5', 'F6', 'F7', 'F8']);
+/** Keys Play mode keeps for itself (stop, pause, a frame step, slow motion, recording): never bound. */
+export const RESERVED_KEYS = new Set(['Escape', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9']);
 
 /** Every key a binding uses. */
 export function bindingKeys(binding) {
@@ -341,6 +341,49 @@ const approach = (from, to, step) => (Math.abs(to - from) <= step ? to : from + 
  * then call `update(dt)` once a frame: it returns the operations to run on the machine, in the
  * debugger's script form without the frame: ['set', name, value] or ['fire', name].
  */
+/** Seconds a press is kept by default when the machine cannot take it yet (InputBuffer). */
+export const BUFFER_DEFAULT = 0.15;
+
+/**
+ * Input buffering, as games do it: a trigger pressed when no transition can take it yet (in the
+ * middle of an attack, say) is fired again every frame for `seconds`, until a transition uses it.
+ * The runtimes keep a trigger for one update only, so a game that wants this buffers the same way.
+ */
+export class InputBuffer {
+  constructor(seconds = BUFFER_DEFAULT) {
+    this.seconds = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 2) : 0;
+    /** Trigger name to seconds left. */
+    this.left = new Map();
+  }
+
+  /** A trigger was pressed. */
+  press(name) {
+    if (this.seconds > 0) this.left.set(name, this.seconds);
+  }
+
+  /** A transition used the trigger: it is spent. */
+  consume(name) {
+    this.left.delete(name);
+  }
+
+  /** The triggers still waiting, after `dt` seconds passed (the ones out of time are dropped). */
+  update(dt) {
+    const out = [];
+    for (const [name, left] of this.left) {
+      if (left - dt <= 0) this.left.delete(name);
+      else {
+        this.left.set(name, left - dt);
+        out.push(name);
+      }
+    }
+    return out;
+  }
+
+  clear() {
+    this.left.clear();
+  }
+}
+
 export class PlayControls {
   /** `m` is the machine's data ({ inputs }), `bindings` from bindingsFor. */
   constructor(m, bindings, pad = guessPad(m)) {
@@ -407,8 +450,9 @@ export class PlayControls {
           if (hit(b.keys) || padHit) ops.push(['fire', input.name]);
           continue;
         case 'bool':
-          // Hold: the other value from the default while a key or button is down.
-          next = b.mode === 'toggle' ? (hit(b.keys) || padHit ? !last : last) : b.keys.length || p?.buttons.length ? (any(b.keys) || padDown) !== !!input.default : last;
+          // Hold: the other value from the default while a key or button is down (a tap that came
+          // and went between two frames still counts for one).
+          next = b.mode === 'toggle' ? (hit(b.keys) || padHit ? !last : last) : b.keys.length || p?.buttons.length ? (any(b.keys) || hit(b.keys) || padDown || padHit) !== !!input.default : last;
           break;
         case 'enum': {
           const v = Object.entries(b.keys).find(([, keys]) => hit(keys));

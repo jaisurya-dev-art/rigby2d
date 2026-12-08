@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Skeleton } from '../src/core/model.js';
-import { PAD, PlayControls, RESERVED_KEYS, bindingKeys, bindingRows, bindingsFor, guessBindings, guessPad, keyLabel, padLabel, readBinding, stickValue, withKey } from '../src/editor/playcontrols.js';
+import { PAD, PlayControls, RESERVED_KEYS, bindingKeys, bindingRows, bindingsFor, guessBindings, guessPad, keyLabel, padLabel, readBinding, stickValue, withKey, InputBuffer } from '../src/editor/playcontrols.js';
 
 const hero = {
   name: 'hero',
@@ -226,4 +226,19 @@ test('the gamepad drives inputs alongside the keys', () => {
 
 test('Play mode keeps F6 to F8 for itself', () => {
   assert.ok(['F6', 'F7', 'F8'].every((k) => RESERVED_KEYS.has(k)));
+});
+
+test('the input buffer keeps a press until it is used or its time is up', () => {
+  const b = new InputBuffer(0.15);
+  b.press('attack');
+  assert.deepEqual(b.update(0.05), ['attack']);
+  assert.deepEqual(b.update(0.05), ['attack']);
+  assert.deepEqual(b.update(0.06), []);
+  b.press('attack');
+  b.consume('attack');
+  assert.deepEqual(b.update(0.01), []);
+  // 0 turns it off.
+  const off = new InputBuffer(0);
+  off.press('attack');
+  assert.deepEqual(off.update(0.01), []);
 });

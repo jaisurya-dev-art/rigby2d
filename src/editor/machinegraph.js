@@ -382,8 +382,8 @@ export class MachineGraph {
     }
   }
 
-  /** Fits the whole graph in view (`auto`: not asked for, so it keeps following resizes). */
-  frame(auto = false) {
+  /** Fits the whole graph in view. It stays fitted when the panel is resized, until a pan or zoom. */
+  frame() {
     const boxes = this.boxes();
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
@@ -396,7 +396,9 @@ export class MachineGraph {
     v.zoom = Math.min(1.25, Math.max(0.25, Math.min((w - 60) / (x1 - x0 || 1), (h - 60) / (y1 - y0 || 1))));
     v.x = w / 2 - ((x0 + x1) / 2) * v.zoom;
     v.y = h / 2 - ((y0 + y1) / 2) * v.zoom;
-    if (!auto) v.fresh = false;
+    // Fitted, it keeps following resizes until the user pans or zooms (asked for or not).
+    v.fresh = true;
+    v.fitted = `${w}x${h}`;
     this.dirty = true;
   }
 
@@ -440,8 +442,7 @@ export class MachineGraph {
     // Until the user pans or zooms, a layer stays fitted (also when the panel is resized).
     const size = `${w}x${h}`;
     if (this.view.fresh && this.layer && this.view.fitted !== size) {
-      this.frame(true);
-      this.view.fitted = size;
+      this.frame();
     }
     if (!this.dirty && !force && !this.live) return;
     this.dirty = false;

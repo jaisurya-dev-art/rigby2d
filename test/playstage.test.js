@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Dummy, FLINCH, boxKind, follow, hitboxes, insidePolygon, parallaxTiles, polygonsOverlap, stageFor, stageImages } from '../src/editor/playstage.js';
+import { Dummy, FLINCH, autoDummyDistance, boxKind, dummySize, follow, hasHitbox, hitboxes, insidePolygon, noWayOut, parallaxTiles, polygonsOverlap, stageFor, stageImages } from '../src/editor/playstage.js';
 import { readSkeletonJson } from '../src/core/interop.js';
 import { Pose } from '../src/core/pose.js';
 
 test('stage settings are cleaned over the defaults', () => {
-  assert.deepEqual(stageFor(undefined), { ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: 300, backgrounds: [] });
+  assert.deepEqual(stageFor(undefined), { ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: null, buffer: 0.15, backgrounds: [] });
+  assert.equal(stageFor({ buffer: 9 }).buffer, 2);
+  assert.equal(stageFor({ buffer: -1 }).buffer, 0);
   const s = stageFor({ ground: false, backgrounds: [{ image: 'play-stage/sky', parallax: 3 }, { image: '' }, null] });
   assert.equal(s.ground, false);
   assert.deepEqual(s.backgrounds, [{ image: 'play-stage/sky', parallax: 1, y: 0, scale: 1 }]);
@@ -99,5 +101,32 @@ test('stage defaults for hitboxes and the dummy', () => {
   const s = stageFor({ dummy: false, dummyDistance: 'x' });
   assert.equal(s.hitboxes, true);
   assert.equal(s.dummy, false);
-  assert.equal(s.dummyDistance, 300);
+  assert.equal(s.dummyDistance, null);
+  assert.equal(stageFor({ dummyDistance: 120 }).dummyDistance, 120);
+});
+
+test('the dummy is sized and placed from the character, and needs a hitbox', () => {
+  const b = { x0: -50, x1: 60, y0: 0, y1: 400 };
+  assert.deepEqual(dummySize(b), { width: 120, height: 340 });
+  assert.equal(autoDummyDistance(b), 240);
+  const rig = (name) =>
+    readSkeletonJson(
+      { skeleton: {}, bones: [{ name: 'root' }], slots: [{ name: 's', bone: 'root', attachment: name }], skins: [{ name: 'default', attachments: { s: { [name]: { type: 'boundingbox', vertexCount: 3, vertices: [0, 0, 10, 0, 10, 10] } } } }], animations: {} },
+      'r',
+    ).skeleton;
+  assert.equal(hasHitbox(rig('hitbox')), true);
+  assert.equal(hasHitbox(rig('body')), false);
+});
+
+test('a layer with no transition out of its state has no way out', () => {
+  const layer = (state, data) => ({ current: { state }, transition: null, data: { transitions: [], any: [], groups: [], ...data } });
+  const death = { index: 1, transitions: [], groups: [] };
+  // Any State goes to death, and nothing else: stuck in death.
+  assert.equal(noWayOut(layer(death, { transitions: [{ to: 1 }], any: [0] })), true);
+  // Any State to another state, or able to restart it: a way out.
+  assert.equal(noWayOut(layer(death, { transitions: [{ to: 0 }], any: [0] })), false);
+  assert.equal(noWayOut(layer(death, { transitions: [{ to: 1, self: true }], any: [0] })), false);
+  assert.equal(noWayOut(layer({ ...death, transitions: [3] })), false);
+  assert.equal(noWayOut(layer({ ...death, groups: [0] }, { groups: [{ transitions: [2] }] })), false);
+  assert.equal(noWayOut({ ...layer(death), transition: {} }), false);
 });
