@@ -2494,4 +2494,12 @@ export default {
   "Right stick": "右摇杆",
   "Left stick": "左摇杆",
   "Play speed. F8 goes through them.": "播放速度。按 F8 依次切换。",
+  "Hit": "命中",
+  "Hits: {n}": "命中：{n}",
+  "Hitboxes": "碰撞框",
+  "Shows the bounding boxes: red ones deal hits (names starting with hit, attack or weapon), blue ones take them": "显示包围盒：红色的造成命中（名称以 hit、attack 或 weapon 开头），蓝色的承受命中",
+  "Dummy": "假人",
+  "A target to walk up to and hit. It flinches when a hitbox touches it.": "可以走过去攻击的靶子。碰撞框碰到它时，它会抖动。",
+  "Distance": "距离",
+  "How far in front of the character the dummy stands": "假人站在角色前方多远",
 };

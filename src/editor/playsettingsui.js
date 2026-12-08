@@ -124,6 +124,16 @@ function content(app, redraw) {
     fields(
       fieldRow('', checkbox(t('Ground'), stage.ground, (v) => setStage('ground', v), { title: t('A ground line under the character, where it lands') })),
       fieldRow('', checkbox(t('Camera follows'), stage.follow, (v) => setStage('follow', v), { title: t('The view follows the character when it moves') })),
+      fieldRow(
+        '',
+        checkbox(t('Hitboxes'), stage.hitboxes, (v) => setStage('hitboxes', v), {
+          title: t('Shows the bounding boxes: red ones deal hits (names starting with hit, attack or weapon), blue ones take them'),
+        }),
+      ),
+      fieldRow('', checkbox(t('Dummy'), stage.dummy, (v) => setStage('dummy', v), { title: t('A target to walk up to and hit. It flinches when a hitbox touches it.') })),
+      stage.dummy
+        ? fieldRow(t('Distance'), Object.assign(dragValue(stage.dummyDistance, (v) => setStage('dummyDistance', v), { speed: 5, decimals: 0 }), { title: t('How far in front of the character the dummy stands') }))
+        : null,
     ),
   );
   const setBackgrounds = (list) => setStage('backgrounds', list);

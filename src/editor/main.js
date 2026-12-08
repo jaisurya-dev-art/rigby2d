@@ -91,6 +91,7 @@ app.playMode = {
   },
   toggle: () => has(app, 'play') && playMode.toggle(app),
   stop: () => playMode.stop(app),
+  overlay: () => playMode.overlay(app),
 };
 // Errors anywhere in the editor, and status messages, go to the log (View ▸ Log).
 log.installCapture(app);

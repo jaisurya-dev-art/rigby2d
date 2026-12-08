@@ -18,6 +18,7 @@ import { GLOW_COLORS } from './draworderdnd.js';
 import { h, popupMenu } from './widgets.js';
 import { statusMessage, t, tn } from './i18n.js';
 import { canvasColor } from './canvascolors.js';
+import { FLINCH } from './playstage.js';
 import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked } from './visibility.js';
 import { boneMenu, slotMenu } from './tree.js';
 
@@ -147,6 +148,9 @@ export class Viewport {
     if (overlays && app.motionPaths && app.mode === Mode.Animate) this.drawMotionPaths();
     if (overlays && app.showBones) this.drawBones(pose);
     if (overlays) this.drawGuides(pose);
+    // Play mode: hitboxes, the dummy and event pop-ups.
+    const play = app.playMode?.on ? app.playMode.overlay?.() : null;
+    if (play) this.drawPlay(play);
     this.meshTool.draw(this.ctx);
     this.shapeTool.draw(this.ctx);
     this.warpTool.draw(this.ctx);
@@ -358,6 +362,92 @@ export class Viewport {
       if (!hasImage) this.outline(q, pts, 'rgb(255,0,200)');
       if (selSlot(app.sel) === q.slot) this.outline(q, pts, SELECTED);
     }
+  }
+
+  /**
+   * Play mode's overlay (playmode.overlay): hurtboxes in the accent colour, hitboxes in red, the
+   * dummy (flashing and shaking when hit) and event pop-ups rising and fading by the character.
+   */
+  drawPlay({ boxes, shown, touching, dummy, popups }) {
+    const ctx = this.ctx;
+    const hurt = canvasColor('--ui-accent');
+    const hit = canvasColor('--danger');
+    const ink = canvasColor('--fg');
+    const faint = canvasColor('--fg-faint');
+    const shade = canvasColor('--surface-3');
+    ctx.save();
+    if (dummy) {
+      const flash = dummy.flinch > 0;
+      const shake = dummy.shake;
+      const pts = dummy.box.map(([x, y]) => this.toScreen([x + shake, y]));
+      const [x0, y0] = pts[3];
+      const [x1, y1] = pts[1];
+      const w = x1 - x0;
+      const h = y1 - y0;
+      // A padded target on a post: rounded body, a ring in the middle, a base on the ground.
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, w, h * 0.78, Math.min(w / 2, 24));
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = shade;
+      ctx.fill();
+      // A hit tints it red, fading with the flinch.
+      if (flash) {
+        ctx.globalAlpha = 0.6 * (dummy.flinch / FLINCH);
+        ctx.fillStyle = hit;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = flash ? hit : faint;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      const cx = x0 + w / 2;
+      const cy = y0 + h * 0.36;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+      ctx.moveTo(cx + Math.min(w, h) * 0.09, cy);
+      ctx.arc(cx, cy, Math.min(w, h) * 0.09, 0, Math.PI * 2);
+      ctx.strokeStyle = flash ? ink : faint;
+      ctx.stroke();
+      this.line([cx, y0 + h * 0.78], [cx, y1], faint, 3);
+      this.line([cx - w * 0.35, y1], [cx + w * 0.35, y1], faint, 3);
+      // Its hurtbox, when boxes are shown.
+      if (shown) {
+        ctx.setLineDash([4, 3]);
+        this.polygon(pts, null, hurt, 1);
+        ctx.setLineDash([]);
+      }
+      if (dummy.hits) {
+        ctx.font = `600 ${11}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = faint;
+        ctx.fillText(t('Hits: {n}', { n: dummy.hits }), cx, y0 - 6);
+      }
+    }
+    for (const b of boxes ?? []) {
+      const pts = b.points.map((p) => this.toScreen(p));
+      const color = b.kind === 'hit' ? hit : hurt;
+      ctx.globalAlpha = b.kind === 'hit' && touching.has(b.slot) ? 0.45 : 0.18;
+      this.polygon(pts, color, null, 0);
+      ctx.globalAlpha = 1;
+      this.polygon(pts, null, color, 1.5);
+    }
+    ctx.font = `600 ${12}px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    // Newest lowest: older pop-ups have risen above it.
+    (popups ?? []).forEach((p, i, all) => {
+      const [x, y] = this.toScreen(p.at);
+      const rise = 28 * p.life + (all.length - 1 - i) * 4;
+      ctx.globalAlpha = Math.max(0, 1 - p.life * p.life);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = shade;
+      ctx.strokeText(p.text, x, y - rise);
+      ctx.fillStyle = p.hit ? hit : canvasColor('--warning');
+      ctx.fillText(p.text, x, y - rise);
+    });
+    ctx.restore();
   }
 
   /** Bounding boxes, clipping polygons, paths and points: shapes without an image. */

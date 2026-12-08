@@ -2495,4 +2495,12 @@ export default {
   "Right stick": "Stick destro",
   "Left stick": "Stick sinistro",
   "Play speed. F8 goes through them.": "Velocità di riproduzione. F8 le scorre in ordine.",
+  "Hit": "Colpito",
+  "Hits: {n}": "Colpi: {n}",
+  "Hitboxes": "Hitbox",
+  "Shows the bounding boxes: red ones deal hits (names starting with hit, attack or weapon), blue ones take them": "Mostra i riquadri di delimitazione: i rossi colpiscono (nomi che iniziano con hit, attack o weapon), i blu subiscono i colpi",
+  "Dummy": "Manichino",
+  "A target to walk up to and hit. It flinches when a hitbox touches it.": "Un bersaglio da raggiungere e colpire. Sussulta quando una hitbox lo tocca.",
+  "Distance": "Distanza",
+  "How far in front of the character the dummy stands": "Quanto davanti al personaggio sta il manichino",
 };

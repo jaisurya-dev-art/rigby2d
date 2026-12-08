@@ -6,7 +6,9 @@
 // and the frame rate, and a card lists the controls.
 //
 // The character plays in place, or moves on the stage driven by its inputs (playmotion.js): the
-// ground, backgrounds and a camera that follows it (playstage.js, drawn by glview.js).
+// ground, backgrounds and a camera that follows it (playstage.js, drawn by glview.js). Its
+// bounding boxes show as hitboxes and hurtboxes, a dummy stands in front of it to hit, and event
+// keys pop up by the character (drawn by viewport.js from `overlay`).
 //
 // A gamepad drives the inputs too (Back stops, Start pauses). F6 pauses, F7 steps one frame and
 // F8 slows the play down (1×, 0.5×, 0.25×); the banner has the same buttons.
@@ -16,7 +18,7 @@
 
 import { PAD, PlayControls, bindingRows, bindingsFor, keyLabel, padLabel } from './playcontrols.js';
 import { PlayMotion, motionFor, rootBoneOf, rootOffset, takeRootMotion } from './playmotion.js';
-import { follow, stageFor } from './playstage.js';
+import { Dummy, follow, hitboxes, stageFor } from './playstage.js';
 import * as machineUi from './machineui.js';
 import { h } from './widgets.js';
 import { iconButton, uiIcon } from './ui.js';
@@ -33,6 +35,10 @@ const EVENTS_SHOWN = 4;
 const SPEEDS = [1, 0.5, 0.25];
 /** Seconds of a frame step. */
 const FRAME = 1 / 60;
+/** Seconds an event pop-up stays. */
+const POPUP_TIME = 1.2;
+/** Event pop-ups shown at once. */
+const POPUPS_SHOWN = 4;
 
 const play = {
   on: false,
@@ -64,6 +70,16 @@ const play = {
   speedBefore: 1,
   /** The gamepad's id, or null when none is connected. */
   pad: null,
+  /** The character's bounding boxes this frame (playstage.hitboxes). */
+  boxes: [],
+  /** The dummy, or null. */
+  dummy: null,
+  /** Event keys popping up: { text, age, hit }. */
+  popups: [],
+  /** The preview's logCount already turned into pop-ups. */
+  logSeen: 0,
+  /** The character's height (from its setup pose). */
+  height: 0,
 };
 
 /** Whether Play mode is running. */
@@ -111,6 +127,12 @@ export function start(app) {
   play.motionOps = [];
   const ys = preview.pose.world.map((w) => w.apply([0, 0])[1]);
   play.middle = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
+  play.height = ys.length ? Math.max(...ys) - Math.min(0, ...ys) : 0;
+  const stage = stageFor(app.doc.playStage);
+  play.dummy = stage.dummy ? new Dummy(stage.dummyDistance, Math.max(120, play.height * 0.9), Math.max(50, play.height * 0.3)) : null;
+  play.boxes = [];
+  play.popups = [];
+  play.logSeen = preview.logCount;
   preview.adjust = (pose, step) => {
     const motion = play.motion;
     if (!motion?.moving) return;
@@ -171,6 +193,9 @@ export function stop(app) {
   }
   play.controls = null;
   play.motion = null;
+  play.dummy = null;
+  play.boxes = [];
+  play.popups = [];
   app.changed();
 }
 
@@ -194,6 +219,7 @@ export function tick(app, dt) {
     else preview.set(op[1], op[2]);
   }
   play.frameOps.push(...ops);
+  watchHits(app, seconds);
   followCamera(app, dt);
   play.frames++;
   play.frameTime += dt;
@@ -207,6 +233,42 @@ export function tick(app, dt) {
     play.sinceHud = 0;
     updateHud(app);
   }
+}
+
+/**
+ * The hitboxes of the pose shown, the dummy's reaction to them, and pop-ups for the events the
+ * machine fired (and the hits that landed).
+ */
+function watchHits(app, seconds) {
+  const preview = machineUi.preview;
+  play.boxes = preview.pose ? hitboxes(app.doc, preview.pose) : [];
+  if (play.dummy?.update(seconds, play.boxes)) play.popups.push({ text: t('Hit'), age: 0, hit: true, x: play.dummy.x, y: play.dummy.height });
+  const fresh = Math.min(preview.logCount - play.logSeen, preview.log.length);
+  play.logSeen = preview.logCount;
+  for (const e of preview.log.slice(preview.log.length - Math.max(0, fresh))) {
+    // An event is "state › name": the name pops up.
+    if (e.kind === 'event') play.popups.push({ text: e.text.split(' › ').pop(), age: 0, hit: false });
+  }
+  for (const p of play.popups) p.age += seconds;
+  play.popups = play.popups.filter((p) => p.age < POPUP_TIME).slice(-POPUPS_SHOWN);
+}
+
+/**
+ * What the viewport draws over the play: the bounding boxes, the dummy and the pop-ups, or null
+ * when not playing. Pop-ups without a place go above the character.
+ */
+export function overlay(app) {
+  if (!play.on) return null;
+  const stage = stageFor(app.doc.playStage);
+  const motion = play.motion;
+  const head = [motion?.moving ? motion.x : 0, (motion?.moving ? motion.y : 0) + play.height + 20];
+  return {
+    boxes: stage.hitboxes ? play.boxes : [],
+    shown: stage.hitboxes,
+    touching: play.dummy?.touching ?? new Set(),
+    dummy: play.dummy,
+    popups: play.popups.map((p) => ({ text: p.text, hit: p.hit, at: p.x !== undefined ? [p.x, p.y + 20] : head, life: p.age / POPUP_TIME })),
+  };
 }
 
 /** The first gamepad connected, or null. */

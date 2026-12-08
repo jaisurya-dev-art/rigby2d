@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Play mode's stage (playmode.js): the ground, background images with parallax, and a camera that
-// follows the character. No DOM: unit-tested in Node.
+// Play mode's stage (playmode.js): the ground, background images with parallax, a camera that
+// follows the character, its hitboxes and a dummy to hit. No DOM: unit-tested in Node.
+//
+// Hitboxes are the rig's bounding box attachments. One whose slot or attachment name starts with
+// "hit", "attack" or "weapon" is a hitbox (it deals hits), any other a hurtbox (it takes them).
+// When a hitbox touches the dummy, the dummy flinches.
 //
 // Settings are kept in the work file (`doc.playStage`), exports leave them out:
 // { ground, follow, backgrounds: [{ image, parallax, y, scale }] }. A background's image is in the
 // editor's image store (under BACKGROUND_PREFIX), saved with the work file but never packed into an
 // export's atlas. `parallax` 1 moves with the world, 0 stays put on screen; `y` is where its bottom
-// edge sits in the world (0 is the ground).
+// edge sits in the world (0 is the ground). `hitboxes` shows the bounding boxes while playing,
+// `dummy` puts a dummy `dummyDistance` in front of the character.
 
-export const STAGE_DEFAULTS = Object.freeze({ ground: true, follow: true });
+export const STAGE_DEFAULTS = Object.freeze({ ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: 300 });
 /** Names of background images in the image store start with this. */
 export const BACKGROUND_PREFIX = 'play-stage/';
 
@@ -26,6 +31,9 @@ export function stageFor(stored) {
   return {
     ground: typeof o.ground === 'boolean' ? o.ground : STAGE_DEFAULTS.ground,
     follow: typeof o.follow === 'boolean' ? o.follow : STAGE_DEFAULTS.follow,
+    hitboxes: typeof o.hitboxes === 'boolean' ? o.hitboxes : STAGE_DEFAULTS.hitboxes,
+    dummy: typeof o.dummy === 'boolean' ? o.dummy : STAGE_DEFAULTS.dummy,
+    dummyDistance: num(o.dummyDistance, STAGE_DEFAULTS.dummyDistance, -1e5, 1e5),
     backgrounds: (Array.isArray(o.backgrounds) ? o.backgrounds : []).map(readBackground).filter(Boolean),
   };
 }
@@ -61,4 +69,117 @@ export function follow(view, point, size, dt, { zone = [0.3, 0.4], ease = 6 } = 
   const dx = shift(point[0], (size[0] * zone[0]) / 2);
   const dy = shift(point[1], (size[1] * zone[1]) / 2);
   return { panX: view.panX - dx * k, panY: view.panY - dy * k };
+}
+
+// ---- hitboxes ----
+
+const HIT_WORDS = ['hit', 'attack', 'weapon', 'strike', 'damage'];
+
+/** Whether a bounding box named `slotName` / `attachmentName` deals hits ('hit') or takes them ('hurt'). */
+export function boxKind(slotName, attachmentName) {
+  const hit = (n) => {
+    const w = String(n ?? '').toLowerCase();
+    if (/^hurt|hurtbox/.test(w)) return false;
+    return HIT_WORDS.some((x) => w.startsWith(x) || w.includes(`_${x}`) || w.includes(`/${x}`) || w.includes(`${x}box`));
+  };
+  return hit(attachmentName) || hit(slotName) ? 'hit' : 'hurt';
+}
+
+/**
+ * The character's bounding boxes as world polygons: [{ slot, name, kind, points: [[x, y], ...] }].
+ * `pose` must be posed (world transforms up to date).
+ */
+export function hitboxes(sk, pose) {
+  const out = [];
+  for (let i = 0; i < sk.slots.length; i++) {
+    const att = pose.slotAttachment(sk, i);
+    if (!att || att.type !== 'boundingbox') continue;
+    const flat = pose.worldVertices(sk, i, att);
+    const points = [];
+    for (let k = 0; k + 1 < flat.length; k += 2) points.push([flat[k], flat[k + 1]]);
+    if (points.length >= 3) out.push({ slot: i, name: att.name, kind: boxKind(sk.slots[i].name, att.name), points });
+  }
+  return out;
+}
+
+const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+function segmentsCross(a, b, c, d) {
+  const d1 = cross(c, d, a);
+  const d2 = cross(c, d, b);
+  const d3 = cross(a, b, c);
+  const d4 = cross(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/** Whether point `p` is inside polygon `poly` (even-odd). */
+export function insidePolygon(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Whether two polygons (any shape, not only convex) overlap. */
+export function polygonsOverlap(a, b) {
+  if (a.length < 3 || b.length < 3) return false;
+  for (let i = 0; i < a.length; i++) {
+    const a0 = a[i];
+    const a1 = a[(i + 1) % a.length];
+    for (let j = 0; j < b.length; j++) if (segmentsCross(a0, a1, b[j], b[(j + 1) % b.length])) return true;
+  }
+  return insidePolygon(a[0], b) || insidePolygon(b[0], a);
+}
+
+/** Seconds the dummy flashes and shakes after a hit. */
+export const FLINCH = 0.3;
+
+/**
+ * The dummy: a target standing on the ground at `x`, `height` tall. `update` takes the character's
+ * hitboxes each frame and returns whether a new hit landed (a hitbox that was not touching it last
+ * frame now does), so one swing counts once.
+ */
+export class Dummy {
+  constructor(x, height = 200, width = 70) {
+    this.x = x;
+    this.height = height;
+    this.width = width;
+    /** Seconds left of the flinch after a hit. */
+    this.flinch = 0;
+    this.hits = 0;
+    /** Hitboxes touching it last frame (slot indexes). */
+    this.touching = new Set();
+  }
+
+  /** Its hurtbox in the world. */
+  get box() {
+    const hw = this.width / 2;
+    return [
+      [this.x - hw, 0],
+      [this.x + hw, 0],
+      [this.x + hw, this.height],
+      [this.x - hw, this.height],
+    ];
+  }
+
+  /** The sideways shake now, in world units. */
+  get shake() {
+    return this.flinch > 0 ? Math.sin(this.flinch * 70) * 6 * (this.flinch / FLINCH) : 0;
+  }
+
+  update(dt, boxes) {
+    this.flinch = Math.max(0, this.flinch - dt);
+    const box = this.box;
+    const now = new Set(boxes.filter((b) => b.kind === 'hit' && polygonsOverlap(b.points, box)).map((b) => b.slot));
+    const landed = [...now].some((s) => !this.touching.has(s));
+    this.touching = now;
+    if (landed) {
+      this.flinch = FLINCH;
+      this.hits++;
+    }
+    return landed;
+  }
 }

@@ -6746,3 +6746,8 @@ input[type='range'] {
     top: 52px;
   }
 }
+@container (max-height: 300px) {
+  .play-state {
+    display: none;
+  }
+}

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { follow, parallaxTiles, stageFor, stageImages } from '../src/editor/playstage.js';
+import { Dummy, FLINCH, boxKind, follow, hitboxes, insidePolygon, parallaxTiles, polygonsOverlap, stageFor, stageImages } from '../src/editor/playstage.js';
+import { readSkeletonJson } from '../src/core/interop.js';
+import { Pose } from '../src/core/pose.js';
 
 test('stage settings are cleaned over the defaults', () => {
-  assert.deepEqual(stageFor(undefined), { ground: true, follow: true, backgrounds: [] });
+  assert.deepEqual(stageFor(undefined), { ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: 300, backgrounds: [] });
   const s = stageFor({ ground: false, backgrounds: [{ image: 'play-stage/sky', parallax: 3 }, { image: '' }, null] });
   assert.equal(s.ground, false);
   assert.deepEqual(s.backgrounds, [{ image: 'play-stage/sky', parallax: 1, y: 0, scale: 1 }]);
@@ -39,4 +41,63 @@ test('the camera waits inside the dead zone and follows past it', () => {
   assert.ok(Math.abs(far.panX + 250) < 1e-6);
   const near = follow(view, [400, 0], [1000, 600], 1 / 60);
   assert.ok(near.panX < 0 && near.panX > -250);
+});
+
+test('bounding boxes are hitboxes or hurtboxes by name', () => {
+  assert.equal(boxKind('sword', 'hitbox'), 'hit');
+  assert.equal(boxKind('attack_box', 'box'), 'hit');
+  assert.equal(boxKind('arm_r', 'weapon_r/hit'), 'hit');
+  assert.equal(boxKind('body', 'body'), 'hurt');
+  assert.equal(boxKind('hurt_head', 'hurtbox'), 'hurt');
+  assert.equal(boxKind('white', 'whitebox'), 'hurt');
+});
+
+test('polygons overlap: crossing, inside, apart', () => {
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  assert.ok(polygonsOverlap(square, [[5, 5], [15, 5], [15, 15], [5, 15]]));
+  assert.ok(polygonsOverlap(square, [[2, 2], [4, 2], [4, 4]]));
+  assert.ok(polygonsOverlap([[2, 2], [4, 2], [4, 4]], square));
+  assert.ok(!polygonsOverlap(square, [[20, 0], [30, 0], [30, 10]]));
+  // A concave L shape whose notch holds the other.
+  const l = [[0, 0], [10, 0], [10, 2], [2, 2], [2, 10], [0, 10]];
+  assert.ok(!polygonsOverlap(l, [[5, 5], [8, 5], [8, 8], [5, 8]]));
+  assert.ok(insidePolygon([1, 5], l));
+});
+
+test('the dummy flinches once per touch', () => {
+  const d = new Dummy(100, 200, 60);
+  const sword = (x) => ({ slot: 3, kind: 'hit', points: [[x, 50], [x + 40, 50], [x + 40, 60], [x, 60]] });
+  assert.equal(d.update(1 / 60, [sword(0)]), false);
+  assert.equal(d.update(1 / 60, [sword(50)]), true);
+  assert.equal(d.flinch, FLINCH);
+  // Still touching: the same swing does not count again.
+  assert.equal(d.update(1 / 60, [sword(55)]), false);
+  assert.equal(d.update(1 / 60, [sword(0)]), false);
+  assert.equal(d.update(1 / 60, [sword(50)]), true);
+  assert.equal(d.hits, 2);
+  // Hurtboxes do not hit.
+  assert.equal(d.update(1 / 60, [{ ...sword(50), slot: 4, kind: 'hurt' }]), false);
+});
+
+test('the character bounding boxes in the world', () => {
+  const sk = readSkeletonJson(
+    {
+      skeleton: {},
+      bones: [{ name: 'root' }, { name: 'arm', parent: 'root', x: 100 }],
+      slots: [{ name: 'body', bone: 'root', attachment: 'body' }, { name: 'sword', bone: 'arm', attachment: 'hitbox' }],
+      skins: [{ name: 'default', attachments: { body: { body: { type: 'boundingbox', vertexCount: 4, vertices: [-10, 0, 10, 0, 10, 50, -10, 50] } }, sword: { hitbox: { type: 'boundingbox', vertexCount: 3, vertices: [0, 0, 30, 0, 30, 5] } } } }],
+      animations: {},
+    },
+    'boxes',
+  ).skeleton;
+  const boxes = hitboxes(sk, new Pose(sk));
+  assert.deepEqual(boxes.map((b) => [b.name, b.kind]), [['body', 'hurt'], ['hitbox', 'hit']]);
+  assert.deepEqual(boxes[1].points[1], [130, 0]);
+});
+
+test('stage defaults for hitboxes and the dummy', () => {
+  const s = stageFor({ dummy: false, dummyDistance: 'x' });
+  assert.equal(s.hitboxes, true);
+  assert.equal(s.dummy, false);
+  assert.equal(s.dummyDistance, 300);
 });

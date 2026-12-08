@@ -2493,4 +2493,12 @@ export default {
   "Right stick": "Правый стик",
   "Left stick": "Левый стик",
   "Play speed. F8 goes through them.": "Скорость воспроизведения. F8 переключает их по очереди.",
+  "Hit": "Попадание",
+  "Hits: {n}": "Попаданий: {n}",
+  "Hitboxes": "Хитбоксы",
+  "Shows the bounding boxes: red ones deal hits (names starting with hit, attack or weapon), blue ones take them": "Показывает ограничивающие рамки: красные наносят удары (имена начинаются с hit, attack или weapon), синие их получают",
+  "Dummy": "Манекен",
+  "A target to walk up to and hit. It flinches when a hitbox touches it.": "Мишень, к которой можно подойти и ударить. Вздрагивает, когда её касается хитбокс.",
+  "Distance": "Расстояние",
+  "How far in front of the character the dummy stands": "Как далеко перед персонажем стоит манекен",
 };
