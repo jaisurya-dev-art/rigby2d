@@ -296,6 +296,29 @@ h3 {
 .nav-support[aria-current='page'] {
   background: rgba(255, 107, 138, 0.1);
 }
+/* Runtime Partner: the money ask, in warm gold so it reads apart from the free product. */
+.nav-partner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(232, 192, 122, 0.55);
+  border-radius: 999px;
+  color: #f1d29a;
+  background: rgba(232, 192, 122, 0.08);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.nav-partner:hover,
+.nav-partner[aria-current='page'] {
+  border-color: #e8c07a;
+  background: rgba(232, 192, 122, 0.16);
+  color: #fff;
+}
 .nav-menu-only {
   display: none;
 }
@@ -332,7 +355,7 @@ h3 {
 
 /* Narrower desktops: Download goes first (it's on the page too), then the menus tighten. */
 @media (max-width: 1240px) {
-  .nav-download {
+  .nav-actions .nav-download {
     display: none;
   }
   .nav .nav-row {
@@ -340,6 +363,15 @@ h3 {
   }
   .nav-top {
     padding: 0 9px;
+  }
+}
+
+@media (max-width: 1140px) {
+  .nav-actions .nav-support span {
+    display: none;
+  }
+  .nav-actions .nav-support {
+    padding: 0 10px;
   }
 }
 
@@ -352,7 +384,8 @@ h3 {
   .nav-actions {
     margin-left: auto;
   }
-  .nav-actions .nav-support {
+  .nav-actions .nav-support,
+  .nav-actions .nav-partner {
     display: none;
   }
   .nav-toggle {

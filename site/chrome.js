@@ -30,6 +30,8 @@ export const brandIcon = (name, size = 18) =>
  * each. `ids` are the pages (the `active` names) a group holds, so the group lights up on them.
  */
 const MENU = [
+  { id: 'runtimes', href: 'runtimes/', label: 'Runtimes' },
+  { id: 'docs', href: 'docs/', label: 'Docs' },
   {
     label: 'Product',
     ids: ['features', 'demos', 'addons', 'vs'],
@@ -40,17 +42,8 @@ const MENU = [
       ['vs/spine/', 'git-compare-arrows', 'Compare', 'Rigby2D next to Spine, Moho and Toon Boom'],
     ],
   },
-  { id: 'runtimes', href: 'runtimes/', label: 'Runtimes' },
-  { id: 'docs', href: 'docs/', label: 'Docs' },
+  { id: 'studios', href: 'studios/', label: 'Studios' },
   { id: 'roadmap', href: 'roadmap/', label: 'Roadmap' },
-  {
-    label: 'Studios',
-    ids: ['studios', 'partners'],
-    items: [
-      ['studios/', 'building', 'For studios', 'Free for every seat, with priority support'],
-      ['partners/', 'handshake', 'Become a partner', 'Runtime Partner and Studio Partner tiers'],
-    ],
-  },
   {
     label: 'Community',
     ids: ['blog'],
@@ -63,7 +56,7 @@ const MENU = [
   },
 ];
 
-const ID_OF = { '#features': 'features', 'demos/': 'demos', 'addons/': 'addons', 'vs/spine/': 'vs', 'studios/': 'studios', 'partners/': 'partners', 'blog/': 'blog' };
+const ID_OF = { '#features': 'features', 'demos/': 'demos', 'addons/': 'addons', 'vs/spine/': 'vs', 'blog/': 'blog' };
 
 export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } = {}) {
   const current = (id) => (id && id === active ? ' aria-current="page"' : '');
@@ -85,11 +78,13 @@ export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } 
         <nav id="site-nav" aria-label="Main">
           ${MENU.map(entry).join('\n          ')}
           <div class="nav-menu-only">
+            <a class="nav-partner" href="${base}partners/"${current('partners')}>${icon('handshake', 16)} Runtime Partner</a>
             <a class="nav-support" href="${base}fund/"${current('fund')}>${HEART} Support Rigby2D</a>
             <a class="btn" href="${base}#download">Download</a>
           </div>
         </nav>
         <div class="nav-actions">
+          <a class="nav-partner" href="${base}partners/" title="Become a Runtime Partner" data-goatcounter-click="site-partners-nav"${current('partners')}>${icon('handshake', 16)}<span>Runtime Partner</span></a>
           <a class="nav-support" href="${base}fund/" title="Rigby2D is free. Supporters keep it moving." data-goatcounter-click="site-fund-nav"${current('fund')}>${HEART}<span>Support</span></a>
           <a class="btn small nav-download" href="${base}#download" data-goatcounter-click="site-download-nav">Download</a>
           <a class="btn small primary" href="${base}editor/" data-goatcounter-click="site-open-editor-nav">Open editor</a>
