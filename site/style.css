@@ -2789,6 +2789,97 @@ h3 {
   transform: translateX(3px);
 }
 
+/* The studio and partner tiers in metals, so the top of the ladder reads at a glance: silver, gold,
+   platinum. The rim is a gradient border (padding-box over border-box), the tag names the metal. */
+.tier.silver,
+.tier.gold,
+.tier.platinum {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background: linear-gradient(170deg, var(--metal-tint), transparent 62%) padding-box, linear-gradient(var(--surface), var(--surface)) padding-box, var(--metal-rim) border-box;
+}
+.tier.silver:hover,
+.tier.gold:hover,
+.tier.platinum:hover {
+  border-color: transparent;
+  background: linear-gradient(170deg, var(--metal-tint-hover), transparent 62%) padding-box, linear-gradient(var(--surface-hover), var(--surface-hover)) padding-box, var(--metal-rim) border-box;
+}
+.tier.silver {
+  --metal: #aab4bf;
+  --metal-tint: rgba(150, 162, 176, 0.08);
+  --metal-tint-hover: rgba(150, 162, 176, 0.13);
+  --metal-rim: linear-gradient(150deg, #b9c2cc, #59616b 40%, #2f343a 65%, #8f99a4);
+}
+.tier.gold {
+  --metal: #f0cd7c;
+  --metal-tint: rgba(240, 205, 124, 0.12);
+  --metal-tint-hover: rgba(240, 205, 124, 0.18);
+  --metal-rim: linear-gradient(150deg, #f6dc98, #b8862f 36%, #5e451a 64%, #e8c063);
+  box-shadow: 0 18px 46px rgba(201, 150, 48, 0.16);
+}
+.tier.platinum {
+  --metal: #ece6ff;
+  --metal-tint: rgba(206, 196, 255, 0.14);
+  --metal-tint-hover: rgba(206, 196, 255, 0.2);
+  --metal-rim: linear-gradient(120deg, #ffffff, #d9cffc 22%, #bfe9f2 44%, #f7f3ff 60%, #c7b9f5 80%, #ffffff);
+  box-shadow: 0 0 0 1px rgba(217, 207, 252, 0.18), 0 24px 64px rgba(160, 140, 240, 0.22);
+}
+.tier.silver h3,
+.tier.gold h3,
+.tier.platinum h3 {
+  color: var(--metal);
+}
+.tier.silver .tier-icon,
+.tier.gold .tier-icon,
+.tier.platinum .tier-icon {
+  color: var(--metal);
+  background: color-mix(in srgb, var(--metal) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 28%, transparent);
+}
+.tier.platinum .tier-price {
+  background: linear-gradient(100deg, #ffffff 15%, #d9cffc 50%, #bfe9f2 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.tier.gold .tier-go,
+.tier.platinum .tier-go {
+  color: var(--metal);
+}
+/* The metal's name, top right, in the metal itself. */
+.tier-metal {
+  position: absolute;
+  top: 26px;
+  right: 18px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #15171b;
+  background: var(--metal-rim);
+}
+/* Platinum catches the light when pointed at. */
+.tier.platinum::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.09) 48%, transparent 60%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.tier.platinum:hover::after {
+  transform: translateX(120%);
+  transition: transform 0.9s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tier.platinum::after {
+    display: none;
+  }
+}
+
 /* The Founding 20: a seat for each, taken or open. */
 .seats {
   display: grid;
