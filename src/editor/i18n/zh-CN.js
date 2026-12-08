@@ -1359,7 +1359,7 @@ export default {
   "Stretch": "拉伸",
   "String": "字符串",
   "Studio": "工作室",
-  "Studio Partner": "工作室合作伙伴",
+  "Runtime Partner": "运行时合作伙伴",
   "Subtract": "减去",
   "Support Rigby2D": "支持 Rigby2D",
   "Support Rigby2D ↗": "支持 Rigby2D ↗",

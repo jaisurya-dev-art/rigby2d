@@ -1340,7 +1340,7 @@ export default {
   "Stretch": "Allunga",
   "String": "Stringa",
   "Studio": "Studio",
-  "Studio Partner": "Studio partner",
+  "Runtime Partner": "Partner dei runtime",
   "Subtract": "Sottrai",
   "Support Rigby2D": "Sostieni Rigby2D",
   "Support Rigby2D ↗": "Sostieni Rigby2D ↗",

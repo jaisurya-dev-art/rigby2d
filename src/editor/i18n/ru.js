@@ -1359,7 +1359,7 @@ export default {
   "Stretch": "Растяжение",
   "String": "Строка",
   "Studio": "Студия",
-  "Studio Partner": "Студия-партнёр",
+  "Runtime Partner": "Партнёр по рантаймам",
   "Subtract": "Вычесть",
   "Support Rigby2D": "Поддержать Rigby2D",
   "Support Rigby2D ↗": "Поддержать Rigby2D ↗",

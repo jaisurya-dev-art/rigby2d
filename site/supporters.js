@@ -20,7 +20,7 @@ export function loadSupporters() {
 
 /** The tier a monthly amount belongs to (GitHub Sponsors tiers). */
 export const tierName = (t = 0) =>
-  t >= 1000 ? 'Studio Partner' : t >= 250 ? 'Studio' : t >= 50 ? 'Indie Team' : t >= 10 ? 'Sponsor' : t >= 5 ? 'Backer' : 'Supporter';
+  t >= 1000 ? 'Runtime Partner' : t >= 250 ? 'Studio' : t >= 50 ? 'Indie Team' : t >= 10 ? 'Sponsor' : t >= 5 ? 'Backer' : 'Supporter';
 /** Studio tiers start here. */
 export const STUDIO_TIER = 50;
 
