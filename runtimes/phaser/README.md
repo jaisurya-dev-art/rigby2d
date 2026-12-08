@@ -58,6 +58,10 @@ With a script tag, Phaser and the plugin are globals:
 The skeleton's origin (usually between the feet) is placed at `x, y`. Skeleton Y points up and
 Phaser's down; the plugin turns it around for you.
 
+For assets authored with ten-segment Bézier playback, pass the optional fourth loader argument:
+`this.load.rigby(key, skeletonUrl, atlasUrl, { segmentedCurves: true })`.
+It prepares the curves for that asset at load time. Other assets keep their normal interpolation.
+
 ## RigbySkeleton
 
 A Phaser game object (it has position, scale, rotation, alpha, depth, flipX/flipY, visible, scroll

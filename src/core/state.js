@@ -249,7 +249,10 @@ export function eventData(sk, key, loop) {
 }
 
 export function remEuclid(a, b) {
-  return ((a % b) + b) % b;
+  const remainder = a % b;
+  // Adding the duration can round the last representable time up to the loop boundary.
+  if (a >= 0 && b > 0 && Number.isFinite(b)) return remainder === 0 ? 0 : remainder;
+  return (remainder + b) % b;
 }
 
 function applyEntry(sk, pose, entry, alpha) {
