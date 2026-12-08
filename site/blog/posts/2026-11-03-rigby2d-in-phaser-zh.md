@@ -138,4 +138,4 @@ npx serve .
 换成你自己导出的角色，就是你游戏的主角了。
 
 [Phaser 指南](/docs/runtimes.html#phaser) 列出了 Rigby2D 角色能做的一切。遇到问题或做出了作品？欢迎到
-[r/rigby2d](https://www.reddit.com/r/rigby2d/) 告诉我们。
+[Discord](https://discord.gg/VQZ875eq6s) 告诉我们。

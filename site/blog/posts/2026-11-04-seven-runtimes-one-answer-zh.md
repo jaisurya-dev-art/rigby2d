@@ -82,4 +82,4 @@ RIGBY_GOLDEN_DIR=/tmp/golden cargo test --release -p rigby-runtime --test golden
 所有运行时都在 [rigby2d.com/runtimes](/runtimes/)。
 
 Rigby2D 0.5 将于周五发布，包含 Defold 运行时。对这些有疑问？在下方留言，或到
-[r/rigby2d](https://www.reddit.com/r/rigby2d/) 提问。
+[Discord](https://discord.gg/VQZ875eq6s) 提问。

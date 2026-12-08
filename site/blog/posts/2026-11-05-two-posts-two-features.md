@@ -50,6 +50,6 @@ Testing the new sprite sheet export for 0.5 turned up two more things, so they'r
 
 Both posters now wear new flairs on r/rigby2d: **Bug Hunter** and **Feature Starter**. The next ones
 are waiting. Post what you make, what breaks, and what you wish Rigby2D did on
-[r/rigby2d](https://www.reddit.com/r/rigby2d/): both of this week's fixes started as a post there.
+[Discord](https://discord.gg/VQZ875eq6s): both of this week's fixes started as a post in our community.
 
 Rigby2D 0.5 is out tomorrow.

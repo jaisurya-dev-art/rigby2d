@@ -57,7 +57,7 @@ DragonBones 文件常常把角色的武器、枪口火焰和子弹排在角色�
 
 接下来几天，我们会专心倾听。下一步做什么，取决于大家的试用、反馈和提问：
 [GitHub 上的每一个 issue](https://github.com/jaisurya-dev-art/rigby2d/issues)（欢迎用中文）
-和 [r/rigby2d](https://www.reddit.com/r/rigby2d/) 上的每一个帖子都会被阅读和回复。
+和 [Discord](https://discord.gg/VQZ875eq6s) 上的每一条消息都会被阅读和回复。
 上面这十个 PR 也是这样开始的：有人在用 Rigby2D，并希望它能做得更多。
 
 [下载 Rigby2D](https://github.com/jaisurya-dev-art/rigby2d/releases/latest)，或

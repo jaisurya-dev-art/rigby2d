@@ -8,7 +8,7 @@ tag: News
 ---
 
 Rigby2D 0.5 got bigger. Two of the most asked-for features on
-[r/rigby2d](https://www.reddit.com/r/rigby2d/) made it in: a **Defold runtime** and **sprite sheet
+r/rigby2d made it in: a **Defold runtime** and **sprite sheet
 export**. Both come with 0.5 on **Friday, November 6**, along with everything in the
 [first 0.5 preview](/blog/coming-in-0-5.html). [中文版本](/blog/defold-and-sprite-sheets-zh.html).
 
@@ -89,4 +89,4 @@ It is in the [browser editor](https://rigby2d.com/editor/) today: sheets downloa
 0.5.0 lands on the [Releases page](https://github.com/jaisurya-dev-art/rigby2d/releases) on
 November 6 with installers for Windows, macOS and Linux and every runtime, Defold included. If you
 have Rigby2D, the editor offers the update itself. Questions, or a Defold game to show? Come say hi
-on [r/rigby2d](https://www.reddit.com/r/rigby2d/).
+on [Discord](https://discord.gg/VQZ875eq6s).

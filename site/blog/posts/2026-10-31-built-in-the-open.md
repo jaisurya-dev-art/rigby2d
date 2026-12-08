@@ -61,8 +61,8 @@ the character, with its weapons and effects inside. The fix is live in the brows
 ## What comes next is up to you
 
 The next few days are about listening. What gets built next comes from what people try, report and
-ask: every [issue on GitHub](https://github.com/jaisurya-dev-art/rigby2d/issues) and every thread on
-[r/rigby2d](https://www.reddit.com/r/rigby2d/) gets read and answered. The ten pull requests above
+ask: every [issue on GitHub](https://github.com/jaisurya-dev-art/rigby2d/issues) and every message on
+[Discord](https://discord.gg/VQZ875eq6s) gets read and answered. The ten pull requests above
 started the same way: someone using Rigby2D and wanting it to do more.
 
 [Download Rigby2D](https://github.com/jaisurya-dev-art/rigby2d/releases/latest) or

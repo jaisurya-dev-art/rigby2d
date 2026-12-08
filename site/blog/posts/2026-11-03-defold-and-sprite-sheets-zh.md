@@ -8,7 +8,7 @@ tag: 新闻
 lang: zh-CN
 ---
 
-Rigby2D 0.5 的内容更多了。[r/rigby2d](https://www.reddit.com/r/rigby2d/) 上呼声最高的两项功能加入了这个版本：
+Rigby2D 0.5 的内容更多了。r/rigby2d 上呼声最高的两项功能加入了这个版本：
 **Defold 运行时** 和 **精灵图集导出**。它们将与 [第一篇 0.5 预告](/blog/coming-in-0-5-zh.html) 中的所有内容一起，
 在 **11 月 6 日（周五）** 随 0.5 发布。[English](/blog/defold-and-sprite-sheets.html)。
 
@@ -73,4 +73,4 @@ end
 
 0.5.0 将于 11 月 6 日在 [Releases 页面](https://github.com/jaisurya-dev-art/rigby2d/releases) 发布，包含 Windows、macOS 和
 Linux 安装包以及所有运行时（包括 Defold）。已经安装 Rigby2D 的用户会在编辑器中收到更新提示。有问题，或者有 Defold 游戏想展示？
-欢迎来 [r/rigby2d](https://www.reddit.com/r/rigby2d/) 打个招呼。
+欢迎来 [Discord](https://discord.gg/VQZ875eq6s) 打个招呼。

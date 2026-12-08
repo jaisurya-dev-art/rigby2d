@@ -13,8 +13,8 @@ editor itself: the welcome screen now shows what's new.
 
 - **In the editor**: the newest posts appear on the welcome screen.
 - **RSS**: [rigby2d.com/blog/feed.xml](https://rigby2d.com/blog/feed.xml) in any feed reader.
-- **r/rigby2d**: our own community on Reddit, for showing what you made, asking for help and
-  talking about what's next. [Join r/rigby2d](https://www.reddit.com/r/rigby2d/).
+- **Discord**: our own community, for showing what you made, asking for help and talking about
+  what's next. [Join the Rigby2D Discord](https://discord.gg/VQZ875eq6s).
 - **GitHub**: star or watch [the repository](https://github.com/jaisurya-dev-art/rigby2d) for
   releases.
 

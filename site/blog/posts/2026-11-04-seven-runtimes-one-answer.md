@@ -91,4 +91,4 @@ The details, including the speed of each rig, are in
 and every runtime is on [rigby2d.com/runtimes](/runtimes/).
 
 Rigby2D 0.5 ships on Friday, Defold runtime included. Questions about any of this? Leave a comment
-below, or ask on [r/rigby2d](https://www.reddit.com/r/rigby2d/).
+below, or ask on [Discord](https://discord.gg/VQZ875eq6s).

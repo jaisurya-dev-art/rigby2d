@@ -25,8 +25,8 @@ Supporting never unlocks anything. It pays for what one person can't, starting w
 ## What you get
 
 - **From $3 a month**, your name on the supporters wall on [rigby2d.com](/#support).
-- **From $5**, your name inside the editor (*Help ▸ Supporters*) and a supporter flair on
-  [r/rigby2d](https://www.reddit.com/r/rigby2d/).
+- **From $5**, your name inside the editor (*Help ▸ Supporters*) and a Supporter role on
+  [Discord](https://discord.gg/VQZ875eq6s).
 - **From $10**, your name linked, and a vote in the roadmap polls.
 - **Studios** get their logo in the README and on the site.
 - **The first 20 monthly supporters are Founding Supporters**, for good.

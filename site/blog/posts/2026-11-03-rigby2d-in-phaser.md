@@ -142,4 +142,4 @@ stage, walking, waving and switching moods with crossfades. Or download it direc
 Swap in your own export and you have your game's character.
 
 The [Phaser guide](/docs/runtimes.html#phaser) lists everything a Rigby2D character can do. Stuck,
-or made something? Tell us on [r/rigby2d](https://www.reddit.com/r/rigby2d/).
+or made something? Tell us on [Discord](https://discord.gg/VQZ875eq6s).
