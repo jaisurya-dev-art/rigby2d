@@ -5,9 +5,18 @@ runtime loads, how to turn that data into a pose, and how to check the result ag
 reference runtime.
 
 The reference implementation is [`src/core`](https://github.com/jaisurya-dev-art/rigby2d/tree/main/src/core)
-(JavaScript, no dependencies). Every official runtime (Unity, Godot, Defold, Cocos Creator, Phaser,
-PixiJS, JavaScript and Rust) follows it, and the Rust and Defold runtimes are tested against it frame by
-frame. When this page and `src/core` disagree, `src/core` is right. Please
+(JavaScript, no dependencies). Every official runtime follows it: JavaScript, Rust, Godot, Unity,
+Defold, SDL3, Cocos Creator, Phaser, PixiJS, Ren'Py, and the C# library for FNA, MonoGame and other
+.NET engines. The four ports of the core are tested against it frame by frame:
+
+| Core | Used by |
+| --- | --- |
+| Rust (`runtimes/rust/rigby-runtime`) | Godot, the PixiJS WebAssembly mode |
+| C++ (`runtimes/defold/rigby2d/commonsrc`) | Defold, SDL3 |
+| C# (`Rigby2D.Core`) | Unity, FNA, MonoGame |
+| Python (`runtimes/renpy/game/rigby2d`) | Ren'Py |
+
+Phaser, PixiJS and Cocos Creator use `src/core` itself. When this page and `src/core` disagree, `src/core` is right. Please
 [open an issue](https://github.com/jaisurya-dev-art/rigby2d/issues) so this page can be fixed.
 
 ## What a runtime loads
@@ -15,9 +24,12 @@ frame. When this page and `src/core` disagree, `src/core` is right. Please
 | File | Contents |
 | --- | --- |
 | `name.json` | Skeleton JSON: bones, slots, skins, constraints, events and animations. |
-| `name.skel` | The same data in binary (format 4.3). Optional; JSON alone is enough. |
+| `name.skel` | The same data in binary (format 4.2 or 4.3). Optional, JSON alone is enough. |
 | `name.atlas` + pages | The packed images. Each region is named after the attachment image it holds. |
 | `name.scene.json` | Optional: a scene of several skeletons (see [File formats](file-formats.md#scene-manifest-scenejson)). |
+
+The skeleton file can also carry state machines, in a top-level `stateMachines` object in JSON or an
+extension block at the end of a `.skel` (see [State machines](#state-machines)).
 
 Rigby2D writes the widely used skeleton JSON format in versions 3.8, 4.2 and 4.3. A new runtime
 should start with **4.2**, which this page describes. The header's version field says which version
@@ -187,7 +199,9 @@ Each key has a `time` (default 0) and a `curve` for the change to the next key:
   have a bezier each. If `v1` equals `v2`, the value doesn't change and the curve doesn't
   matter.
 
-Before the first key, use the first key's value. After the last key, use the last key's value.
+Before a timeline's first key, the timeline has no effect: the value stays at the setup pose
+(for a constraint timeline, the constraint's setup values). After the last key, use the last key's
+value.
 
 ### Bone timelines
 
@@ -210,7 +224,7 @@ so the setup pose can change without breaking animations.
 ### Slot timelines
 
 `animations.<name>.slots.<slot>` holds `attachment` (`name`, or none for empty), `rgba` (`color`),
-`rgb` (`color`), `alpha` (`value`), `rgba2` (`light`, `dark`) and `rgb2` (`light`, `dark`).
+`rgb` (`color`), `alpha` (`value`, default 0), `rgba2` (`light`, `dark`) and `rgb2` (`light`, `dark`).
 Colors are interpolated per channel.
 
 ### Deform, draw order and events
@@ -232,6 +246,10 @@ Colors are interpolated per channel.
 they are applied in that order, after the animated world transforms are computed. An IK constraint
 rotates one or two `bones` toward `target`, with `mix`, `softness`, `bendPositive`, `compress`,
 `stretch` and `uniform`. IK keys animate those values.
+
+IK turns a bone by the angle from its tip to the target, wrapped to `(-180, 180]`. When that angle is
+within `1e-9` of a half turn, use `+180`. A target straight behind a bone then turns it the same way
+in every runtime, even though the last digit of `atan2` differs between math libraries.
 
 The exact math for each constraint type is in
 [`pose.js`](https://github.com/jaisurya-dev-art/rigby2d/blob/main/src/core/pose.js) (`solveIk`)
@@ -257,6 +275,17 @@ crossfade over `mix` seconds, apply the old animation at full weight, then the n
 [`state.js`](https://github.com/jaisurya-dev-art/rigby2d/blob/main/src/core/state.js) has the
 reference for tracks, queues and events.
 
+## State machines
+
+A state machine picks and blends animations from inputs the game sets (numbers, bools, triggers,
+enums and 2D vectors), with layers, blend spaces, transitions, sync markers and inertialization.
+Its file format and exact behaviour, frame by frame, are in
+[State machine format](state-machines-format.md). The reference is
+[`statemachine.js`](https://github.com/jaisurya-dev-art/rigby2d/blob/main/src/core/statemachine.js).
+
+A runtime without state machines must still load files that have them: skip the `stateMachines`
+object in JSON, and stop reading a `.skel` at the end of the skeleton data.
+
 ## Checking your runtime
 
 The Rust runtime is checked against golden files recorded from the reference runtime:
@@ -271,7 +300,19 @@ node runtimes/rust/rigby-runtime/tests/golden/generate.mjs out.golden.json path/
 ```
 
 Then play the same skeleton in your runtime and compare frame by frame. The Rust runtime matches
-within `1e-6`.
+within a relative error of `1e-10`.
+
+The same folder has golden files for specific cases. A new runtime should pass them too:
+
+| File | Covers |
+| --- | --- |
+| `rigbytron.golden.json` | The Rigbytron demo: meshes, IK, skins, events, crossfades and queues. |
+| `first-key.golden.json` | Timelines whose first key is after time 0, and keys without values. |
+| `ik-turn.golden.json` | IK targets straight behind a bone (the half-turn rule). |
+| `turn.golden.json` | The slider constraint behind the 2.5D turn. |
+| `skel42.golden.json` | Reading a format 4.2 `.skel`. |
+| `machine.golden.json` | A state machine with every feature, driven by a script of inputs (made by `machine.mjs`). |
+| `scene.golden.json` | A scene with parallax, physics and two characters (made by `scene.mjs`). |
 
 ## Format 4.3
 
