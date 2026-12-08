@@ -5,10 +5,15 @@
 // the document changes: Esc or F5 stops. A HUD shows what each layer is in, the inputs, the events
 // and the frame rate, and a card lists the controls.
 //
+// The character plays in place, or moves on the stage driven by its inputs (playmotion.js): the
+// ground, backgrounds and a camera that follows it (playstage.js, drawn by glview.js).
+//
 // Every play is recorded as a debugger session: with the State machine panel open, the play stays
 // there after it stops, paused, so its timeline can be scrubbed and saved like any preview.
 
 import { PlayControls, bindingRows, bindingsFor, keyLabel } from './playcontrols.js';
+import { PlayMotion, motionFor, rootOffset } from './playmotion.js';
+import { follow, stageFor } from './playstage.js';
 import * as machineUi from './machineui.js';
 import { h } from './widgets.js';
 import { uiIcon } from './ui.js';
@@ -28,6 +33,16 @@ const play = {
   machine: null,
   /** PlayControls for it. */
   controls: null,
+  /** PlayMotion: where the character is. */
+  motion: null,
+  /** The operations the keys ran this frame (the motion reads the jump from them). */
+  frameOps: [],
+  /** Input changes the motion asked for, run before the next update. */
+  motionOps: [],
+  /** Half the character's height: the camera follows its middle. */
+  middle: 0,
+  /** The view before play (the camera may follow the character away). */
+  view: null,
   app: null,
   hud: null,
   sinceHud: 0,
@@ -76,6 +91,20 @@ export function start(app) {
   play.app = app;
   play.machine = m.name;
   play.controls = new PlayControls(m, bindingsFor(m, app.doc.playControls));
+  play.motion = new PlayMotion(m, motionFor(m, app.doc.playMotion));
+  play.view = { panX: app.view.panX, panY: app.view.panY };
+  play.frameOps = [];
+  play.motionOps = [];
+  const ys = preview.pose.world.map((w) => w.apply([0, 0])[1]);
+  play.middle = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
+  preview.adjust = (pose, step) => {
+    const motion = play.motion;
+    if (!motion?.moving) return;
+    const values = new Map([motion.settings.move, motion.settings.jump, motion.settings.grounded].filter(Boolean).map((n) => [n, preview.get(n)]));
+    play.motionOps.push(...motion.update(step, values, play.frameOps));
+    play.frameOps = [];
+    rootOffset(app.doc, pose, motion.x, motion.y, motion.facing);
+  };
   play.frames = 0;
   play.frameTime = 0;
   play.fps = 0;
@@ -104,6 +133,13 @@ export function stop(app) {
   play.hud = null;
   app.hideOverlays = play.overlays;
   const preview = machineUi.preview;
+  preview.adjust = null;
+  // Back where it started: the character at its place (the pose without the play's movement) and the view.
+  if (play.motion?.moving) {
+    if (preview.pose) preview.pose.placement = null;
+    if (preview.sm && preview.pose) preview.sm.apply(preview.pose);
+    if (play.view) Object.assign(app.view, play.view);
+  }
   // With the State machine panel on screen the play stays there, paused, for its debugger.
   const panel = document.querySelector('#machine');
   if (preview.on && panel?.offsetParent) {
@@ -114,6 +150,7 @@ export function stop(app) {
     app.setStatus(statusMessage('Play stopped'));
   }
   play.controls = null;
+  play.motion = null;
   app.changed();
 }
 
@@ -126,10 +163,14 @@ export function tick(app, dt) {
     stop(app);
     return;
   }
-  for (const op of play.controls.update(Math.min(dt, 0.1) * preview.speed)) {
+  const ops = [...play.motionOps, ...play.controls.update(Math.min(dt, 0.1) * preview.speed)];
+  play.motionOps = [];
+  for (const op of ops) {
     if (op[0] === 'fire') preview.fire(op[1]);
     else preview.set(op[1], op[2]);
   }
+  play.frameOps.push(...ops);
+  followCamera(app, dt);
   play.frames++;
   play.frameTime += dt;
   if (play.frameTime >= 0.5) {
@@ -141,6 +182,21 @@ export function tick(app, dt) {
   if (play.sinceHud >= HUD_EVERY) {
     play.sinceHud = 0;
     updateHud(app);
+  }
+}
+
+/** Keeps the moving character in view (Stage: Camera follows). */
+function followCamera(app, dt) {
+  const motion = play.motion;
+  if (!motion?.moving || !stageFor(app.doc.playStage).follow) return;
+  const center = document.querySelector('#center');
+  if (!center) return;
+  const v = app.view;
+  const point = [v.panX + motion.x * v.zoom, v.panY - (motion.y + play.middle) * v.zoom];
+  const next = follow(v, point, [center.clientWidth, center.clientHeight], dt);
+  if (next.panX !== v.panX || next.panY !== v.panY) {
+    v.panX = next.panX;
+    v.panY = next.panY;
   }
 }
 

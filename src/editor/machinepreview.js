@@ -83,6 +83,8 @@ export class MachinePreview {
     this.version = -1;
     /** machineKey of the document the machine was built from. */
     this.key = '';
+    /** Called with (pose, seconds) after each update's pose, or null (Play mode sets it). */
+    this.adjust = null;
     this.clearSession();
   }
 
@@ -250,6 +252,8 @@ export class MachinePreview {
     this.time += step;
     this.sm.update(step);
     this.sm.apply(this.pose);
+    // Play mode moves the character in the world after the machine posed it (playmode.js).
+    this.adjust?.(this.pose, step);
     this.record(step);
   }
 

@@ -8,6 +8,7 @@
 import {
   ArrowLeftRight,
   ArrowRight,
+  ArrowUp,
   AudioLines,
   Bone,
   BookOpen,
@@ -49,6 +50,7 @@ import {
   Hash,
   Heart,
   Image,
+  ImagePlus,
   Info,
   Keyboard,
   Layers,
@@ -111,6 +113,7 @@ import { onion } from '@lucide/lab';
 const LUCIDE = {
   'arrow-left-right': ArrowLeftRight,
   'arrow-right': ArrowRight,
+  'arrow-up': ArrowUp,
   'audio-lines': AudioLines,
   'bone': Bone,
   'book-open': BookOpen,
@@ -152,6 +155,7 @@ const LUCIDE = {
   'hash': Hash,
   'heart': Heart,
   'image': Image,
+  'image-plus': ImagePlus,
   'info': Info,
   'keyboard': Keyboard,
   'layers': Layers,

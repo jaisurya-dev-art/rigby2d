@@ -12,6 +12,7 @@ import { viewFilterButton } from './viewfilter.js';
 import { dragValue, h } from './widgets.js';
 import { button, iconButton, segmented, toggleButton, tooltip, uiIcon } from './ui.js';
 import { has } from './workspaces.js';
+import { playSettingsPanel } from './playsettingsui.js';
 import { t, tn } from './i18n.js';
 
 const AXES = [
@@ -231,7 +232,7 @@ export function render(app, el) {
       guides,
       autoKey,
       playButton ? h('span', { class: 'vsep' }) : null,
-      playButton,
+      playButton ? withOptions(playButton, t('Play settings: movement and stage'), (x, y) => playSettingsPanel(app, x, y)) : null,
     ].filter(Boolean),
   );
 }

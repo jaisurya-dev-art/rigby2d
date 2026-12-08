@@ -6605,3 +6605,83 @@ input[type='range'] {
     animation: none;
   }
 }
+/* Play settings (playsettingsui.js), from the gear next to Play. */
+.play-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+.play-settings-title {
+  font-weight: 600;
+  color: var(--fg);
+}
+.play-settings-subtitle {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.play-settings-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line-soft);
+}
+.play-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.play-settings-actions > :only-child {
+  margin-left: auto;
+}
+.play-bgs {
+  display: grid;
+  gap: 8px;
+}
+.play-bg {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.play-bg-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.play-bg-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A small viewport keeps the HUD out of the character's way: fewer cards, then none. */
+.play-hud {
+  container-type: size;
+}
+@container (max-height: 560px) {
+  .play-inputs {
+    display: none;
+  }
+}
+@container (max-height: 440px) {
+  .play-controls {
+    display: none;
+  }
+}
+@container (max-width: 520px) {
+  .play-banner-hint {
+    display: none;
+  }
+  .play-card {
+    min-width: 0;
+    max-width: 45%;
+  }
+}

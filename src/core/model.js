@@ -182,6 +182,10 @@ export class Skeleton {
      * the bindings the user set. Work files only.
      */
     this.playControls = {};
+    /** Play mode's movement settings by machine name (editor/playmotion.js). Work files only. */
+    this.playMotion = {};
+    /** Play mode's stage: ground, camera, backgrounds (editor/playstage.js). Work files only. */
+    this.playStage = {};
   }
 
   static fromJson(json) {
@@ -654,7 +658,7 @@ function writeAttachment(a) {
   return o;
 }
 
-/** Play mode's keys of a work file: objects by machine, then by input (checked again when used). */
+/** Play mode's keys (or motion) of a work file: objects by machine, then by input (checked again when used). */
 function readPlayControls(o) {
   const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   if (!isObject(o)) return {};
@@ -788,6 +792,8 @@ function readSkeleton(o) {
   sk.film = readFilm(o.film);
   sk.guides = readGuides(o.guides);
   sk.playControls = readPlayControls(o.playControls);
+  sk.playMotion = readPlayControls(o.playMotion);
+  sk.playStage = o.playStage !== null && typeof o.playStage === 'object' && !Array.isArray(o.playStage) ? raw(o.playStage) : {};
   sk.audio = arr(o.audio, 'audio')
     .filter((t) => t && typeof t.sound === 'string' && typeof t.animation === 'string')
     .map((t) => ({ sound: t.sound, animation: t.animation, offset: Number.isFinite(t.offset) ? t.offset : 0, volume: Number.isFinite(t.volume) ? Math.max(0, t.volume) : 1 }));
@@ -933,5 +939,7 @@ function writeSkeleton(sk) {
   if (hasStateMachines(sk.stateMachines)) out.stateMachines = raw(sk.stateMachines);
   if (sk.guides.length) out.guides = sk.guides.map((g) => (g.locked ? { axis: g.axis, pos: g.pos, locked: true } : { axis: g.axis, pos: g.pos }));
   if (Object.keys(sk.playControls).length) out.playControls = raw(sk.playControls);
+  if (Object.keys(sk.playMotion).length) out.playMotion = raw(sk.playMotion);
+  if (Object.keys(sk.playStage).length) out.playStage = raw(sk.playStage);
   return out;
 }

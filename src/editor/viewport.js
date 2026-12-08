@@ -132,6 +132,11 @@ export class Viewport {
       ctx.fillStyle = canvasColor('--canvas-bg', 'rgb(38,38,38)');
       ctx.fillRect(0, 0, this.width, this.height);
       this.drawGrid();
+      // Play mode's ground (the WebGL layer also draws its backgrounds).
+      if (app.playMode?.on && app.doc.playStage?.ground !== false) {
+        const y = Math.round(this.toScreen([0, 0])[1]) + 0.5;
+        this.line([0, y], [this.width, y], canvasColor('--fg-faint'), 2);
+      }
       this.drawAttachments(pose, dpr);
     }
     this.attachmentTime = performance.now() - t0;

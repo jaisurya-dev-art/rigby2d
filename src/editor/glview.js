@@ -11,6 +11,7 @@ import { actorSlots } from '../core/scene.js';
 import { imageKey } from './actors.js';
 import { canvasRgba } from './canvascolors.js';
 import { viewSkip } from './visibility.js';
+import { parallaxTiles, stageFor } from './playstage.js';
 
 const BACKGROUND = [38 / 255, 38 / 255, 38 / 255, 1];
 const GRID = [48 / 255, 48 / 255, 48 / 255, 1];
@@ -18,6 +19,10 @@ const X_AXIS = [90 / 255, 60 / 255, 60 / 255, 1];
 const Y_AXIS = [60 / 255, 90 / 255, 60 / 255, 1];
 /** The art pixels' outlines, over the art when zoomed in on a pixel grid. */
 const PIXEL_LINES = [1, 1, 1, 0.07];
+/** Play mode's ground: the band under it and its line. */
+const WHITE = [1, 1, 1, 1];
+const GROUND_FILL = [0, 0, 0, 0.22];
+const GROUND_LINE = [1, 1, 1, 0.38];
 /** Screen pixels per art pixel from which the pixel outlines show. */
 const PIXEL_LINES_FROM = 12;
 const identity = (u, v, out) => ((out[0] = u), (out[1] = v), out);
@@ -76,6 +81,42 @@ export class GLView {
     }
   }
 
+  /** Play mode's stage under the character: background layers (parallax), then the ground. */
+  drawStage(app, r, { x0, x1, y0, y1, px, cameraX }) {
+    const stage = stageFor(app.doc.playStage);
+    for (const b of stage.backgrounds) {
+      const canvas = app.images.get(b.image);
+      const entry = canvas && this.lookup(app.images, b.image, true);
+      if (!entry) continue;
+      const w = canvas.width * b.scale;
+      const h = canvas.height * b.scale;
+      if (b.y > y1 || b.y + h < y0) continue;
+      r.use(entry.tex, 'normal');
+      for (const x of parallaxTiles(x0, x1, cameraX, b.parallax, w)) {
+        if (!r.reserve(4, 6)) break;
+        const base = r.vertexCount;
+        r.vertex(x, b.y, 0, 1, WHITE, null);
+        r.vertex(x + w, b.y, 1, 1, WHITE, null);
+        r.vertex(x + w, b.y + h, 1, 0, WHITE, null);
+        r.vertex(x, b.y + h, 0, 0, WHITE, null);
+        r.index(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+    if (stage.ground && y0 < 0) {
+      r.use(r.white(), 'normal');
+      if (r.reserve(4, 6)) {
+        const base = r.vertexCount;
+        const top = Math.min(0, y1);
+        r.vertex(x0, y0, 0.5, 0.5, GROUND_FILL, null);
+        r.vertex(x1, y0, 0.5, 0.5, GROUND_FILL, null);
+        r.vertex(x1, top, 0.5, 0.5, GROUND_FILL, null);
+        r.vertex(x0, top, 0.5, 0.5, GROUND_FILL, null);
+        r.index(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+      if (y1 > 0) r.line(x0, 0, x1, 0, px * 2, GROUND_LINE);
+    }
+  }
+
   /**
    * Draws a frame. `view` is the editor camera ({ zoom, panX, panY } in CSS pixels), `width` and
    * `height` the CSS size and `dpr` the device pixel ratio.
@@ -114,8 +155,12 @@ export class GLView {
     const grid = canvasRgba('--canvas-grid', GRID);
     for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) r.line(x, y0, x, y1, px, grid);
     for (let y = Math.floor(y0 / step) * step; y <= y1; y += step) r.line(x0, y, x1, y, px, grid);
-    r.line(x0, 0, x1, 0, px, X_AXIS);
-    r.line(0, y0, 0, y1, px, Y_AXIS);
+    // Play mode draws its stage (backgrounds and the ground) instead of the axes.
+    if (app.playMode?.on) this.drawStage(app, r, { x0, x1, y0, y1, px, cameraX: -panX / zoom });
+    else {
+      r.line(x0, 0, x1, 0, px, X_AXIS);
+      r.line(0, y0, 0, y1, px, Y_AXIS);
+    }
 
     // A pixel grid samples the art sharp too: it is pixel art.
     const linear = app.doc.textureFilter !== 'nearest' && !(size > 0);

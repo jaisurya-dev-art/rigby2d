@@ -16,6 +16,7 @@ import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, me
 import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
+import { stageImages } from './playstage.js';
 
 const IMAGE_DIR = 'images';
 
@@ -163,7 +164,8 @@ export async function saveWorkfile(path, fs, doc, images, extra = [], { backups 
   const enc = new TextEncoder();
   const entries = [{ path: 'project.json', bytes: enc.encode(doc.toJson()) }, ...extra];
   const warnings = [];
-  for (const name of new Set([...usedImages(doc), ...doc.images.map((i) => i.name)])) {
+  // Play mode's stage backgrounds are kept too (never exported: usedImages leaves them out).
+  for (const name of new Set([...usedImages(doc), ...doc.images.map((i) => i.name), ...stageImages(doc.playStage)])) {
     const canvas = images.get(name);
     if (canvas) entries.push({ path: `images/${name}.png`, bytes: await encodePng(canvas) });
     else warnings.push(`image '${name}' is missing`);
