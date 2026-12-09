@@ -26,6 +26,106 @@ export const brandIcon = (name, size = 18) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path fill="currentColor" d="${{ discord: DISCORD_PATH, x: X_PATH }[name] ?? GITHUB_PATH}"/></svg>`;
 
 /**
+ * The countdown bar above the header, for a premiere. `at` is when it starts, `until` is when the bar
+ * goes away (installCountdown hides it from then on), `url` is the watch page (empty until it exists:
+ * then the bar is plain text with no button). Set MANTIS to null to remove the bar.
+ */
+const MANTIS = {
+  at: '2026-12-15T16:00:00Z',
+  until: '2026-12-22T16:00:00Z',
+  url: '',
+  label: 'Trailer premieres in',
+  short: 'Trailer in',
+};
+
+// The 0.7 MANTIS wordmark (the 0.7 release's own slanted glyphs), its decimal point in pink.
+const MANTIS_MARK = `<svg class="cd-mark" viewBox="0 0 737 100" role="img" aria-label="Rigby2D 0.7 Mantis"><path fill="currentColor" fill-rule="evenodd" d="M17.4 18L39.3 0L77.3 0L91.4 18L77.8 82L56 100L18 100L3.8 82ZM41.1 24L65.2 24L54.1 76L30.1 76ZM137.3 0L207.3 0L202.6 22L153 100L125 100L171.7 26L131.7 26ZM253.3 100L271.1 16L290.5 0L348.5 0L361.1 16L343.3 100L320.3 100L335.6 28L324.6 28L315.2 72L293.2 72L302.6 28L291.6 28L276.3 100ZM351.3 100L368.7 18L390.5 0L432.5 0L446.7 18L429.3 100L404.3 100L409.8 74L381.8 74L376.3 100ZM392 26L420 26L414.9 50L386.9 50ZM437.3 100L455.1 16L474.5 0L490.5 0L502.2 44L511.5 0L536.5 0L518.7 84L499.3 100L483.3 100L471.6 56L462.3 100ZM544.5 0L618.5 0L613.2 25L589.2 25L573.3 100L547.3 100L563.2 25L539.2 25ZM626.5 0L652.5 0L631.3 100L605.3 100ZM676.5 0L736.5 0L731.4 24L682.4 24L679.4 38L714.4 38L725.5 52L718.7 84L699.3 100L639.3 100L644.4 76L693.4 76L696.3 62L661.3 62L650.3 48L657.1 16Z"/><path class="cd-dot" d="M87.1 76L111.1 76L106 100L82 100Z"/></svg>`;
+
+function countdownBar() {
+  if (!MANTIS) return '';
+  const unit = (k, u) => `<span class="cd-unit"><b data-cd="${k}">00</b><small>${u}</small></span>`;
+  const cta = MANTIS.url
+    ? `<a class="cd-cta" href="${MANTIS.url}" rel="noopener" data-goatcounter-click="site-mantis-countdown">${icon('bell', 14)}<span data-cd="cta">Set a reminder</span></a>`
+    : '';
+  return `<div class="countdown" data-at="${MANTIS.at}" data-until="${MANTIS.until}">
+      <div class="cd-row">
+        ${MANTIS_MARK}
+        <span class="cd-rule" aria-hidden="true"></span>
+        <p class="cd-text" role="timer" aria-live="off">
+          <span class="cd-rec" aria-hidden="true"></span>
+          <span class="cd-label" data-cd="label"><span class="cd-long">${MANTIS.label}</span><span class="cd-short">${MANTIS.short}</span></span>
+          <span class="cd-clock" data-cd="clock">${unit('d', 'd')}${unit('h', 'h')}${unit('m', 'm')}${unit('s', 's')}</span>
+          <time class="cd-when" datetime="${MANTIS.at}">Tue 15 Dec, 9:30 PM IST</time>
+        </p>
+        ${cta}
+      </div>
+    </div>`;
+}
+
+/**
+ * The countdown bar's clock: ticks every second, shows the start in the visitor's own time zone,
+ * switches to "Premiering now" at the start and hides itself after `until`. It can't be closed.
+ * Self-contained, like installNav: generated pages get it inline.
+ */
+export function installCountdown() {
+  const bar = document.querySelector('.countdown');
+  if (!bar) return;
+  const at = Date.parse(bar.dataset.at);
+  const until = Date.parse(bar.dataset.until);
+  const LIVE_FOR = 10 * 60 * 1000;
+  const get = (k) => bar.querySelector(`[data-cd="${k}"]`);
+  const stage = (now) => (now < at ? 'soon' : now < at + LIVE_FOR ? 'live' : 'out');
+  if (Date.now() >= until) {
+    bar.hidden = true;
+    return;
+  }
+  const when = bar.querySelector('.cd-when');
+  try {
+    when.textContent = new Intl.DateTimeFormat(undefined, {
+      weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+    }).format(at) + ' your time';
+  } catch {}
+  const pad = (n) => String(n).padStart(2, '0');
+  let shown = '';
+  let timer = 0;
+  const tick = () => {
+    const now = Date.now();
+    const s = stage(now);
+    if (now >= until) {
+      bar.hidden = true;
+      clearInterval(timer);
+      return;
+    }
+    if (s !== shown) {
+      shown = s;
+      bar.dataset.stage = s;
+      const label = get('label');
+      const cta = get('cta');
+      if (s === 'live') {
+        label.textContent = 'The trailer is premiering now';
+        if (cta) cta.textContent = 'Watch live';
+      } else if (s === 'out') {
+        label.textContent = 'The trailer is out';
+        if (cta) cta.textContent = 'Watch the trailer';
+      }
+    }
+    if (s === 'soon') {
+      let left = Math.max(0, Math.floor((at - now) / 1000));
+      const d = Math.floor(left / 86400);
+      left -= d * 86400;
+      const h = Math.floor(left / 3600);
+      left -= h * 3600;
+      get('d').textContent = pad(d);
+      get('h').textContent = pad(h);
+      get('m').textContent = pad(Math.floor(left / 60));
+      get('s').textContent = pad(left % 60);
+    }
+  };
+  tick();
+  timer = setInterval(tick, 1000);
+}
+
+/**
  * The header's menus: a top item is a link, or a group whose panel lists its pages with a line
  * each. `ids` are the pages (the `active` names) a group holds, so the group lights up on them.
  */
@@ -72,7 +172,7 @@ export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } 
             <div class="nav-panel" id="nav-panel-${i}">${m.items.map(item).join('')}</div>
           </div>`
       : `<a class="nav-top" href="${base}${m.href}"${current(m.id)}>${m.label}</a>`;
-  return `<header class="nav">
+  return `${countdownBar()}<header class="nav">
       <div class="wrap nav-row">
         <a class="brand" href="${base}" aria-label="Rigby2D home"><img src="${mark}" alt="" width="28" height="28" /><span>Rigby<b>2D</b></span></a>
         <nav id="site-nav" aria-label="Main">
@@ -209,4 +309,4 @@ export function installNav() {
 }
 
 /** The header's script for generated pages (the Vite pages use nav.js). */
-export const NAV_SCRIPT = `<script>(${installNav.toString()})();</script>`;
+export const NAV_SCRIPT = `<script>(${installNav.toString()})();(${installCountdown.toString()})();</script>`;
