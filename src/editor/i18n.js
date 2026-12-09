@@ -6,6 +6,7 @@
 
 import ja from './i18n/ja.js';
 import zh from './i18n/zh-CN.js';
+import zh_tw from './i18n/zh-TW.js';
 import ko from './i18n/ko.js';
 import es from './i18n/es.js';
 import pt from './i18n/pt-BR.js';
@@ -17,6 +18,7 @@ export const LANGUAGES = [
   ['en', 'English'],
   ['ja', '日本語'],
   ['zh-CN', '简体中文'],
+  ['zh-TW', '繁體中文'],
   ['ko', '한국어'],
   ['es', 'Español'],
   ['pt-BR', 'Português (Brasil)'],
@@ -24,7 +26,7 @@ export const LANGUAGES = [
   ['it', 'Italiano'],
 ];
 
-export const TABLES = { ja, 'zh-CN': zh, ko, es, 'pt-BR': pt, ru, it };
+export const TABLES = { ja, 'zh-CN': zh, 'zh-TW': zh_tw, ko, es, 'pt-BR': pt, ru, it };
 
 let current = 'en';
 let table = null;
@@ -35,6 +37,13 @@ export function languageFor(preferred = []) {
     const lower = String(tag).toLowerCase();
     const exact = LANGUAGES.find(([code]) => code.toLowerCase() === lower);
     if (exact) return exact[0];
+    const parts = lower.split('-');
+    if (parts[0] === 'zh') {
+      const script = parts.find((part) => part === 'hans' || part === 'hant');
+      if (script) return script === 'hant' ? 'zh-TW' : 'zh-CN';
+      const region = parts.find((part) => ['cn', 'sg', 'tw', 'hk', 'mo'].includes(part));
+      if (region) return ['tw', 'hk', 'mo'].includes(region) ? 'zh-TW' : 'zh-CN';
+    }
     const base = LANGUAGES.find(([code]) => code.split('-')[0] === lower.split('-')[0]);
     if (base) return base[0];
   }

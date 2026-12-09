@@ -44,7 +44,7 @@ function sourceTexts() {
 }
 
 // These languages are kept complete; missing texts in the other languages show in English.
-const COMPLETE = ['zh-CN', 'ru', 'it'];
+const COMPLETE = ['zh-CN', 'zh-TW', 'ru', 'it'];
 
 test('every interface text is translated in the complete languages', () => {
   const texts = sourceTexts();
@@ -78,6 +78,10 @@ test('the language follows the system and falls back to English', () => {
   assert.equal(languageFor(['ja-JP']), 'ja');
   assert.equal(languageFor(['pt-PT', 'en']), 'pt-BR');
   assert.equal(languageFor(['zh-Hans-CN']), 'zh-CN');
+  assert.equal(languageFor(['zh-TW']), 'zh-TW');
+  assert.equal(languageFor(['zh-Hant-TW']), 'zh-TW');
+  assert.equal(languageFor(['zh-Hant']), 'zh-TW');
+  assert.equal(languageFor(['zh-Hans']), 'zh-CN');
   assert.equal(languageFor(['it-IT', 'en']), 'it');
   assert.deepEqual(LANGUAGES.find(([code]) => code === 'it'), ['it', 'Italiano']);
   assert.equal(languageFor(['fr-FR', 'de']), 'en');
