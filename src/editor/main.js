@@ -51,6 +51,7 @@ import { newScene } from './sceneui.js';
 import { ago, clearRecentProjects, recentProjects, splitPath } from './recent.js';
 import { LINKS, VERSION, openAbout, openShortcuts, openSupporters } from './helpui.js';
 import { installRecovery } from './recoveryui.js';
+import { openMotionFromVideo } from './mocapui.js';
 import { applyInterfaceScale, openPreferences } from './prefsui.js';
 import { initThemes, openThemes } from './themeui.js';
 import { AddonManager } from './addonui.js';
@@ -163,6 +164,7 @@ function menus() {
       ]),
       { label: t('AutoRig artwork…'), action: () => openAutoRig(app) },
       { label: t('Retarget animations…'), title: t('Copy animations from another character onto this one'), action: () => openRetarget(app) },
+      { label: t('Motion from video…'), title: t('Track an actor in a video and key the movement onto this rig'), action: () => openMotionFromVideo(app) },
       'separator',
       // Film renders video; skeleton exports (for game engines) are in both workspaces.
       ...(has(app, 'render') ? [{ label: t('Render animation…'), title: t('PNG sequence, WebM or MP4'), action: () => openRenderDialog(app) }] : []),

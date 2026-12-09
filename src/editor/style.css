@@ -1993,6 +1993,70 @@ div.log-entry {
   align-items: center;
 }
 
+/* ---- Motion from video dialog ---- */
+.modal.mocap {
+  width: min(960px, calc(100vw - 32px));
+}
+.mocap-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.mocap-view {
+  position: relative;
+  max-height: 52vh;
+  margin: 0 auto;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mocap-view video,
+.mocap-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mocap-overlay {
+  cursor: crosshair;
+  touch-action: none;
+}
+.mocap-scrub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.mocap-scrub input {
+  flex: 1;
+}
+.mocap-clock {
+  font-variant-numeric: tabular-nums;
+}
+.mocap-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mocap-range .frame-input {
+  width: 64px;
+  flex: none;
+}
+.mocap-busy {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.mocap-parts {
+  margin-top: 12px;
+}
+.mocap-parts summary {
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+
 /* ---- AutoRig and retarget dialogs ---- */
 .modal.modal-wide {
   width: min(720px, calc(100vw - 32px));
