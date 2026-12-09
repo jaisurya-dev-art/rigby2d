@@ -3,7 +3,7 @@
 Status: **draft for 0.7**. Nothing here is final until 0.7 ships; after that, version 1 files stay
 readable forever.
 
-A state machine is stored with the skeleton. The artist builds it in the editor. The game sets
+A state machine is stored with the skeleton. The artist builds it in the editor (see [State machines](state-machines.md)). The game sets
 **inputs**, and every runtime picks the same states, blends them the same way and fires the same
 events on the same frame. This page is the contract that the reference runtime (`src/core/statemachine.js`)
 and its ports (Rust, C++, C#, Python) follow. When this page and `src/core` disagree, `src/core` is
