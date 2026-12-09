@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Interface themes (View ▸ Themes): a theme is a few base colours; every interface colour token
 // (style.css) is derived from them. Rigby Dark is the stylesheet itself (applying it clears the
-// overrides), Mammoth and Rigby Light are built in, and people make their own: a copy of a theme
+// overrides), Mammoth, Mantis and Rigby Light are built in, and people make their own: a copy of a theme
 // with changed colours, saved in the preferences and shared as a .rigbytheme file.
 // No DOM at import: the model and the file format run under Node (tests); applyTheme needs a document.
 
@@ -65,6 +65,18 @@ export const BUILT_IN_THEMES = [
       accent: '#f08a3a', accentText: '#f5a263', onAccent: '#1c0f05', selected: '#5a3216', focus: '#9cc3de',
       success: '#6fcf97', warning: '#e9c46a', danger: '#e76f51', modeSetup: '#9cc3de', modeAnimate: '#f08a3a',
       viewport: '#0b1a21', viewportGrid: '#15303a',
+    },
+  },
+  {
+    id: 'mantis',
+    name: 'Mantis',
+    scheme: 'dark',
+    colors: {
+      app0: '#050506', app: '#0a0a0b', panel: '#111113', control: '#1a1a1d', hover: '#242428', popover: '#161618',
+      line: '#232327', lineStrong: '#36363c', text: '#ececee', textStrong: '#ffffff', textMuted: '#a1a1aa', textFaint: '#71717a',
+      accent: '#ff3d8b', accentText: '#ff7aad', onAccent: '#0a0a0b', selected: '#5c1636', focus: '#cfe6f4',
+      success: '#5fd39a', warning: '#f2c14e', danger: '#ff6b57', modeSetup: '#cfe6f4', modeAnimate: '#ff3d8b',
+      viewport: '#0e0e10', viewportGrid: '#1c1c20',
     },
   },
   {

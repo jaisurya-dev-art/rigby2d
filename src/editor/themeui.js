@@ -95,7 +95,7 @@ export function openThemes(app, { onClose = null } = {}) {
         },
         preview(theme),
         h('b', null, theme.custom ? theme.name : t(theme.name)),
-        h('span', { class: 'weak' }, theme.custom ? (theme.scheme === 'light' ? t('Light') : t('Dark')) : theme.id === 'mammoth' ? t('New in 0.6') : theme.id === 'rigby-light' ? t('For bright rooms') : t('The default')),
+        h('span', { class: 'weak' }, theme.custom ? (theme.scheme === 'light' ? t('Light') : t('Dark')) : theme.id === 'mantis' ? t('New in 0.7') : theme.id === 'mammoth' ? t('New in 0.6') : theme.id === 'rigby-light' ? t('For bright rooms') : t('The default')),
       );
     const newCard = h(
       'button',

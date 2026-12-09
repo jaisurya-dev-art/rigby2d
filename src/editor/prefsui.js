@@ -136,7 +136,7 @@ const PAGES = [
         isDesktop
           ? row('Interface scale', 'Size of all text and controls.', scaleSlider(app))
           : row(t('Interface scale'), "In the browser, use the browser's zoom (Ctrl + and Ctrl −).", h('span')),
-        row(t('Theme'), t('The editor\'s colours: Rigby Dark, Mammoth, Rigby Light or your own.'), themeControl(app)),
+        row(t('Theme'), t('The editor\'s colours: Rigby Dark, Mammoth, Mantis, Rigby Light or your own.'), themeControl(app)),
         row(t('Keyboard shortcuts'), t('Keys as in Spine, keys that follow Blender, or your own.'), shortcutControl(app)),
         row(
           t('Viewport drawing'),
