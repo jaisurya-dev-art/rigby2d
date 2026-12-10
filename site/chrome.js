@@ -6,11 +6,12 @@
 // `base` is the way back to the site's root from the page ('./', '../' or '/'); `mark` and
 // `lockup` are the brand images as that page can reach them.
 
-import { icon } from './icons.js';
+import { icon, mark as engineMark } from './icons.js';
 
 export const DISCORD = 'https://discord.gg/VQZ875eq6s';
 export const GITHUB = 'https://github.com/jaisurya-dev-art/rigby2d';
 export const X = 'https://x.com/Rigby2d';
+export const YOUTUBE = 'https://www.youtube.com/@rigby2d';
 
 const DISCORD_PATH =
   'M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z';
@@ -151,6 +152,7 @@ const MENU = [
       ['blog/', 'newspaper', 'Devlog', 'News, releases and behind the scenes'],
       [DISCORD, 'discord', 'Discord', 'Chat with artists and game developers'],
       [X, 'x', 'X', 'Follow @Rigby2d'],
+      [YOUTUBE, 'youtube', 'YouTube', 'Trailers, tutorials and devlogs'],
       [GITHUB, 'github', 'GitHub', 'Source code, issues and releases'],
     ],
   },
@@ -160,7 +162,7 @@ const ID_OF = { '#features': 'features', 'demos/': 'demos', 'addons/': 'addons',
 
 export function siteHeader({ base = '/', mark = '/blog/mark.svg', active = '' } = {}) {
   const current = (id) => (id && id === active ? ' aria-current="page"' : '');
-  const glyph = (name) => (['discord', 'x', 'github'].includes(name) ? brandIcon(name, 18) : icon(name, 18));
+  const glyph = (name) => (['discord', 'x', 'github'].includes(name) ? brandIcon(name, 18) : name === 'youtube' ? engineMark(name, 18) : icon(name, 18));
   const item = ([href, ic, title, line]) => {
     const external = href.startsWith('http');
     return `<a class="nav-item" href="${external ? href : base + href}"${external ? ' rel="noopener"' : ''}${current(ID_OF[href])}><span class="nav-item-icon">${glyph(ic)}</span><span><b>${title}</b><small>${line}</small></span></a>`;
@@ -202,8 +204,11 @@ export function siteFooter({ base = '/', lockup = '/blog/lockup.svg' } = {}) {
         <div class="foot-brand">
           <img src="${lockup}" alt="Rigby2D" width="176" height="66" />
           <p>Free, open-source 2D skeletal animation for games and film.</p>
-          <a class="btn small discord" href="${DISCORD}" rel="noopener" data-goatcounter-click="site-community-footer">${brandIcon('discord', 16)}Join our Discord</a>
-          <a class="btn small x" href="${X}" rel="noopener" data-goatcounter-click="site-x-footer">${brandIcon('x', 16)}Follow us on X</a>
+          <div class="foot-social">
+            <a class="btn small discord" href="${DISCORD}" rel="noopener" data-goatcounter-click="site-community-footer">${brandIcon('discord', 16)}Join our Discord</a>
+            <a class="btn small x" href="${X}" rel="noopener" data-goatcounter-click="site-x-footer">${brandIcon('x', 16)}Follow us on X</a>
+            <a class="btn small youtube" href="${YOUTUBE}" rel="noopener" data-goatcounter-click="site-youtube-footer">${engineMark('youtube', 16)}Subscribe on YouTube</a>
+          </div>
         </div>
         ${col('Product', [
           [`${base}#download`, 'Download'],
@@ -231,6 +236,7 @@ export function siteFooter({ base = '/', lockup = '/blog/lockup.svg' } = {}) {
         ${col('Community', [
           [DISCORD, 'Discord', true],
           [X, 'X (@Rigby2d)', true],
+          [YOUTUBE, 'YouTube', true],
           [GITHUB, 'GitHub', true],
           [`${GITHUB}/issues`, 'Issues', true],
           [`${GITHUB}/blob/develop/CONTRIBUTING.md`, 'Contributing', true],

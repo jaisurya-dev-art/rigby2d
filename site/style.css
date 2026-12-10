@@ -1101,6 +1101,11 @@ h3 {
   color: var(--muted);
   font-size: 0.93rem;
 }
+.foot-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .foot-col {
   display: flex;
   flex-direction: column;
@@ -1793,6 +1798,27 @@ h3 {
 .btn.x:hover {
   background: #16181c;
   border-color: #5a5a5e;
+}
+
+/* YouTube: trailers, tutorials and devlogs */
+.btn.youtube {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ff0033;
+  border-color: #ff0033;
+  color: #fff;
+}
+.btn.youtube:hover {
+  background: #ff2a55;
+  border-color: #ff2a55;
+}
+/* The small Discord, X and YouTube buttons sit in one row (hero and footer): a notch smaller still. */
+.btn.small:is(.discord, .x, .youtube) {
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.86rem;
 }
 .community {
   background: radial-gradient(60% 120% at 12% 50%, rgba(88, 101, 242, 0.16), transparent 70%);
