@@ -33,7 +33,7 @@ export const brandIcon = (name, size = 18) =>
 const MANTIS = {
   at: '2026-12-15T16:00:00Z',
   until: '2026-12-22T16:00:00Z',
-  url: '',
+  url: 'https://youtu.be/YJI2BTGw_Nc',
   label: 'Trailer premieres in',
   short: 'Trailer in',
 };
