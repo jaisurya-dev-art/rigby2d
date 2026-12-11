@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { PREFS, validPref } from '../src/editor/prefs.js';
 import { LANGUAGES, TABLES, joinStatus, languageFor, renderStatus, setLanguage, statusMessage, t } from '../src/editor/i18n.js';
 
 const root = new URL('../src/editor/', import.meta.url);
@@ -94,6 +95,12 @@ test('the language follows the system and falls back to English', () => {
   assert.equal(t('Unknown label: {name}', { name: 'Walk' }), 'Unknown label: Walk');
   setLanguage('en');
   assert.equal(t('Saved {file}', { file: 'a.rigby' }), 'Saved a.rigby');
+});
+
+test('every language in the menu can be saved as the interface language', () => {
+  const codes = LANGUAGES.map(([code]) => code);
+  assert.deepEqual(PREFS['interface.language'].options, ['', ...codes]);
+  for (const code of codes) assert.equal(validPref('interface.language', code), code);
 });
 
 test('saved statuses retranslate their text while keeping the original arguments', () => {
