@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Interface check: opens every main-window state, panel and dialog of the editor in a real browser,
-// at laptop sizes (1280 x 720, 1440 x 900) and a desktop size (1920 x 1080), in English and Simplified
-// Chinese, and fails on page errors, toolbars that overflow, dialogs larger than the window and text
-// cut off by its box. It also lists visible English words left in the Chinese interface. A
+// at laptop sizes (1280 x 720, 1440 x 900) and a desktop size (1920 x 1080), in English, Simplified
+// Chinese and Traditional Chinese, and fails on page errors, toolbars that overflow, dialogs larger
+// than the window and text cut off by its box. It also lists visible English words left in the
+// Chinese interfaces. A
 // screenshot of every case lands in test/ui/shots/ for review.
 //
 // Needs the dev server (npm run web:dev) and Chromium for Playwright (npx playwright install chromium):
@@ -23,7 +24,7 @@ const SIZES = [
   ['notebook', 1440, 900],
   ['desktop', 1920, 1080],
 ];
-const LANGUAGES = ['en', 'zh-CN'];
+const LANGUAGES = ['en', 'zh-CN', 'zh-TW'];
 
 /** Words allowed in English inside the Chinese interface: names, formats and units. */
 const ENGLISH_OK = /^(Rigby2D|NILA|Rigbytron|Spine|DragonBones|Defold|Godot|Unity|Cocos|Creator|Phaser|PixiJS|Rust|JavaScript|Python|Claude|Desktop|Code|Discord|GitHub|Whisper|ElevenLabs|Rhubarb|Papagayo|PSD|SVG|PNG|GIF|MP4|WebM|JSON|JPEG|WAV|IK|AutoRig|FPS|fps|px|ms|MB|KB|GB|UI|AI|GPU|CPU|PNGs|Ctrl|Shift|Alt|Esc|Tab|Enter|Space|Delete|Home|End|OK|x|y|a|default|root|untitled|nila|rigby|skel|atlas|zip|mcpb|py|wave|idle|promo|hip|head|torso|pelvis|chest|neck|blush|bindi|hair|eye|NILA_layers|beta|Public|Film|Game|SETUP|ANIMATE|Log|Phaser|HD|Full|K|UHD|Bezier|MIT|Apache|v\d.*)$/i;
