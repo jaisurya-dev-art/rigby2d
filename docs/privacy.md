@@ -21,6 +21,8 @@ reads from the network is listed here:
   press *Transcribe* or *Generate lip-sync* with automatic transcription. Your audio is transcribed
   on your computer and never uploaded. Hugging Face's
   [privacy policy](https://huggingface.co/privacy) applies to that download.
+- **Motion from video** tracks the actor on your computer. The tracker (MediaPipe Pose) ships with
+  the app, so nothing is downloaded and your video is never uploaded.
 - **Demo projects** (*File ▸ Open demo*) download from the Rigby2D website (GitHub Pages) when you
   open one.
 - Links you click (the website, the documentation, GitHub) open in your browser.

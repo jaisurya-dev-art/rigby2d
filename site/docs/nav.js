@@ -13,7 +13,7 @@ export const NAV = [
   },
   {
     title: 'Animation',
-    pages: ['animating', 'graph-editor', 'onion-skin', 'guides', 'poses-and-faces', 'retargeting', 'state-machines', 'play-mode'],
+    pages: ['animating', 'graph-editor', 'onion-skin', 'guides', 'poses-and-faces', 'retargeting', 'motion-from-video', 'state-machines', 'play-mode'],
   },
   {
     title: 'Film and audio',
@@ -60,6 +60,7 @@ export const PAGE_ICONS = {
   guides: 'ruler',
   'poses-and-faces': 'smile',
   retargeting: 'repeat-2',
+  'motion-from-video': 'video',
   'state-machines': 'workflow',
   'play-mode': 'gamepad-2',
   film: 'clapperboard',

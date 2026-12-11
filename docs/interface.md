@@ -246,7 +246,10 @@ your projects stay the same, and detached panels follow the main window.
 | --- | --- |
 | **Rigby Dark** | The default. |
 | **Mammoth** | Deep ice surfaces, warm ivory text and an amber accent. New in 0.6. |
+| **Mantis** | Near-black surfaces, white text and a hot pink accent, with ice for Setup mode. New in 0.7. |
 | **Rigby Light** | For bright rooms. |
+
+![The editor in the Mantis theme: near-black panels, white text, and pink on the Animate tab, the active tool and the selected buttons, with Rigbytron in the viewport](images/theme-mantis.jpg "The Mantis theme, new in 0.7")
 
 The Themes dialog lists the **Built-in** themes and **Your themes** (the ones you made or imported) in two sections. A quick theme picker is also in *Edit ▸ Preferences ▸ Interface*.
 

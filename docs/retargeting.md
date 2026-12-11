@@ -1,7 +1,8 @@
 # Retargeting
 
 Make an animation once and reuse it on other characters. Retargeting copies animations from another
-project, matching bones automatically and scaling movement to the character's size.
+project, matching bones automatically and scaling movement to the character's size. To make an
+animation from a video of a person instead, see [Motion from video](motion-from-video.md).
 
 ## Retargeting animations
 
