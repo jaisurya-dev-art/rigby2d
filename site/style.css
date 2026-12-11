@@ -117,6 +117,181 @@ h3 {
    actions (Support, Download, Open editor). A group's panel lists its pages with a line each. Below
    1024px the menus fold into one panel under the menu button. */
 
+/* The countdown bar above the header (chrome.js, installCountdown): black with a pink top line and
+   pink digit tiles, the Mantis wordmark with its pink decimal point. */
+.countdown {
+  --cd-bg: #000;
+  --cd-fg: #f4f4f5;
+  --cd-muted: #a9adb5;
+  --cd-tile: #ff3d8b;
+  --cd-tile-fg: #0a0a0b;
+  --cd-dot: #ff3d8b;
+  --cd-line: #26282d;
+  position: relative;
+  z-index: 11;
+  background: var(--cd-bg);
+  border-top: 2px solid #ff3d8b;
+  border-bottom: 1px solid var(--cd-line);
+  color: var(--cd-fg);
+  font-size: 13px;
+  line-height: 1;
+}
+.countdown[hidden] {
+  display: none;
+}
+/* Until the script has set the clock, keep the bar's space but not its zeros. */
+.countdown:not([data-stage]) .cd-clock {
+  visibility: hidden;
+}
+.cd-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  height: 56px;
+  padding: 0 24px;
+}
+.cd-mark {
+  display: block;
+  flex: none;
+  height: 17px;
+  width: auto;
+  color: var(--cd-fg);
+}
+.cd-dot {
+  fill: var(--cd-dot);
+}
+.cd-rule {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  background: var(--cd-line);
+}
+.cd-text {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  white-space: nowrap;
+}
+.cd-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.cd-short {
+  display: none;
+}
+.cd-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.cd-unit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 7px 9px 6px;
+  border-radius: 6px;
+  background: var(--cd-tile);
+  color: var(--cd-tile-fg);
+}
+.cd-unit b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.cd-unit small {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+.cd-when {
+  padding-left: 16px;
+  border-left: 1px solid var(--cd-line);
+  color: var(--cd-muted);
+  font-weight: 500;
+}
+.cd-rec {
+  display: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cd-tile);
+  animation: cd-rec 1s steps(1) infinite;
+}
+@keyframes cd-rec {
+  50% {
+    opacity: 0.25;
+  }
+}
+.countdown[data-stage='live'] .cd-rec {
+  display: block;
+}
+.countdown:not([data-stage='soon']) .cd-clock,
+.countdown:not([data-stage='soon']) .cd-when {
+  display: none;
+}
+.cd-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--cd-tile);
+  color: var(--cd-tile-fg);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+.cd-cta:hover,
+.cd-cta:focus-visible {
+  transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd-rec {
+    animation: none;
+  }
+}
+@media (max-width: 980px) {
+  .cd-when {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .cd-row {
+    gap: 10px;
+    height: 52px;
+    padding: 0 14px;
+  }
+  .cd-rule,
+  .countdown[data-stage='soon'] .cd-label {
+    display: none;
+  }
+  .cd-mark {
+    height: 12px;
+  }
+  .cd-clock {
+    gap: 4px;
+  }
+  .cd-unit {
+    padding: 6px 6px 5px;
+    gap: 2px;
+  }
+  .cd-unit b {
+    font-size: 16px;
+  }
+  .cd-cta span {
+    display: none;
+  }
+  .cd-cta {
+    padding: 8px;
+  }
+}
 .nav {
   position: sticky;
   top: 0;
@@ -926,6 +1101,11 @@ h3 {
   color: var(--muted);
   font-size: 0.93rem;
 }
+.foot-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .foot-col {
   display: flex;
   flex-direction: column;
@@ -1618,6 +1798,27 @@ h3 {
 .btn.x:hover {
   background: #16181c;
   border-color: #5a5a5e;
+}
+
+/* YouTube: trailers, tutorials and devlogs */
+.btn.youtube {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ff0033;
+  border-color: #ff0033;
+  color: #fff;
+}
+.btn.youtube:hover {
+  background: #ff2a55;
+  border-color: #ff2a55;
+}
+/* The small Discord, X and YouTube buttons sit in one row (hero and footer): a notch smaller still. */
+.btn.small:is(.discord, .x, .youtube) {
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.86rem;
 }
 .community {
   background: radial-gradient(60% 120% at 12% 50%, rgba(88, 101, 242, 0.16), transparent 70%);

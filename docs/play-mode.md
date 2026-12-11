@@ -7,7 +7,7 @@ document does not change.
 
 ![NILA in Play mode with a starter machine: the banner with restart, pause, frame step, record and speed, the State card, and the Controls card with an animation on each number key](images/play-mode.jpg "NILA playing a starter machine made from her animations")
 
-Play mode is in the **Game** workspace. It plays a state machine, so it shows how the machine
+Play mode is in the **Game** workspace. It plays a [state machine](state-machines.md), so it shows how the machine
 feels with real controls before any engine is involved.
 
 ## Starting and stopping

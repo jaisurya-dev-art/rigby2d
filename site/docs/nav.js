@@ -13,7 +13,7 @@ export const NAV = [
   },
   {
     title: 'Animation',
-    pages: ['animating', 'graph-editor', 'onion-skin', 'guides', 'poses-and-faces', 'retargeting', 'play-mode'],
+    pages: ['animating', 'graph-editor', 'onion-skin', 'guides', 'poses-and-faces', 'retargeting', 'state-machines', 'play-mode'],
   },
   {
     title: 'Film and audio',
@@ -29,7 +29,7 @@ export const NAV = [
   },
   {
     title: 'Shipping',
-    pages: ['export', 'runtimes', 'file-formats', 'runtime-spec'],
+    pages: ['export', 'runtimes', 'file-formats', 'runtime-spec', 'state-machines-format'],
   },
   {
     title: 'Reference',
@@ -60,6 +60,7 @@ export const PAGE_ICONS = {
   guides: 'ruler',
   'poses-and-faces': 'smile',
   retargeting: 'repeat-2',
+  'state-machines': 'workflow',
   'play-mode': 'gamepad-2',
   film: 'clapperboard',
   'film-effects': 'sparkles',
@@ -74,6 +75,7 @@ export const PAGE_ICONS = {
   runtimes: 'gamepad-2',
   'file-formats': 'file-code',
   'runtime-spec': 'file-code',
+  'state-machines-format': 'file-code',
   shortcuts: 'keyboard',
   recovery: 'life-buoy',
   troubleshooting: 'bug',

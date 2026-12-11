@@ -122,7 +122,7 @@ export const COMPARISONS = [
     title: 'A free alternative to Toon Boom Harmony for cut-out animation',
     lede: 'For rigged, cut-out characters, Rigby2D gives you bones, meshes, IK and physics, lip-sync from audio, a film camera and 4K renders, with no subscription. And the same character plays in game engines.',
     rows: [
-      ['Price', RIGBY.price, 'Subscription: Essentials $30, Advanced $77, Premium $139 per month (list prices)'],
+      ['Price', RIGBY.price, 'Subscription: Essentials $25, Advanced $63, Premium $114 per month, or $207, $485 and $929 a year (list prices, December 2026)'],
       ['Platforms', RIGBY.platforms, 'Desktop app'],
       ['Cut-out rigging', RIGBY.rigging, 'Deformers, pegs and node-based rigging'],
       ['Setup from art', RIGBY.setup, 'Import art and rig it by hand'],

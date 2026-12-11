@@ -853,7 +853,7 @@ function stateProps(app, m, layer, state) {
           (v) => edit(app, () => (v === 'freeform' ? delete state.mode : (state.mode = v))),
         ),
       ),
-      hint(state.mode === 'directional' ? t('By angle: a point at 0, 0 is standing still.') : t('Blends the nearest points.')),
+      fieldRow('', hint(state.mode === 'directional' ? t('By angle: a point at 0, 0 is standing still.') : t('Blends the nearest points.'))),
     );
   }
   if (BLENDS.includes(state.type)) {

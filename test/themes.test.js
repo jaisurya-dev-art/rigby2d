@@ -19,7 +19,7 @@ function contrast(a, b) {
 }
 
 test('built-in themes set every colour, each a colour', () => {
-  assert.deepEqual(BUILT_IN_THEMES.map((t) => t.id), ['rigby-dark', 'mammoth', 'rigby-light']);
+  assert.deepEqual(BUILT_IN_THEMES.map((t) => t.id), ['rigby-dark', 'mammoth', 'mantis', 'rigby-light']);
   for (const theme of BUILT_IN_THEMES) {
     for (const { key } of THEME_KEYS) assert.ok(parseColor(theme.colors[key]), `${theme.id}.${key}`);
     assert.deepEqual(Object.keys(theme.colors).sort(), THEME_KEYS.map((k) => k.key).sort(), theme.id);
@@ -95,9 +95,9 @@ test('theme files: export and import give the same theme; bad colours fall back 
 test('a person\'s own themes: listed after the built-ins, found by id, fresh ids', () => {
   const custom = { 'custom-1': normalizeTheme({ name: '  Night  ', colors: { accent: '#ff00aa' } }) };
   const list = allThemes(custom);
-  assert.deepEqual(list.map((t) => t.id), ['rigby-dark', 'mammoth', 'rigby-light', 'custom-1']);
-  assert.equal(list[3].name, 'Night');
-  assert.equal(list[3].custom, true);
+  assert.deepEqual(list.map((t) => t.id), ['rigby-dark', 'mammoth', 'mantis', 'rigby-light', 'custom-1']);
+  assert.equal(list[4].name, 'Night');
+  assert.equal(list[4].custom, true);
   assert.equal(findTheme('custom-1', custom).colors.accent, '#ff00aa');
   assert.equal(findTheme('gone', custom).id, 'rigby-dark', 'an unknown theme falls back to Rigby Dark');
   assert.equal(newThemeId(custom), 'custom-2');
