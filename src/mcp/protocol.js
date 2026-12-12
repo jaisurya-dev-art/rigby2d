@@ -39,7 +39,7 @@ export function checkArguments(schema, args) {
   const props = schema.properties ?? {};
   for (const name of schema.required ?? []) if (args[name] === undefined) problems.push(`'${name}' is required`);
   for (const [name, value] of Object.entries(args)) {
-    const prop = props[name];
+    const prop = Object.hasOwn(props, name) ? props[name] : undefined;
     if (!prop) {
       if (schema.additionalProperties === false) problems.push(`unknown argument '${name}'`);
       continue;
@@ -47,6 +47,7 @@ export function checkArguments(schema, args) {
     if (prop.type && !TYPE_CHECKS[prop.type]?.(value)) problems.push(`'${name}' must be of type ${prop.type}`);
     else if (prop.enum && !prop.enum.includes(value)) problems.push(`'${name}' must be one of ${prop.enum.join(', ')}`);
     else if (prop.minimum !== undefined && value < prop.minimum) problems.push(`'${name}' must be at least ${prop.minimum}`);
+    else if (prop.maximum !== undefined && value > prop.maximum) problems.push(`'${name}' must be at most ${prop.maximum}`);
   }
   return problems;
 }

@@ -216,7 +216,7 @@ function summary(p) {
     constraints,
     events: doc.events.map((e) => e.name),
     // Work files also hold the film output, the pose library, face controls and audio tracks.
-    ...(p.format === 'rigby' ? { film: filmSummary(doc) } : {}),
+    ...(p.format === 'rigby' ? { film: filmSummary(doc), turns: doc.turns.map(({ name, bone, control }) => ({ name, bone, control })), slotGroups: doc.slotGroups } : {}),
     ...(doc.scene ? { scene: sceneSummary(doc) } : {}),
     warnings: p.warnings,
   };
@@ -224,6 +224,7 @@ function summary(p) {
 
 function rig(doc) {
   return {
+    turns: doc.turns, slotGroups: doc.slotGroups, hidden: doc.hidden, locked: doc.locked,
     bones: doc.bones.map((b) => ({
       name: b.name,
       parent: b.parent === null ? null : doc.bones[b.parent].name,
@@ -625,7 +626,7 @@ export function createTools(ws) {
     {
       name: 'inspect_project',
       title: 'Inspect project',
-      description: 'Summarize a Rigby2D project file: format and version, counts of bones, slots, skins, constraints, events and images, the animations with their durations, and any read warnings.',
+      description: 'Summarize a Rigby2D project file: format and version, counts of bones, slots, skins, constraints, events and images, the animations with their durations, 2.5D turns, slot groups and any read warnings.',
       inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'], additionalProperties: false },
       annotations: READ_ONLY,
       handler: async ({ path: p }) => summary(await load(p)),
@@ -633,7 +634,7 @@ export function createTools(ws) {
     {
       name: 'describe_rig',
       title: 'Describe rig',
-      description: 'List the bone hierarchy with setup-pose transforms (Y up, degrees), the slots in draw order with their attachments, and the attachments of each extra skin.',
+      description: 'List the bone hierarchy with setup-pose transforms (Y up, degrees), the slots in draw order with their attachments, the attachments of each extra skin, 2.5D turns with part depths, slot groups and viewport visibility and locks.',
       inputSchema: { type: 'object', properties: { path: PATH }, required: ['path'], additionalProperties: false },
       annotations: READ_ONLY,
       handler: async ({ path: p }) => ({ file: (await ws.existing(p)), ...rig((await load(p)).doc) }),

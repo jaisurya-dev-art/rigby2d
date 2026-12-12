@@ -101,6 +101,11 @@ all of its parameters, generated from the server itself.
 | `auto_weight` | Binds a mesh to bones with automatic weights, as the editor's Bind does. |
 | `set_weights` / `smooth_weights` | Sets some vertices' weights, or smooths them over the mesh. |
 | `bake_physics` | Simulates physics over an animation and writes the motion as bone keys, then keys the constraints off in that animation. |
+| `add_turn`, `set_turn` | Make a bone and its pictures turn in 2.5D, adjust angles, roundness and per-slot depths, or measure the branch again with `rebuild`. |
+| `set_turn_key` | Key horizontal turn and vertical tilt from −1 to 1 on the control bone. An omitted axis faces forward. |
+| `shape_turn_side` | Shape left, right, up or down with pairs of lattice offsets. Pass an empty array to clear one side. |
+| `delete_turn` | Remove the turn control, sliders, side lattice and generated animations. The meshes stay. |
+| `add_slot_group`, `set_slot_group`, `delete_slot_group` | Group slots in draw order, rename a folder, show, hide, lock or unlock its slots in the viewport, or dissolve it. |
 | `batch_edit` | Applies many of the edits above in one call: `operations` is a list of `{ op, ...that tool's arguments }` (without `path`), run in order. The project is loaded once and saved once, atomically: if any operation fails, nothing is saved and the error names the operation. Use it to build animations: 40 keys take about 15 ms instead of 0.6 s as separate calls. |
 
 Key values are relative to the setup pose, as in the editor and the file formats: rotate,
@@ -128,6 +133,26 @@ the target). Pass `output` to save a copy instead of changing the input; an exis
 only replaced with `overwrite: true`. To undo, keep a copy or use `output`: the tools do not keep
 history. After editing, `sample_pose` and `validate_project` check the result; the Rigby2D editor
 opens the edited `.rigby` file as usual.
+
+### 2.5D turns and slot groups
+
+These tools need a `.rigby` work file. Start with `describe_rig` to find the source bone, slots, existing turns and groups. For a character with a `head` bone and an existing `look` animation, call `batch_edit` with the following arguments.
+
+```json
+{
+  "path": "character.rigby",
+  "output": "turn.rigby",
+  "operations": [
+    { "op": "add_turn", "bone": "head", "angle": 30, "tilt": 15 },
+    { "op": "set_turn_key", "bone": "head", "animation": "look", "time": 0 },
+    { "op": "set_turn_key", "bone": "head", "animation": "look", "time": 0.5, "turn": 1, "tilt": 0.5 }
+  ]
+}
+```
+
+The character starts facing forward and looks right and slightly up after half a second. Use the source bone for every call. Rigby2D finds the control automatically. Use `set_turn` for changes because rebuilding preserves keys on the control. Rebuilding measures depths again, so pass any custom depths in the same call.
+
+Slot groups affect the editor. For example, calling `set_slot_group` with `"group": "Eyes", "visible": false` hides the slots in that folder and its children in the viewport. Exported animations keep their attachment keys.
 
 ### Film, poses and audio (`.rigby` work files)
 
@@ -201,6 +226,15 @@ print('done')"
   (Animate mode). `selection` sets the selected bones.
 - Scripts run in a sandbox: CPython 3.14 on Pyodide, standard library only, no file or network
   access. The first call starts Python, which takes about 2 seconds.
+
+### Editor features without dedicated tools
+
+| Workflow | Current MCP coverage |
+| --- | --- |
+| SVG artwork | Use the editor to import SVG layers, edit vector paths and export a posed SVG. MCP can work on bones and slot groups in the saved project. |
+| Warp deformers | `shape_turn_side` edits the lattice for a turn. Creating and keying independent warp lattices still requires the editor or custom scripting. |
+| State machines | `lint_state_machines` checks existing graphs. There are no dedicated tools to author states or transitions. |
+| Timeline | Bone, event, attachment and constraint keys have tools. Draw order, slot colour and arbitrary mesh deform keys have no dedicated setters. |
 
 ### Not available through MCP
 

@@ -8,13 +8,8 @@
 import fs from 'node:fs';
 
 import { createServer, serveStdio } from './protocol.js';
-import { authoringReadTools } from './authoring.js';
-import { createEditTools } from './edits.js';
-import { createFilmTools } from './film.js';
-import { createRiggingTools } from './rigging.js';
-import { createScriptTools } from './scripting.js';
-import { createSceneTools } from './scene.js';
-import { Workspace, createTools } from './tools.js';
+import { Workspace } from './tools.js';
+import { projectTools } from './registry.js';
 
 const { version } = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const log = (text) => process.stderr.write(`rigby2d-mcp: ${text}\n`);
@@ -29,9 +24,7 @@ Serves the Model Context Protocol over stdin/stdout for AI assistants.
   --help         Show this help.
   --version      Show the version.
 
-Read:  inspect_project, describe_rig, describe_animation, sample_pose, validate_project
-Write: convert_project, add_bone, set_bone_setup, add_animation, set_bone_key,
-       delete_bone_key, set_attachment_key, set_event_key`;
+Tools (use tools/list for parameters)`;
 
 function parseArgs(argv) {
   const roots = [];
@@ -58,7 +51,7 @@ async function main() {
     log(e.message);
     process.exit(2);
   }
-  if (args.help) return void process.stdout.write(`${HELP}\n`);
+  if (args.help) return void process.stdout.write(`${HELP}\n${projectTools(new Workspace([])).map((t) => '  ' + t.name).join('\n')}\n`);
   if (args.version) return void process.stdout.write(`${version}\n`);
 
   let workspace;
@@ -79,12 +72,13 @@ async function main() {
       'Editing tools (add_bone, set_bone_setup, add_animation, set_bone_key, delete_bone_key, set_attachment_key, set_event_key) ' +
       'save the file they are given in its own format, or a copy when output is set; check results with sample_pose or validate_project. ' +
       '.rigby work files also hold the workspace (set_workspace), film output settings (set_output), the pose library (save_pose, apply_pose), ' +
+      '2.5D turns (add_turn, set_turn, set_turn_key, shape_turn_side, delete_turn), slot folders (add_slot_group, set_slot_group, delete_slot_group), ' +
       'face controls (add_face_control, set_face_control), and audio tracks with lip-sync (add_audio_track, lip_sync); inspect_project lists them. ' +
       'run_script runs a Python script with the rigby scripting API for anything the other tools do not cover (dry_run: true for queries). ' +
       'Scenes: add_actor puts characters (other .rigby files) on a stage, add_clip places their animations on the scene shots, set_actor and set_layer_depth stage them. autorig rigs layered artwork (a PSD or an unrigged .rigby) in one step; detect_parts previews it. retarget_animation copies animations between characters (map_bones previews the bone matching). ' +
       'Rendering video is done in the editor (File > Render animation). ' +
       `Files must be inside the workspace: ${workspace.roots.join(', ')}.`,
-    tools: [...createTools(workspace), ...createEditTools(workspace), ...createFilmTools(workspace), ...createRiggingTools(workspace), ...createSceneTools(workspace), ...createScriptTools(workspace), ...authoringReadTools(workspace)],
+    tools: projectTools(workspace),
     log,
   });
   log(`ready (workspace: ${workspace.roots.join(', ')})`);

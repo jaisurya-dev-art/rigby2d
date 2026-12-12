@@ -439,6 +439,11 @@ export function createFilmTools(ws) {
         if (doc.bones.some((b) => b.name === args.name)) throw new ToolError(`A bone named '${args.name}' already exists.`);
         // Constraints, film effects and other references by name follow the bone.
         renameBoneRefs(doc, args.bone, args.name);
+        for (const turn of doc.turns) {
+          if (turn.bone === args.bone) turn.bone = args.name;
+          if (turn.control === args.bone) turn.control = args.name;
+        }
+        for (const warp of doc.warps) if (warp.bone === args.bone) warp.bone = args.name;
         bone.name = args.name;
         for (const pose of doc.poses ?? []) {
           if (args.bone in pose.bones) {
@@ -456,6 +461,7 @@ export function createFilmTools(ws) {
       { animation: NAME('Animation'), name: NAME('New') },
       ['animation', 'name'],
       (args, doc) => {
+        if (doc.turns.some((t) => [t.animation, t.tiltAnimation].includes(args.animation))) throw new ToolError('Managed by a 2.5D turn. Use set_turn or delete_turn.');
         const anim = animationOf(doc, args.animation);
         checkName(args.name, 'animation');
         if (doc.animations.some((a) => a.name === args.name)) throw new ToolError(`An animation named '${args.name}' already exists.`);
@@ -471,6 +477,7 @@ export function createFilmTools(ws) {
       { animation: NAME('Animation') },
       ['animation'],
       (args, doc, p) => {
+        if (doc.turns.some((t) => [t.animation, t.tiltAnimation].includes(args.animation))) throw new ToolError('Managed by a 2.5D turn. Use set_turn or delete_turn.');
         const anim = animationOf(doc, args.animation);
         doc.animations = doc.animations.filter((a) => a !== anim);
         const tracks = (doc.audio ?? []).filter((t) => t.animation === anim.name);

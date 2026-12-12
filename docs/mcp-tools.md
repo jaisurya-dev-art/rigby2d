@@ -9,11 +9,11 @@ root folders. Editing tools save the file in its own format, or a copy when `out
 
 <!-- generated:mcp-tools -->
 
-The server has **62 tools**. Parameters marked **required** must be given; the others are optional.
+The server has **70 tools**. Parameters marked **required** must be given; the others are optional.
 
 ### `inspect_project`
 
-Summarize a Rigby2D project file: format and version, counts of bones, slots, skins, constraints, events and images, the animations with their durations, and any read warnings. *Read only.*
+Summarize a Rigby2D project file: format and version, counts of bones, slots, skins, constraints, events and images, the animations with their durations, 2.5D turns, slot groups and any read warnings. *Read only.*
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Summarize a Rigby2D project file: format and version, counts of bones, slots, sk
 
 ### `describe_rig`
 
-List the bone hierarchy with setup-pose transforms (Y up, degrees), the slots in draw order with their attachments, and the attachments of each extra skin. *Read only.*
+List the bone hierarchy with setup-pose transforms (Y up, degrees), the slots in draw order with their attachments, the attachments of each extra skin, 2.5D turns with part depths, slot groups and viewport visibility and locks. *Read only.*
 
 | Parameter | Type | Description |
 | --- | --- | --- |
@@ -398,14 +398,122 @@ Simulate physics constraints over an animation and write the result as ordinary 
 | `loop` | boolean |  |
 | `disable` | boolean |  |
 
-### `batch_edit`
+### `add_turn`
 
-Apply many edits in one call, loading and saving the project once, atomically: all of them are saved, or none. Each operation is { op, ...arguments } where op is one of add_bone, set_bone_setup, add_animation, set_bone_key, delete_bone_key, set_attachment_key, set_event_key, add_constraint, set_constraint, delete_constraint, set_constraint_key, set_ik_target_key, add_skin, delete_skin, duplicate_attachment, make_mesh, auto_weight, set_weights, smooth_weights, bake_physics and the arguments are that tool's (without path, output and overwrite). Operations run in order, so later ones can use what earlier ones created (add_animation, then its keys). Much faster than one call per key for building animations. Curves can be presets or a custom bezier [cx1, cy1, cx2, cy2].
+Make the pictures on a bone and its descendants turnable. Converts regions to meshes and adds a control bone, two animations and sliders. Saves a .rigby work file.
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
-| `operations` **required** | list of object | The edits, in order: { op, ...that tool's arguments } with op one of add_bone, set_bone_setup, add_animation, set_bone_key, delete_bone_key, set_attachment_key, set_event_key, add_constraint, set_constraint, delete_constraint, set_constraint_key, set_ik_target_key, add_skin, delete_skin, duplicate_attachment, make_mesh, auto_weight, set_weights, smooth_weights, bake_physics. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `bone` **required** | string | Turn source bone name. |
+| `angle` | number | Horizontal angle in degrees (default 20). |
+| `tilt` | number | Vertical angle in degrees (default 12). |
+| `bulge` | number | Roundness (default 0.4). |
+| `depths` | object | Slot name to depth in skeleton units. Higher is nearer. |
+
+### `set_turn`
+
+Adjust a turn while keeping its control keys. See describe_rig for part names. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `bone` **required** | string | Turn source bone name. |
+| `angle` | number | Horizontal angle in degrees (default 20). |
+| `tilt` | number | Vertical angle in degrees (default 12). |
+| `bulge` | number | Roundness (default 0.4). |
+| `depths` | object | Slot name to depth in skeleton units. Higher is nearer. |
+| `rebuild` | boolean | Measure the pictures again and reset depths before applying overrides. |
+
+### `set_turn_key`
+
+Key both axes on the control in an ordinary animation. Turn goes left to right, tilt down to up. Zero faces forward. Omitted axes default to zero. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `bone` **required** | string | Turn source bone name. |
+| `animation` **required** | string | Destination animation name. |
+| `time` **required** | number | Seconds. |
+| `turn` | number |  |
+| `tilt` | number |  |
+| `curve` | `'linear'`, `'stepped'`, `'easeIn'`, `'easeOut'`, `'easeInOut'` or list of number | Interpolation to the next key: 'linear' (default), 'stepped', 'easeIn', 'easeOut', 'easeInOut', or a custom cubic bezier [cx1, cy1, cx2, cy2] with control points in key-to-key space (time 0..1 on x, value 0..1 on y; x must stay within 0..1), as in CSS cubic-bezier(). |
+
+### `shape_turn_side`
+
+Replace one side with bone-local [dx, dy] pairs flattened row by row from bottom left (5 by 5 points by default). An empty array clears the side. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `bone` **required** | string | Turn source bone name. |
+| `side` **required** | `'left'`, `'right'`, `'down'`, `'up'` |  |
+| `offsets` **required** | list of number |  |
+
+### `delete_turn`
+
+Remove the turn control, its keys, generated animations, sliders and side lattice. Meshes stay. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `bone` **required** | string | Turn source bone name. |
+
+### `add_slot_group`
+
+Gather slots in draw order, moving them out of previous folders. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `name` **required** | string | Slot group name. |
+| `slots` **required** | list of string |  |
+
+### `set_slot_group`
+
+Rename a folder or set viewport visibility and picking locks for all member slots, including child folders. Skeleton exports keep their attachment keys. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `group` **required** | string | Slot group name. |
+| `name` | string | New group name. |
+| `visible` | boolean |  |
+| `locked` | boolean |  |
+
+### `delete_slot_group`
+
+Remove a folder, keeping its slots and draw order. Saves a .rigby work file.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
+| `overwrite` | boolean | Replace `output` if it already exists (default false). |
+| `group` **required** | string | Slot group name. |
+
+### `batch_edit`
+
+Apply many edits in one call, loading and saving the project once, atomically: all of them are saved, or none. Each operation is { op, ...arguments } where op is one of add_bone, set_bone_setup, add_animation, set_bone_key, delete_bone_key, set_attachment_key, set_event_key, add_constraint, set_constraint, delete_constraint, set_constraint_key, set_ik_target_key, add_skin, delete_skin, duplicate_attachment, make_mesh, auto_weight, set_weights, smooth_weights, bake_physics, add_turn, set_turn, set_turn_key, shape_turn_side, delete_turn, add_slot_group, set_slot_group, delete_slot_group and the arguments are that tool's (without path, output and overwrite). Operations run in order, so later ones can use what earlier ones created (add_animation, then its keys). Much faster than one call per key for building animations. Curves can be presets or a custom bezier [cx1, cy1, cx2, cy2].
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` **required** | string | Project file: a .rigby work file or a skeleton .json / .skel export. Relative paths resolve against the first workspace root. |
+| `operations` **required** | list of object | The edits, in order: { op, ...that tool's arguments } with op one of add_bone, set_bone_setup, add_animation, set_bone_key, delete_bone_key, set_attachment_key, set_event_key, add_constraint, set_constraint, delete_constraint, set_constraint_key, set_ik_target_key, add_skin, delete_skin, duplicate_attachment, make_mesh, auto_weight, set_weights, smooth_weights, bake_physics, add_turn, set_turn, set_turn_key, shape_turn_side, delete_turn, add_slot_group, set_slot_group, delete_slot_group. |
 | `output` | string | Save to this file instead of changing the input (same format as the input, inside the workspace). |
 | `overwrite` | boolean | Replace `output` if it already exists (default false). |
 

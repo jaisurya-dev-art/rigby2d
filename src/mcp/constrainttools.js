@@ -156,6 +156,7 @@ export function constraintTools(base, EDIT) {
       },
       annotations: EDIT,
       apply: (doc, args) => {
+        if (doc.turns.some((t) => [t.constraint, t.tiltConstraint].includes(args.constraint))) throw new ToolError('Managed by a 2.5D turn. Use set_turn or delete_turn.');
         const c = findConstraint(doc, args.constraint);
         if (args.settings) {
           if (c.type === 'ik') setIk(doc, doc.ik[c.ik], args.settings);
@@ -194,6 +195,7 @@ export function constraintTools(base, EDIT) {
       },
       annotations: EDIT,
       apply: (doc, args) => {
+        if (doc.turns.some((t) => [t.constraint, t.tiltConstraint].includes(args.constraint))) throw new ToolError('Managed by a 2.5D turn. Use set_turn or delete_turn.');
         findConstraint(doc, args.constraint);
         removeConstraint(doc, args.constraint);
         invalidateConstraints(doc);

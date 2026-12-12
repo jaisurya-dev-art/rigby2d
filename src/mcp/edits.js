@@ -17,6 +17,7 @@ import { zip } from '../editor/zip.js';
 import { ToolError } from './protocol.js';
 import { PATH, loadProject } from './tools.js';
 import { constraintTools } from './constrainttools.js';
+import { rigControls } from './rigcontrols.js';
 import { authoringTools } from './authoring.js';
 
 const CURVES = { linear: LINEAR, stepped: STEPPED, easeIn: EASE_IN, easeOut: EASE_OUT, easeInOut: EASE_IN_OUT };
@@ -163,6 +164,18 @@ export function curveOf(curve = 'linear') {
   return { bezier: curve.slice() };
 }
 
+function setBoneKey(doc, args) {
+  const anim = animationOf(doc, args.animation);
+  const bone = boneIndex(doc, args.bone);
+  const value = channelValue(args.channel, args);
+  const keys = anim.boneTimelineMut(bone)[args.channel];
+  const time = roundTime(args.time);
+  const i = setKey(keys, time, value);
+  keys[i].curve = curveOf(args.curve);
+  extend(anim, time);
+  return { animation: anim.name, bone: args.bone, channel: args.channel, time, value, keys: keys.length, duration: anim.duration };
+}
+
 // ---- tools ------------------------------------------------------------------------------------
 
 /** The editing tools, bound to a workspace. */
@@ -276,17 +289,7 @@ export function createEditTools(ws) {
         additionalProperties: false,
       },
       annotations: EDIT,
-      apply: (doc, args) => {
-        const anim = animationOf(doc, args.animation);
-        const bone = boneIndex(doc, args.bone);
-        const value = channelValue(args.channel, args);
-        const keys = anim.boneTimelineMut(bone)[args.channel];
-        const time = roundTime(args.time);
-        const i = setKey(keys, time, value);
-        keys[i].curve = curveOf(args.curve);
-        extend(anim, time);
-        return { animation: anim.name, bone: args.bone, channel: args.channel, time, value, keys: keys.length, duration: anim.duration };
-      },
+      apply: setBoneKey,
     },
     {
       name: 'delete_bone_key',
@@ -387,6 +390,7 @@ export function createEditTools(ws) {
     ...constraintTools(base, EDIT),
     ...authoringTools(base, EDIT),
   ];
+  tools.push(...rigControls(base, EDIT, setBoneKey));
   // Each tool loads the project, applies its edit, validates and saves.
   for (const t of tools) t.handler = (args) => edit(ws, args, (doc, p) => t.apply(doc, args, p));
   return [...tools, batchTool(ws, tools)];
