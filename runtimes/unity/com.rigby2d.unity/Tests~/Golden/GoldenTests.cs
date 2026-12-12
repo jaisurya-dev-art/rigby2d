@@ -367,6 +367,42 @@ static class GoldenTests
         return problems;
     }
 
+    static void CheckMaskPieces(List<string> failures)
+    {
+        var clipper = new Clipper();
+        var xy = new List<double> { 0.25, 0.25, 0.75, 0.25, 0.5, 0.875 };
+        var uv = new List<double> { 0, 0, 1, 0, 0.5, 1 };
+        var tri = new[] { 0, 1, 2 };
+        var positions = new List<double>();
+        var uvs = new List<double>();
+        var indices = new List<int>();
+        void Draw() => clipper.Clip(xy, uv, tri, tri.Length, positions, uvs, indices);
+
+        // A contained triangle crosses the triangulation diagonal in either winding.
+        foreach (var square in new[] {
+            new double[] { 0, 0, 1, 0, 1, 1, 0, 1 },
+            new double[] { 0, 0, 0, 1, 1, 1, 1, 0 }
+        })
+        {
+            clipper.SetPolygon(square);
+            Draw();
+            if (clipper.TriangleCount != 2 || !positions.SequenceEqual(xy) || !uvs.SequenceEqual(uv) || !indices.SequenceEqual(tri))
+                failures.Add("clipping: an internal diagonal split a fully contained triangle");
+            positions.Clear();
+            uvs.Clear();
+            indices.Clear();
+        }
+
+        // A mask can fold over itself during animation. Edges sharing only one vertex
+        // must not be joined. Reuse the same clipper after the fold collapses to a point.
+        clipper.SetPolygon(new double[] { 3, 1, 10, 11, 9, 0, 10, 19, 1, 8 });
+        Draw();
+        clipper.SetPolygon(new double[] { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 });
+        Draw();
+        if (positions.Count != 0 || uvs.Count != 0 || indices.Count != 0)
+            failures.Add("clipping: folded or collapsed mask emitted unexpected geometry");
+    }
+
     static int Main(string[] args)
     {
         if (args.Length >= 2 && args[0] == "--bench") return Bench.Run(args[1], args.Length > 2 ? args[2] : null);
@@ -376,6 +412,7 @@ static class GoldenTests
         string extra = Environment.GetEnvironmentVariable("RIGBY_GOLDEN_DIR");
         if (!string.IsNullOrEmpty(extra)) files.AddRange(Directory.GetFiles(extra, "*.golden.json"));
         var failures = new List<string>();
+        CheckMaskPieces(failures);
         int machines = 0;
         foreach (var file in files)
         {

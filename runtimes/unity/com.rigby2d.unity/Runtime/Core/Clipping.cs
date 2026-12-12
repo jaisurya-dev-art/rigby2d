@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Clipping attachments: a polygon that masks the slots drawn after it (up to its end slot). The
-// polygon is split into triangles (it may be concave) and each drawn triangle is clipped against
-// each of them, interpolating UVs. A port of runtimes/rust/rigby-runtime/src/clipping.rs.
+// Ordinary clipping masks are partitioned into convex pieces and clipped in world space.
 
 using System;
 using System.Collections.Generic;
@@ -15,23 +13,147 @@ namespace Rigby2D
             public double X, Y, U, Vv;
         }
 
-        /// <summary>Triangles of the clip polygon in world space, 6 numbers each.</summary>
-        readonly List<double[]> triangles = new List<double[]>();
+        readonly struct Point
+        {
+            public readonly double X, Y;
+            public Point(double x, double y) { X = x; Y = y; }
+        }
+
+        readonly struct Edge
+        {
+            readonly double x, y, dx, dy;
+            public Edge(Point a, Point b)
+            {
+                x = a.X;
+                y = a.Y;
+                dx = b.X - x;
+                dy = b.Y - y;
+            }
+
+            // All contours are counter-clockwise. Positive distances lie inside.
+            public double Side(double px, double py) => dx * (py - y) - dy * (px - x);
+        }
+
+        // A triangle edge remains in the same slot while we splice the contours on either side.
+        struct Link
+        {
+            public Point Origin;
+            public int Prev, Next;
+        }
+
+        struct Piece
+        {
+            public int Start, End;
+        }
+
+        readonly List<int> indices = new List<int>();
+        readonly List<Piece> pieces = new List<Piece>();
+        Link[] links = Array.Empty<Link>();
+        int[] boundary = Array.Empty<int>();
+        readonly List<Edge> edges = new List<Edge>();
         List<V> poly = new List<V>(9), tmp = new List<V>(9);
 
-        public int TriangleCount => triangles.Count;
+        public int TriangleCount => indices.Count / 3;
 
-        /// <summary>Sets the clip polygon (flat world positions).</summary>
+        /// <summary>Sets an ordinary, possibly concave clip polygon (flat world positions).</summary>
         public void SetPolygon(IList<double> polygon)
         {
-            // Reuse the triangle arrays of the last polygon.
-            foreach (var t in triangles) spare.Push(t);
-            triangles.Clear();
-            Triangulate(polygon, triangles, work, spare);
+            edges.Clear();
+            pieces.Clear();
+            indices.Clear();
+            if (polygon.Count < 6 || (polygon.Count & 1) != 0) return;
+            TriangulateIndices(polygon, work, indices);
+            BuildPieces();
+        }
+
+        // Ear clipping removes B from A -> B -> C. The closing edge C -> A of that ear
+        // is the twin of the new boundary edge A -> C. Index it by A so a later ear can
+        // find its neighbour in O(1), without comparing floating-point positions.
+        void BuildPieces()
+        {
+            int n = work.Count / 2;
+            if (boundary.Length < n) boundary = new int[n * 2];
+            else Array.Clear(boundary, 0, n);
+            int count = indices.Count;
+            if (links.Length < count) links = new Link[count * 2];
+
+            for (int i = 0; i < count; i += 3)
+            {
+                for (int j = i; j < i + 3; j++)
+                {
+                    int k = indices[j] * 2;
+                    links[j] = new Link
+                    {
+                        Origin = new Point(work[k], work[k + 1]),
+                        Prev = j == i ? i + 2 : j - 1,
+                        Next = j == i + 2 ? i : j + 1
+                    };
+                }
+
+                // The last triangle was not tested as an ear. It can collapse or flip
+                // when the mask folds. Keep the public triangulation result unchanged.
+                if (i + 3 == count)
+                {
+                    var p = links[i + 2].Origin;
+                    if (new Edge(links[i].Origin, links[i + 1].Origin).Side(p.X, p.Y) <= 0)
+                    {
+                        count -= 3;
+                        break;
+                    }
+                }
+
+                for (int j = i; j < i + 3; j++)
+                {
+                    int vertex = indices[j];
+                    int twin = boundary[vertex];
+                    // The closing edge can start at another cut. Match both endpoints.
+                    if (twin == 0 || indices[twin] != indices[links[j].Next]) continue;
+                    boundary[vertex] = 0;
+                    TryMerge(j, twin);
+                }
+                boundary[indices[i]] = i + 2;
+            }
+
+            // Flatten the remaining cycles once per mask.
+            for (int i = 0; i < count; i++)
+            {
+                if (links[i].Next < 0) continue;
+                var piece = new Piece { Start = edges.Count };
+                int j = i;
+                do
+                {
+                    int next = links[j].Next;
+                    edges.Add(new Edge(links[j].Origin, links[next].Origin));
+                    links[j].Next = -1;
+                    j = next;
+                } while (j != i);
+                piece.End = edges.Count;
+                pieces.Add(piece);
+            }
+        }
+
+        // Both contours are convex and counter-clockwise. Only the two turns at the
+        // shared diagonal can become reflex when it is removed.
+        bool ConvexTurn(int incoming, int outgoing)
+        {
+            var edge = new Edge(links[incoming].Origin, links[outgoing].Origin);
+            var p = links[links[outgoing].Next].Origin;
+            return edge.Side(p.X, p.Y) >= 0;
+        }
+
+        void TryMerge(int a, int b)
+        {
+            int ap = links[a].Prev, an = links[a].Next;
+            int bp = links[b].Prev, bn = links[b].Next;
+            if (!ConvexTurn(ap, bn) || !ConvexTurn(bp, an)) return;
+            links[ap].Next = bn;
+            links[bn].Prev = ap;
+            links[bp].Next = an;
+            links[an].Prev = bp;
+            links[a].Next = links[b].Next = -1;
         }
 
         readonly List<double> work = new List<double>();
-        readonly Stack<double[]> spare = new Stack<double[]>();
 
         /// <summary>Signed area of a flat [x, y, ...] polygon (positive when counter-clockwise, Y up).</summary>
         static double SignedArea(IList<double> p)
@@ -47,11 +169,21 @@ namespace Rigby2D
         }
 
         /// <summary>Ear-clipping triangulation of a simple polygon; counter-clockwise triangles (6 numbers each).</summary>
-        public static void Triangulate(IList<double> polygon, List<double[]> output) => Triangulate(polygon, output, new List<double>(), null);
+        public static void Triangulate(IList<double> polygon, List<double[]> output)
+        {
+            var p = new List<double>();
+            var indices = new List<int>();
+            TriangulateIndices(polygon, p, indices);
+            for (int i = 0; i < indices.Count; i += 3)
+            {
+                int a = indices[i] * 2, b = indices[i + 1] * 2, c = indices[i + 2] * 2;
+                output.Add(new[] { p[a], p[a + 1], p[b], p[b + 1], p[c], p[c + 1] });
+            }
+        }
 
         [ThreadStatic] static List<int> idxBuffer;
 
-        static void Triangulate(IList<double> polygon, List<double[]> output, List<double> p, Stack<double[]> spare)
+        static void TriangulateIndices(IList<double> polygon, List<double> p, List<int> output)
         {
             p.Clear();
             if (SignedArea(polygon) < 0.0)
@@ -86,57 +218,69 @@ namespace Rigby2D
                             break;
                         }
                     if (blocked) continue;
-                    output.Add(Tri(spare, X(a), Y(a), X(b), Y(b), X(c), Y(c)));
+                    output.Add(a);
+                    output.Add(b);
+                    output.Add(c);
                     idx.RemoveAt(k);
                     clipped = true;
                     break;
                 }
                 if (!clipped) break; // self-intersecting input: keep what we have
             }
-            if (idx.Count == 3) output.Add(Tri(spare, X(idx[0]), Y(idx[0]), X(idx[1]), Y(idx[1]), X(idx[2]), Y(idx[2])));
-        }
-
-        static double[] Tri(Stack<double[]> spare, double ax, double ay, double bx, double by, double cx, double cy)
-        {
-            var t = spare != null && spare.Count > 0 ? spare.Pop() : new double[6];
-            t[0] = ax;
-            t[1] = ay;
-            t[2] = bx;
-            t[3] = by;
-            t[4] = cx;
-            t[5] = cy;
-            return t;
-        }
-
-        /// <summary>Clips a convex polygon against a counter-clockwise triangle (Sutherland-Hodgman).</summary>
-        void ClipConvex(V a0, V a1, V a2, double[] tri)
-        {
-            poly.Clear();
-            poly.Add(a0);
-            poly.Add(a1);
-            poly.Add(a2);
-            for (int e = 0; e < 3; e++)
+            if (idx.Count == 3)
             {
-                if (poly.Count == 0) break;
-                double ax = tri[2 * e], ay = tri[2 * e + 1];
-                double bx = tri[(2 * e + 2) % 6], by = tri[(2 * e + 3) % 6];
-                var t = poly;
-                poly = tmp;
-                tmp = t;
-                poly.Clear();
-                for (int i = 0; i < tmp.Count; i++)
+                output.Add(idx[0]);
+                output.Add(idx[1]);
+                output.Add(idx[2]);
+            }
+        }
+
+        // Keep the part of the current polygon inside this counter-clockwise edge.
+        void Split(Edge edge)
+        {
+            var input = poly;
+            poly = tmp;
+            tmp = input;
+            poly.Clear();
+            var p = input[input.Count - 1];
+            double sp = edge.Side(p.X, p.Y);
+            foreach (var q in input)
+            {
+                double sq = edge.Side(q.X, q.Y);
+                if ((sp < 0 && sq > 0) || (sp > 0 && sq < 0))
                 {
-                    var p = tmp[i];
-                    var q = tmp[(i + 1) % tmp.Count];
-                    double sp = (bx - ax) * (p.Y - ay) - (by - ay) * (p.X - ax);
-                    double sq = (bx - ax) * (q.Y - ay) - (by - ay) * (q.X - ax);
-                    if (sp >= 0.0) poly.Add(p);
-                    if ((sp >= 0.0) != (sq >= 0.0))
+                    double f = sp / (sp - sq);
+                    var cut = new V
                     {
-                        double f = sp / (sp - sq);
-                        poly.Add(new V { X = p.X + (q.X - p.X) * f, Y = p.Y + (q.Y - p.Y) * f, U = p.U + (q.U - p.U) * f, Vv = p.Vv + (q.Vv - p.Vv) * f });
-                    }
+                        X = p.X + (q.X - p.X) * f, Y = p.Y + (q.Y - p.Y) * f,
+                        U = p.U + (q.U - p.U) * f, Vv = p.Vv + (q.Vv - p.Vv) * f
+                    };
+                    poly.Add(cut);
                 }
+                if (sq >= 0) poly.Add(q);
+                p = q;
+                sp = sq;
+            }
+        }
+
+        static void Append(V p, List<double> outP, List<double> outUv)
+        {
+            outP.Add(p.X);
+            outP.Add(p.Y);
+            outUv.Add(p.U);
+            outUv.Add(p.Vv);
+        }
+
+        static void Emit(List<V> fragment, List<double> outP, List<double> outUv, List<int> outT)
+        {
+            if (fragment.Count < 3) return;
+            int b = outP.Count / 2;
+            foreach (var p in fragment) Append(p, outP, outUv);
+            for (int k = 1; k < fragment.Count - 1; k++)
+            {
+                outT.Add(b);
+                outT.Add(b + k);
+                outT.Add(b + k + 1);
             }
         }
 
@@ -145,37 +289,29 @@ namespace Rigby2D
         {
             for (int t = 0; t + 2 < triCount; t += 3)
             {
-                var v0 = Vertex(positions, uvs, tris[t]);
-                var v1 = Vertex(positions, uvs, tris[t + 1]);
-                var v2 = Vertex(positions, uvs, tris[t + 2]);
-                // Counter-clockwise, so "inside" is on the left of every edge.
-                double area = (v1.X - v0.X) * (v2.Y - v0.Y) - (v1.Y - v0.Y) * (v2.X - v0.X);
-                if (area < 0.0)
+                var a = Vertex(positions, uvs, tris[t]);
+                var b = Vertex(positions, uvs, tris[t + 1]);
+                var c = Vertex(positions, uvs, tris[t + 2]);
+                double area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+                if (area == 0) continue;
+                if (area < 0) (b, c) = (c, b);
+
+                foreach (var piece in pieces)
                 {
-                    var s = v1;
-                    v1 = v2;
-                    v2 = s;
-                }
-                foreach (var clip in triangles)
-                {
-                    ClipConvex(v0, v1, v2, clip);
-                    if (poly.Count < 3) continue;
-                    int b = outP.Count / 2;
-                    foreach (var p in poly)
-                    {
-                        outP.Add(p.X);
-                        outP.Add(p.Y);
-                        outUv.Add(p.U);
-                        outUv.Add(p.Vv);
-                    }
-                    for (int k = 1; k < poly.Count - 1; k++)
-                    {
-                        outT.Add(b);
-                        outT.Add(b + k);
-                        outT.Add(b + k + 1);
-                    }
+                    ClipConvex(a, b, c, piece.Start, piece.End, outP, outUv, outT);
                 }
             }
+        }
+
+        void ClipConvex(V a, V b, V c, int start, int end, List<double> outP, List<double> outUv, List<int> outT)
+        {
+            poly.Clear();
+            poly.Add(a);
+            poly.Add(b);
+            poly.Add(c);
+            for (int i = start; i < end && poly.Count >= 3; i++)
+                Split(edges[i]);
+            Emit(poly, outP, outUv, outT);
         }
 
         static V Vertex(List<double> positions, List<double> uvs, int i)
