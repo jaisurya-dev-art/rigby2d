@@ -77,7 +77,8 @@ export function psdParts(layers, timeline = null, stem = 'animation') {
   const partial = (l) => l.clip && (l.clip.start > EPS || l.clip.end < duration - EPS);
   const animated = !!timeline && duration > 0 && layers.some(partial);
   const count = animated ? Math.max(1, Math.round(duration * (timeline.fps || 30))) : 1;
-  const times = Array.from({ length: count }, (_, i) => Math.round((i / (timeline?.fps || 30)) * 1e6) / 1e6);
+  // Exactly on the frames (no rounding), so frame n shows frame n's picture.
+  const times = Array.from({ length: count }, (_, i) => i / (timeline?.fps || 30));
 
   const frames = [];
   const slots = runs.map(({ layers: run, base }) => {

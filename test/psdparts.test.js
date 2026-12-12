@@ -52,7 +52,13 @@ test('layers taking turns on the timeline become one part and an animation', () 
   assert.deepEqual(parts.slots[0].shown, [0, 0, 0]);
   assert.equal(parts.slots[2].blend, 'multiply');
   assert.equal(parts.slots[3].hidden, true);
-  assert.deepEqual(parts.animations, [{ name: 'Hatshepsut', steps: [{ frame: 0, time: 0 }, { frame: 1, time: 0.033333 }, { frame: 2, time: 0.066667 }], duration: 0.1, variant: null }]);
+  assert.deepEqual(parts.animations, [{ name: 'Hatshepsut', steps: [{ frame: 0, time: 0 }, { frame: 1, time: 1 / 30 }, { frame: 2, time: 2 / 30 }], duration: 0.1, variant: null }]);
+});
+
+test('each frame shows its own picture: keys sit exactly on frame times', () => {
+  const layers = [layer('Arm_00000', null, frame(0)), layer('Arm_00001', null, frame(1)), layer('Arm_00002', null, frame(2))];
+  const { animations } = psdParts(layers, { duration: 0.1, fps: 30 });
+  for (const { frame: f, time } of animations[0].steps) assert.equal(time, f / 30);
 });
 
 test('numbered layers that show together stay separate parts', () => {
