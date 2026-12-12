@@ -404,7 +404,9 @@ namespace Rigby2D
                 var w = pose.World[b];
                 w.Tx += dx * k;
                 w.Ty += dy * k;
-                desired.RemoveAll(d => d.Key == b);
+                // Keep the last nonzero depth entry without allocating a captured predicate.
+                for (int j = desired.Count - 1; j >= 0; j--)
+                    if (desired[j].Key == b) desired.RemoveAt(j);
                 desired.Add(new KeyValuePair<int, Affine>(b, w));
             }
             if (desired.Count > 0) pose.SetWorlds(desired);

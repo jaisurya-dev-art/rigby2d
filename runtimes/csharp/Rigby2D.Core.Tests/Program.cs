@@ -227,6 +227,7 @@ static class Program
             if (mode == "all" || mode == "hierarchy") Reparenting();
             if (mode == "all" || mode == "keys") KeyEdits();
             if (mode == "all" || mode == "compiled-bones") CompiledBonesTests.Run();
+            if (mode == "all") ParallaxTests.Run();
             if (checks == 0 && mode != "compiled-bones") throw new ArgumentException("Unknown regression test group.");
             if (checks != 0) Console.WriteLine($"PASS: {checks} mutable-data regression checks");
             return 0;
