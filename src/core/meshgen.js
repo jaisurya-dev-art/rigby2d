@@ -60,86 +60,7 @@ export function generateMesh(alpha, options = {}) {
       raw.push({ ring: trace(label, k, GW, GH), hole: false });
       for (const h of holes.get(k) ?? []) raw.push({ ring: trace(h.label, h.id, GW, GH).reverse(), hole: true });
     }
-    const outlines = raw.filter((r) => r.ring.length >= 3);
-    if (!outlines.length) return null;
-    const smoothed = outlines.map(({ ring, hole }) => {
-      // Smoothing rounds off pixel steps only: on a 1 px resampling, a pass moves points by under
-      // a pixel, so corners stay where they are (on the corners-only ring it would cut them off).
-      let r = o.smoothing > 0 ? resample(ring, 1) : ring;
-      for (let s = 0; s < o.smoothing; s++) r = smooth(r);
-      return { ring: r, hole };
-    });
-    // Share the outline points by length (at least 3 per outline).
-    const total = Math.max(3, Math.round(o.points));
-    const lengths = smoothed.map(({ ring }) => perimeter(ring));
-    const sum = lengths.reduce((a, b) => a + b, 0) || 1;
-    const budget = lengths.map((l) => Math.max(3, Math.round((total * l) / sum)));
-    if (smoothed.length === 1) budget[0] = total;
-    const rings = smoothed.map(({ ring }, i) => {
-      const target = budget[i];
-      // Fewer points than the outline has: simplify, then push edges out so the art stays inside.
-      return ring.length > target ? contain(ring, simplify(ring, target)) : refine(ring, target);
-    });
-    // Locked outline vertices join the nearest outline edge; locked interior ones stay inside.
-    lockedHere.forEach((k) => {
-      const p = locked[k];
-      if (!p.outline) return;
-      const at = Object.assign([p.x, p.y], { locked: k });
-      // A generated point (not a locked one) within a pixel is replaced: the same settings
-      // usually put one exactly there, and two points in one place break the triangles.
-      for (const ring of rings) {
-        const i = ring.findIndex((q) => q.locked === undefined && Math.hypot(q[0] - p.x, q[1] - p.y) < 1);
-        if (i >= 0) {
-          ring[i] = at;
-          return;
-        }
-      }
-      let bestRing = 0;
-      let bestEdge = 0;
-      let bestD = Infinity;
-      rings.forEach((ring, r) => {
-        for (let i = 0; i < ring.length; i++) {
-          const d = segmentDistance([p.x, p.y], ring[i], ring[(i + 1) % ring.length]);
-          if (d < bestD) [bestD, bestRing, bestEdge] = [d, r, i];
-        }
-      });
-      rings[bestRing].splice(bestEdge + 1, 0, at);
-    });
-    // Back to image pixels; outer outlines clockwise in image space, like a drawn outline.
-    const imageRings = rings.map((ring, i) => {
-      const r = ring.map((p) => Object.assign([p[0] - pad, p[1] - pad], p.locked !== undefined ? { locked: p.locked } : {}));
-      if (!smoothed[i].hole && signedArea(r) < 0) r.reverse();
-      return r;
-    });
-    const area = ks.reduce((s, k) => s + sizes[k], 0);
-    const lockedInside = lockedHere.filter((k) => !locked[k].outline).map((k) => Object.assign([locked[k].x - pad, locked[k].y - pad], { locked: k }));
-    const step = (DENSITY[o.interior] ?? 0) ? Math.sqrt(area / DENSITY[o.interior]) : 0;
-    const interior = interiorPoints(imageRings, area, DENSITY[o.interior] ?? 0).filter((p) => lockedInside.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > step * 0.45));
-    const points = [...imageRings.flat(), ...lockedInside, ...interior];
-    const hull = imageRings[0].length;
-    const ringIndices = [];
-    let at = 0;
-    for (const r of imageRings) {
-      ringIndices.push(r.map((_, i) => at + i));
-      at += r.length;
-    }
-    let triangles;
-    let edges = null;
-    let all = points;
-    if (imageRings.length > 1 || o.minAngle > 0) {
-      const tr = triangulateRings(points, ringIndices, { minAngle: o.minAngle, maxExtra: Math.max(16, points.length) });
-      all = tr.points;
-      triangles = tr.triangles;
-      if (imageRings.length > 1) edges = ringEdges(ringIndices);
-    } else {
-      triangles = triangulateMesh(points, hull);
-    }
-    const lockedIndex = {};
-    points.forEach((p, i) => {
-      if (p.locked !== undefined) lockedIndex[p.locked] = i;
-    });
-    const plain = all.map((p) => [p[0], p[1]]);
-    return { points: plain, hull, uvs: plain.flatMap(([x, y]) => [x / W, y / H]), triangles, edges, locked: lockedIndex, islands: count, area, outlines: imageRings.length, shapes: ks.length };
+    return buildRings(raw, lockedHere, locked, o, W, H, pad, count, ks.length, ks.reduce((s, k) => s + sizes[k], 0));
   };
 
   const all = locked.map((_, k) => k);
@@ -157,6 +78,101 @@ export function generateMesh(alpha, options = {}) {
   const meshes = shapes.map((k) => build([k], all.filter((i) => owner[i] === k))).filter(Boolean);
   if (!meshes.length) return null;
   return { ...meshes[0], meshes };
+}
+
+/** A simple filled vector contour in image pixels. Keep fractional coordinates through triangulation. */
+export function generateOutlineMesh(outline, width, height, options = {}) {
+  const o = { ...MESH_DEFAULTS, ...options };
+  if (outline.length < 3 || o.expand < 0) return null;
+  let ring = outline.slice();
+  if (signedArea(ring) < 0) ring.reverse();
+  if (o.expand) ring = contain(ring, ring.map((_, i) => i), o.expand);
+  const area = signedArea(ring);
+  if (!(area > 0)) return null;
+  const locked = o.locked ?? [];
+  return buildRings([{ ring, hole: false }], locked.map((_, i) => i), locked, o, width, height, 0, 1, 1, area);
+}
+
+function buildRings(raw, lockedHere, locked, o, W, H, pad, count, shapes, area) {
+  const outlines = raw.filter((r) => r.ring.length >= 3);
+  if (!outlines.length) return null;
+  const smoothed = outlines.map(({ ring, hole }) => {
+    // Smoothing rounds off pixel steps only: on a 1 px resampling, a pass moves points by under
+    // a pixel, so corners stay where they are (on the corners-only ring it would cut them off).
+    let r = o.smoothing > 0 ? resample(ring, 1) : ring;
+    for (let s = 0; s < o.smoothing; s++) r = smooth(r);
+    return { ring: r, hole };
+  });
+  // Share the outline points by length (at least 3 per outline).
+  const total = Math.max(3, Math.round(o.points));
+  const lengths = smoothed.map(({ ring }) => perimeter(ring));
+  const sum = lengths.reduce((a, b) => a + b, 0) || 1;
+  const budget = lengths.map((l) => Math.max(3, Math.round((total * l) / sum)));
+  if (smoothed.length === 1) budget[0] = total;
+  const rings = smoothed.map(({ ring }, i) => {
+    const target = budget[i];
+    // Fewer points than the outline has: simplify, then push edges out so the art stays inside.
+    return ring.length > target ? contain(ring, simplify(ring, target)) : refine(ring, target);
+  });
+  // Locked outline vertices join the nearest outline edge; locked interior ones stay inside.
+  lockedHere.forEach((k) => {
+    const p = locked[k];
+    if (!p.outline) return;
+    const at = Object.assign([p.x, p.y], { locked: k });
+    // A generated point (not a locked one) within a pixel is replaced: the same settings
+    // usually put one exactly there, and two points in one place break the triangles.
+    for (const ring of rings) {
+      const i = ring.findIndex((q) => q.locked === undefined && Math.hypot(q[0] - p.x, q[1] - p.y) < 1);
+      if (i >= 0) {
+        ring[i] = at;
+        return;
+      }
+    }
+    let bestRing = 0;
+    let bestEdge = 0;
+    let bestD = Infinity;
+    rings.forEach((ring, r) => {
+      for (let i = 0; i < ring.length; i++) {
+        const d = segmentDistance([p.x, p.y], ring[i], ring[(i + 1) % ring.length]);
+        if (d < bestD) [bestD, bestRing, bestEdge] = [d, r, i];
+      }
+    });
+    rings[bestRing].splice(bestEdge + 1, 0, at);
+  });
+  // Back to image pixels; outer outlines clockwise in image space, like a drawn outline.
+  const imageRings = rings.map((ring, i) => {
+    const r = ring.map((p) => Object.assign([p[0] - pad, p[1] - pad], p.locked !== undefined ? { locked: p.locked } : {}));
+    if (!smoothed[i].hole && signedArea(r) < 0) r.reverse();
+    return r;
+  });
+  const lockedInside = lockedHere.filter((k) => !locked[k].outline).map((k) => Object.assign([locked[k].x - pad, locked[k].y - pad], { locked: k }));
+  const step = (DENSITY[o.interior] ?? 0) ? Math.sqrt(area / DENSITY[o.interior]) : 0;
+  const interior = interiorPoints(imageRings, area, DENSITY[o.interior] ?? 0).filter((p) => lockedInside.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > step * 0.45));
+  const points = [...imageRings.flat(), ...lockedInside, ...interior];
+  const hull = imageRings[0].length;
+  const ringIndices = [];
+  let at = 0;
+  for (const r of imageRings) {
+    ringIndices.push(r.map((_, i) => at + i));
+    at += r.length;
+  }
+  let triangles;
+  let edges = null;
+  let all = points;
+  if (imageRings.length > 1 || o.minAngle > 0) {
+    const tr = triangulateRings(points, ringIndices, { minAngle: o.minAngle, maxExtra: Math.max(16, points.length) });
+    all = tr.points;
+    triangles = tr.triangles;
+    if (imageRings.length > 1) edges = ringEdges(ringIndices);
+  } else {
+    triangles = triangulateMesh(points, hull);
+  }
+  const lockedIndex = {};
+  points.forEach((p, i) => {
+    if (p.locked !== undefined) lockedIndex[p.locked] = i;
+  });
+  const plain = all.map((p) => [p[0], p[1]]);
+  return { points: plain, hull, uvs: plain.flatMap(([x, y]) => [x / W, y / H]), triangles, edges, locked: lockedIndex, islands: count, area, outlines: imageRings.length, shapes };
 }
 
 /** Distance from (x, y) to the nearest pixel of component `k` (grid pixels; 0 inside). */
@@ -385,7 +401,7 @@ function simplify(ring, target) {
  * outline points it skipped, and corners where neighbouring moved edges meet. The outline runs
  * clockwise on screen, so outward is the left of each edge.
  */
-function contain(outline, kept) {
+function contain(outline, kept, expand = 0) {
   const n = kept.length;
   const N = outline.length;
   const lines = [];
@@ -399,6 +415,7 @@ function contain(outline, kept) {
     const ny = -(b[0] - a[0]) / len;
     let dev = 0;
     for (let i = ia; i !== ib; i = (i + 1) % N) dev = Math.max(dev, (outline[i][0] - a[0]) * nx + (outline[i][1] - a[1]) * ny);
+    dev += expand;
     lines.push({ a: [a[0] + nx * dev, a[1] + ny * dev], d: [b[0] - a[0], b[1] - a[1]], dev });
   }
   return kept.map((idx, k) => {

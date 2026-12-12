@@ -4,7 +4,8 @@
 // in the slot bone's space (unweighted) or each bone's space (weighted).
 
 import { edgeRings, fitAffine, paintWeights, uvAt, weightsAt } from '../core/meshgeom.js';
-import { generateMesh } from '../core/meshgen.js';
+import { vectorOutline } from './vectorpaper.js';
+import { generateMesh, generateOutlineMesh } from '../core/meshgen.js';
 import { makeSlot } from '../core/model.js';
 import { setKey } from '../core/animation.js';
 import { FPS, Mode } from './app.js';
@@ -80,7 +81,10 @@ export function generateFromImage(app, slot, att, options, made = []) {
   const outlineVerts = new Set([...Array(state.hull).keys(), ...edgeRings(state.edges, state.points.length).flat()]);
   const lockedIds = [...meshLocks(doc, slot, att.name)].filter((i) => i < state.points.length);
   const locked = lockedIds.map((i) => ({ x: state.uvs[i][0] * W, y: state.uvs[i][1] * H, outline: outlineVerts.has(i) }));
-  const gen = generateMesh(alpha, { ...options, locked });
+  const source = doc.images.find((img) => img.name === image)?.vector;
+  const ring = source && vectorOutline(source, W, H, options?.threshold);
+  const settings = { ...options, locked };
+  const gen = (ring ? generateOutlineMesh(ring, W, H, settings) : null) ?? generateMesh(alpha, settings);
   if (!gen) return null;
   const toWorld = fitAffine(state.uvs, state.points);
   const weightsFor = (p) => {
