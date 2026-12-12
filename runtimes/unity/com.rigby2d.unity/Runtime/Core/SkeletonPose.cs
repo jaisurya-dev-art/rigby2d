@@ -39,7 +39,7 @@ namespace Rigby2D
     }
 
     /// <summary>A mutable pose for one skeleton instance.</summary>
-    public sealed class SkeletonPose
+    public sealed partial class SkeletonPose
     {
         const double Epsilon = 1e-5;
 
@@ -284,65 +284,71 @@ namespace Rigby2D
         void ApplyAnimation(SkeletonAnimation anim, double time, double alpha, bool add = false)
         {
             bool hold = alpha >= 0.5;
-            // Key times and channel lists remain publicly mutable. Use the original
-            // binary-search probe order even for unordered times: a cached cursor can
-            // select a different segment after an edit. Do not silently sort the keys.
-            // Paired channels still share a search and any component-independent easing.
-            foreach (var t in anim.Bones)
+            // The default path still reads the original mutable lists. Only an
+            // explicitly attached snapshot can bypass bone evaluation.
+            var compiledState = compiled;
+            if (compiledState == null || !TryApplyCompiledBones(compiledState, anim, time, alpha, add, hold))
             {
-                if (t.Bone < 0 || t.Bone >= sk.Bones.Count) continue;
-                var setup = sk.Bones[t.Bone].Setup;
-                var target = intoApplied ? Applied : Local;
-                var l = target[t.Bone];
-                if (add)
+                // Key times and channel lists remain publicly mutable. Use the original
+                // binary-search probe order even for unordered times: a cached cursor can
+                // select a different segment after an edit. Do not silently sort the keys.
+                // Paired channels still share a search and any component-independent easing.
+                foreach (var t in anim.Bones)
                 {
-                    AddBoneKeys(t.Channels, setup, ref l, time, alpha);
-                    target[t.Bone] = l;
+                    if (t.Bone < 0 || t.Bone >= sk.Bones.Count) continue;
+                    var setup = sk.Bones[t.Bone].Setup;
+                    var target = intoApplied ? Applied : Local;
+                    var l = target[t.Bone];
+                    if (add)
+                    {
+                        AddBoneKeys(t.Channels, setup, ref l, time, alpha);
+                        target[t.Bone] = l;
+                        if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time, sk.Bones[t.Bone].Inherit);
+                        continue;
+                    }
+                    double x = l.X, y = l.Y, rotation = l.Rotation, sx = l.ScaleX, sy = l.ScaleY, hx = l.ShearX, hy = l.ShearY;
+                    var c = t.Channels;
+                    if (c[Channel.Rotate].Count > 0) rotation = setup.Rotation + SampleComponent(c[Channel.Rotate], time, 0, 0.0);
+                    if (c[Channel.Translate].Count > 0)
+                    {
+                        SamplePair(c[Channel.Translate], time, 0.0, out double tx, out double ty);
+                        x = setup.X + tx;
+                        y = setup.Y + ty;
+                    }
+                    if (c[Channel.TranslateX].Count > 0) x = setup.X + SampleComponent(c[Channel.TranslateX], time, 0, 0.0);
+                    if (c[Channel.TranslateY].Count > 0) y = setup.Y + SampleComponent(c[Channel.TranslateY], time, 0, 0.0);
+                    if (c[Channel.Scale].Count > 0)
+                    {
+                        SamplePair(c[Channel.Scale], time, 1.0, out double fx, out double fy);
+                        sx = setup.ScaleX * fx;
+                        sy = setup.ScaleY * fy;
+                    }
+                    if (c[Channel.ScaleX].Count > 0) sx = setup.ScaleX * SampleComponent(c[Channel.ScaleX], time, 0, 1.0);
+                    if (c[Channel.ScaleY].Count > 0) sy = setup.ScaleY * SampleComponent(c[Channel.ScaleY], time, 0, 1.0);
+                    if (c[Channel.Shear].Count > 0)
+                    {
+                        SamplePair(c[Channel.Shear], time, 0.0, out double gx, out double gy);
+                        hx = setup.ShearX + gx;
+                        hy = setup.ShearY + gy;
+                    }
+                    if (c[Channel.ShearX].Count > 0) hx = setup.ShearX + SampleComponent(c[Channel.ShearX], time, 0, 0.0);
+                    if (c[Channel.ShearY].Count > 0) hy = setup.ShearY + SampleComponent(c[Channel.ShearY], time, 0, 0.0);
                     if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time, sk.Bones[t.Bone].Inherit);
-                    continue;
-                }
-                double x = l.X, y = l.Y, rotation = l.Rotation, sx = l.ScaleX, sy = l.ScaleY, hx = l.ShearX, hy = l.ShearY;
-                var c = t.Channels;
-                if (c[Channel.Rotate].Count > 0) rotation = setup.Rotation + SampleComponent(c[Channel.Rotate], time, 0, 0.0);
-                if (c[Channel.Translate].Count > 0)
-                {
-                    SamplePair(c[Channel.Translate], time, 0.0, out double tx, out double ty);
-                    x = setup.X + tx;
-                    y = setup.Y + ty;
-                }
-                if (c[Channel.TranslateX].Count > 0) x = setup.X + SampleComponent(c[Channel.TranslateX], time, 0, 0.0);
-                if (c[Channel.TranslateY].Count > 0) y = setup.Y + SampleComponent(c[Channel.TranslateY], time, 0, 0.0);
-                if (c[Channel.Scale].Count > 0)
-                {
-                    SamplePair(c[Channel.Scale], time, 1.0, out double fx, out double fy);
-                    sx = setup.ScaleX * fx;
-                    sy = setup.ScaleY * fy;
-                }
-                if (c[Channel.ScaleX].Count > 0) sx = setup.ScaleX * SampleComponent(c[Channel.ScaleX], time, 0, 1.0);
-                if (c[Channel.ScaleY].Count > 0) sy = setup.ScaleY * SampleComponent(c[Channel.ScaleY], time, 0, 1.0);
-                if (c[Channel.Shear].Count > 0)
-                {
-                    SamplePair(c[Channel.Shear], time, 0.0, out double gx, out double gy);
-                    hx = setup.ShearX + gx;
-                    hy = setup.ShearY + gy;
-                }
-                if (c[Channel.ShearX].Count > 0) hx = setup.ShearX + SampleComponent(c[Channel.ShearX], time, 0, 0.0);
-                if (c[Channel.ShearY].Count > 0) hy = setup.ShearY + SampleComponent(c[Channel.ShearY], time, 0, 0.0);
-                if (hold && t.Inherit.Count > 0) Inherit[t.Bone] = SampleDiscrete(t.Inherit, time, sk.Bones[t.Bone].Inherit);
-                if (alpha >= 1.0)
-                {
-                    target[t.Bone] = new Transform2(x, y, rotation, sx, sy, hx, hy);
-                }
-                else
-                {
-                    l.X = MathUtil.Lerp(l.X, x, alpha);
-                    l.Y = MathUtil.Lerp(l.Y, y, alpha);
-                    l.Rotation = MathUtil.Lerp(l.Rotation, rotation, alpha);
-                    l.ScaleX = MathUtil.Lerp(l.ScaleX, sx, alpha);
-                    l.ScaleY = MathUtil.Lerp(l.ScaleY, sy, alpha);
-                    l.ShearX = MathUtil.Lerp(l.ShearX, hx, alpha);
-                    l.ShearY = MathUtil.Lerp(l.ShearY, hy, alpha);
-                    target[t.Bone] = l;
+                    if (alpha >= 1.0)
+                    {
+                        target[t.Bone] = new Transform2(x, y, rotation, sx, sy, hx, hy);
+                    }
+                    else
+                    {
+                        l.X = MathUtil.Lerp(l.X, x, alpha);
+                        l.Y = MathUtil.Lerp(l.Y, y, alpha);
+                        l.Rotation = MathUtil.Lerp(l.Rotation, rotation, alpha);
+                        l.ScaleX = MathUtil.Lerp(l.ScaleX, sx, alpha);
+                        l.ScaleY = MathUtil.Lerp(l.ScaleY, sy, alpha);
+                        l.ShearX = MathUtil.Lerp(l.ShearX, hx, alpha);
+                        l.ShearY = MathUtil.Lerp(l.ShearY, hy, alpha);
+                        target[t.Bone] = l;
+                    }
                 }
             }
             foreach (var t in anim.Slots)

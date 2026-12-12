@@ -226,8 +226,9 @@ static class Program
             if (mode == "all" || mode == "attachment-world") AttachmentWorldCompatibility();
             if (mode == "all" || mode == "hierarchy") Reparenting();
             if (mode == "all" || mode == "keys") KeyEdits();
-            if (checks == 0) throw new ArgumentException("Unknown regression test group.");
-            Console.WriteLine($"PASS: {checks} mutable-data regression checks");
+            if (mode == "all" || mode == "compiled-bones") CompiledBonesTests.Run();
+            if (checks == 0 && mode != "compiled-bones") throw new ArgumentException("Unknown regression test group.");
+            if (checks != 0) Console.WriteLine($"PASS: {checks} mutable-data regression checks");
             return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

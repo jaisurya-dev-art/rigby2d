@@ -53,6 +53,53 @@ Run the focused regression tests with the .NET 8 SDK or later:
 dotnet run -c Release --project runtimes/csharp/Rigby2D.Core.Tests
 ```
 
+## Optional compiled bone animations
+
+Normal evaluation remains the default. It reads the public, mutable timeline lists, which
+is useful for editors and callers that create or edit animation keys at runtime.
+
+For loaded assets whose bone timelines remain unchanged during playback, capture a plan
+once and share it across independent poses:
+
+```csharp
+var data = Skeletons.Load(File.ReadAllBytes("hero.skel"));
+var plan = new CompiledBoneAnimations(data);
+var a = new SkeletonPose(data);
+var b = new SkeletonPose(data);
+a.SetCompiledBones(plan);
+b.SetCompiledBones(plan);
+// Evaluate animations, tracks and constraints as usual.
+```
+
+The plan captures numeric bone channels and discrete inheritance keys, including their
+order, values and curve points. It prepares the active channels and interpolation operands
+and shares identical key-time sequences where profitable. Evaluation still uses the
+reference double-precision interpolation and curves at arbitrary times, not sampled
+frames or approximated curves. Each pose owns its search cursors and scratch windows;
+independent poses can share the immutable plan. No additional cursor buffers are allocated
+for a pose that never attaches a plan.
+
+Setup transforms, slots, skins, deform, events, duration and other constraint timelines
+remain live. Editing a captured bone timeline requires explicitly creating a replacement
+plan and attaching it to each affected pose. Newly added animation objects use the
+mutable evaluator until captured. A plan must belong to the same SkeletonData object as
+the pose. Call `SetCompiledBones(null)` to return to live evaluation. Capture and change
+plans between pose operations, not while mutating source data concurrently. Malformed
+keys can be rejected during capture rather than when first sampled.
+
+Compilation costs time and memory at load time; the benefit depends on the number and
+shape of the active channels. Long synchronized time sequences are a particularly useful
+case. Benchmark representative assets before opting in. The file formats, playback API
+and editor workflow are unchanged. `NumericPayloadBytes` is an estimate of numeric
+payload only, not the retained size of the managed object graph.
+
+The focused differential tests include shared plans, mixing, additive application,
+seeks, key edits, recapture, detachment, independent workers and steady-state allocations:
+
+```bash
+dotnet run -c Release --project runtimes/csharp/Rigby2D.Core.Tests -- compiled-bones
+```
+
 ## Engine layers
 
 Rendering lives in a layer per engine on top of this library. The FNA layer
