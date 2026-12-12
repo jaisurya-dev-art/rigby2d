@@ -18,6 +18,7 @@ import { renameOnionBone } from './onion.js';
 import { copyPose, duplicateBranch, pastePose } from './rigops.js';
 import { setBoneSetupOnly } from './setupmove.js';
 import { newSlot } from './slotops.js';
+import { createGroup, deleteGroup, groupOf, pruneGroups, uniqueGroupName } from './slotgroups.js';
 
 /** Makes sure an animation exists and is selected, creating one if needed. Returns its index. */
 export function ensureAnimation(app) {
@@ -239,6 +240,7 @@ export function deleteSelection(app) {
     app.doc.removeSlot(s);
   }
   dropUnusedImages(app.doc, before);
+  pruneGroups(app.doc);
   app.deselect();
 }
 
@@ -350,6 +352,36 @@ export function renameSlot(app, slot, name) {
   s.name = name;
   app.changed();
   return true;
+}
+
+/**
+ * Groups slots (indices) into a new folder in the Draw order list, gathered together in the draw
+ * order (`slots` defaults to the selected slot). Returns the group, or null with no slot.
+ */
+export function groupSlots(app, slots = [selSlot(app.sel)].filter((i) => i !== null)) {
+  if (!slots.length) {
+    app.setStatus(statusMessage('Select a slot to group (Ctrl+click adds more in the Draw order list)'));
+    return null;
+  }
+  const keep = app.doc.slots[selSlot(app.sel) ?? slots[0]];
+  const group = createGroup(app.doc, slots, uniqueGroupName(app.doc, t('Group')));
+  if (keep) app.select({ slot: app.doc.slots.indexOf(keep) });
+  app.setStatus(statusMessage('Grouped {count} slot(s) as {name}', { count: slots.length, name: group.name }));
+  app.changed();
+  return group;
+}
+
+/** Removes the selected slot's group (its slots stay where they are). */
+export function ungroupSelection(app) {
+  const slot = selSlot(app.sel);
+  const group = slot === null ? null : groupOf(app.doc, slot);
+  if (!group) {
+    app.setStatus(statusMessage('The selected slot is in no group'));
+    return;
+  }
+  deleteGroup(app.doc, group);
+  app.setStatus(statusMessage('Ungrouped {name}', { name: group.name }));
+  app.changed();
 }
 
 export { selectRelated } from './selection.js';

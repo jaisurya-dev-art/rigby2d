@@ -41,6 +41,8 @@ export const ACTIONS = [
   ['select.branch', tn('Select the whole branch')],
   ['edit.duplicate', tn('Duplicate the selected bone with its branch')],
   ['edit.addSlot', tn('Add an empty slot (for a clipping mask, bounding box, point or path)')],
+  ['edit.group', tn('Group the selected slots into a folder')],
+  ['edit.ungroup', tn('Ungroup the selected slot\'s folder')],
   ['edit.mirrorDuplicate', tn('Mirror the selected bone to the other side')],
   ['pose.copy', tn('Copy pose')],
   ['pose.paste', tn('Paste pose')],
@@ -99,6 +101,8 @@ const COMMON = {
   'view.bones': ['ctrl+shift+b'],
   'play.mode': ['f5'],
   'edit.addSlot': ['shift+n'],
+  'edit.group': ['ctrl+g'],
+  'edit.ungroup': ['ctrl+shift+g'],
   'machine.inputs': ['t'],
   'machine.inspector': ['n'],
 };

@@ -152,6 +152,7 @@ export function renameSlotRefs(sk, from, to) {
   renameFilmSlot(sk, from, to);
   renameMachineRefs(sk, 'slot', from, to);
   for (const set of [sk.hidden, sk.locked]) if (set) set.slots = set.slots.map((n) => (n === from ? to : n));
+  for (const g of sk.slotGroups ?? []) g.slots = g.slots.map((n) => (n === from ? to : n));
   // Attachment keys kept per slot name (image sequence keys).
   for (const a of sk.animations) {
     for (const slots of Object.values(a.extra?.attachments ?? {})) {

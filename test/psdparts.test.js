@@ -80,3 +80,9 @@ test('a layer that appears part way through is hidden before', () => {
   const parts = psdParts(layers, { duration: 0.1, fps: 30 });
   assert.deepEqual(parts.slots[0].shown, [-1, 0, 0]);
 });
+
+test('a part keeps its PSD group for the Draw order folders, unless it took the group name', () => {
+  const layers = [layer('Arm_00000', 'Arm', frame(0)), layer('Arm_00001', 'Arm', frame(1)), layer('Eye', 'Face', null), layer('Mouth', 'Face', null)];
+  const { slots } = psdParts(layers, { duration: 2 / 30, fps: 30 });
+  assert.deepEqual(slots.map((s) => [s.name, s.group]), [['Arm', null], ['Eye', 'Face'], ['Mouth', 'Face']]);
+});

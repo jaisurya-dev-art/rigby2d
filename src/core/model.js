@@ -141,6 +141,8 @@ export class Skeleton {
     /** Editor view state: bones and slots (by name) hidden in the viewport or locked against viewport picking. Work files only. */
     this.hidden = { bones: [], slots: [] };
     this.locked = { bones: [], slots: [] };
+    /** Slot groups (editor/slotgroups.js): folders in the Draw order list, [{ name, slots: [slot names] }]. Work files only. */
+    this.slotGroups = [];
     /**
      * 2.5D turns (editor/turn.js): { name, bone, angle, bulge, reach, center, top, radius, parts:
      * [{ slot, attachment, depth }], control, animation, constraint }. The skeleton data they build
@@ -785,6 +787,7 @@ function readSkeleton(o) {
   sk.meshLocks = readMeshLocks(o.meshLocks);
   sk.hidden = readNameSets(o.hidden);
   sk.locked = readNameSets(o.locked);
+  sk.slotGroups = readSlotGroups(o.slotGroups);
   sk.warps = Array.isArray(o.warps) ? o.warps.filter((w) => w && typeof w.name === 'string' && w.rect && Number.isInteger(w.cols) && Number.isInteger(w.rows)) : [];
   sk.warpBase = o.warpBase && typeof o.warpBase === 'object' && !Array.isArray(o.warpBase) ? o.warpBase : {};
   sk.turns = Array.isArray(o.turns) ? o.turns.filter((x) => x && typeof x.name === 'string' && typeof x.bone === 'string' && Array.isArray(x.parts)) : [];
@@ -805,6 +808,19 @@ function readSkeleton(o) {
 }
 
 /** Locked mesh vertices: non-empty lists of distinct vertex indices, by 'slot/attachment'. */
+/** Slot groups as stored in a work file: [{ name, slots }] with unique, non-empty names. */
+function readSlotGroups(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const g of list) {
+    if (!g || typeof g.name !== 'string' || !g.name || seen.has(g.name) || !Array.isArray(g.slots)) continue;
+    seen.add(g.name);
+    out.push({ name: g.name, slots: [...new Set(g.slots.filter((n) => typeof n === 'string'))] });
+  }
+  return out;
+}
+
 /** Bone and slot names ({ bones, slots }), as the editor's hidden and locked sets are stored. */
 function readNameSets(o) {
   const names = (list) => (Array.isArray(list) ? [...new Set(list.filter((n) => typeof n === 'string'))] : []);
@@ -933,6 +949,7 @@ function writeSkeleton(sk) {
   if (Object.keys(sk.meshLocks).length) out.meshLocks = raw(sk.meshLocks);
   if (sk.hidden.bones.length || sk.hidden.slots.length) out.hidden = raw(sk.hidden);
   if (sk.locked.bones.length || sk.locked.slots.length) out.locked = raw(sk.locked);
+  if (sk.slotGroups.length) out.slotGroups = raw(sk.slotGroups);
   if (sk.turns.length) out.turns = raw(sk.turns);
   if (sk.warps.length) out.warps = raw(sk.warps);
   if (Object.keys(sk.warpBase).length) out.warpBase = raw(sk.warpBase);

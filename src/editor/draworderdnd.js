@@ -5,6 +5,7 @@
 
 import { h, widgetState } from './widgets.js';
 import { t } from './i18n.js';
+import { groupOf, groupSlots, placeSlots, ungroupSlots } from './slotgroups.js';
 
 const THUMB = 52; // preview thumbnail size, px
 const START = 4; // pointer travel before a click turns into a drag, px
@@ -23,10 +24,11 @@ let drag = null; // the active gesture, or null when idle
 
 /**
  * Wires pointer-drag reordering onto a slot row in the Draw order list.
- * `handle` is the slot row element, `from` its draw-order index, `n` the slot count.
+ * `handle` is the slot row element, `from` its draw-order index, `n` the slot count. A group's
+ * folder row passes `group` (and its frontmost slot as `from`): the whole group moves.
  * The row keeps its own `onclick` for selection: a press that does not travel stays a click.
  */
-export function dragOrderRow(app, handle, from, n) {
+export function dragOrderRow(app, handle, from, n, group = null) {
   // A detached panel has no image pixels until it asks for them: warm this slot's image now so its
   // thumbnail is ready for the first drag (a no-op in the editor window, where images are loaded).
   const setup = app.doc.slots[from]?.attachment;
@@ -35,7 +37,7 @@ export function dragOrderRow(app, handle, from, n) {
 
   handle.addEventListener('pointerdown', (e) => {
     if (drag || e.button !== 0 || n < 2) return;
-    drag = { app, from, n, handle, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, started: false };
+    drag = { app, from, n, group, handle, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, started: false };
     handle.setPointerCapture(e.pointerId);
   });
   handle.addEventListener('pointermove', onMove);
@@ -62,11 +64,22 @@ function onUp(e) {
     /* capture may already be gone */
   }
   if (d.started) {
-    const { to } = computeDrop(d, e.clientY);
+    const drop = computeDrop(d, e.clientY);
     cleanup(d);
-    if (to !== d.from) {
-      d.app.doc.moveSlot(d.from, to);
-      d.app.select({ slot: to });
+    const doc = d.app.doc;
+    const before = doc.slots.map((s) => s.name).join('\n') + JSON.stringify(doc.slotGroups);
+    const name = doc.slots[d.from].name;
+    if (!d.group) {
+      // Dropped among a group's slots: it joins that group; anywhere else: it leaves its group.
+      const join = drop.join ? doc.slotGroups.find((g) => g.name === drop.join) : null;
+      if (groupOf(doc, d.from) !== join) {
+        ungroupSlots(doc, [d.from]);
+        join?.slots.push(name);
+      }
+    }
+    placeSlots(doc, d.moving, drop.below);
+    if (doc.slots.map((s) => s.name).join('\n') + JSON.stringify(doc.slotGroups) !== before) {
+      d.app.select({ slot: doc.slotIndex(name) });
     } else {
       d.app.changed(); // nothing moved: just rebuild the frozen panel
     }
@@ -89,6 +102,9 @@ function startDrag(d) {
   widgetState.dragging = true; // freeze the panel rebuild for the whole gesture
   d.list = d.handle.closest('.order-list');
   d.rows = [...d.list.querySelectorAll('.order-row')]; // visual order, top (front) to bottom (back)
+  const doc = d.app.doc;
+  const g = d.group ? doc.slotGroups.find((x) => x.name === d.group) : null;
+  d.moving = g ? groupSlots(doc, g) : [d.from];
   d.handle.closest('.order-row').classList.add('dragging');
   const body = d.handle.ownerDocument.body;
   d.line = h('div', { class: 'order-dropline' });
@@ -97,13 +113,15 @@ function startDrag(d) {
 }
 
 /**
- * Maps the pointer to an insertion gap and the resulting neighbours.
- * Rows are top (front) to bottom (back); the dragged row is excluded from the neighbour list
- * so it can never appear as its own neighbour. `to` is the index to pass to moveSlot.
+ * Maps the pointer to an insertion gap and the resulting neighbours. Rows are top (front) to bottom
+ * (back): slot rows (data-slot, data-member when in a group) and group folder rows (data-group).
+ * The rows being moved are left out, so they never appear as their own neighbours. Returns `above`
+ * and `below` (the slots drawn just in front of and behind the drop, or null), and `join`, the
+ * group whose slots the drop lands among.
  */
 function computeDrop(d, y) {
   const rows = d.rows;
-  const n = d.n;
+  const doc = d.app.doc;
   let gf = rows.length; // full gap: below everything by default
   for (let k = 0; k < rows.length; k++) {
     const r = rows[k].getBoundingClientRect();
@@ -112,13 +130,25 @@ function computeDrop(d, y) {
       break;
     }
   }
-  const dv = rows.findIndex((el) => +el.dataset.slot === d.from); // dragged row's visual position
-  const gv = gf <= dv ? gf : gf - 1; // gap once the dragged row is taken out
-  const rest = rows.map((el) => +el.dataset.slot).filter((s) => s !== d.from);
-  const above = gv > 0 ? rest[gv - 1] : null; // ends up in front of the dropped slot
-  const below = gv < rest.length ? rest[gv] : null; // ends up behind it
-  const to = n - 1 - gv; // visual gap -> slot index (slots run back..front)
-  return { gf, above, below, to };
+  const moving = new Set(d.moving);
+  // Each row as the slots it stands for (a folder row: its group's slots), without the moving ones.
+  const entries = rows.map((el, k) => {
+    let slots;
+    if (el.dataset.group !== undefined) {
+      const g = doc.slotGroups.find((x) => x.name === el.dataset.group);
+      slots = el.dataset.group === d.group || !g ? [] : groupSlots(doc, g);
+    } else slots = [+el.dataset.slot];
+    slots = slots.filter((s) => !moving.has(s));
+    return { k, slots, member: el.dataset.member ?? null };
+  }).filter((e) => e.slots.length);
+  const rest = entries.filter((e) => e.k < gf);
+  const after = entries.filter((e) => e.k >= gf);
+  const aboveEntry = rest.length ? rest[rest.length - 1] : null;
+  const belowEntry = after.length ? after[0] : null;
+  const above = aboveEntry ? aboveEntry.slots[0] : null; // its backmost slot
+  const below = belowEntry ? belowEntry.slots[belowEntry.slots.length - 1] : null; // its frontmost
+  const join = belowEntry?.member ?? null;
+  return { gf, above, below, join };
 }
 
 function update(d, y) {

@@ -735,8 +735,17 @@ li {
 .order-row .row {
   flex: 1;
 }
-.order-row .row[title='Drag to reorder'] {
+.order-row .row {
   cursor: grab;
+}
+/* Slot groups: the folder row, and its slots indented under it with a guide line. */
+.order-row .row.group-row {
+  font-weight: 600;
+}
+.order-row .row.in-group {
+  margin-left: 12px;
+  border-left: 1px solid var(--border);
+  padding-left: 6px;
 }
 .order-row.dragging {
   opacity: 0.45;

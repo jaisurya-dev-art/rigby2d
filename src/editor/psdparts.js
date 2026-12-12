@@ -91,7 +91,9 @@ export function psdParts(layers, timeline = null, stem = 'animation') {
       if (!animated) return sequence ? Math.max(0, run.findIndex((l) => l.clip.start <= t + EPS && t < l.clip.end - EPS)) : 0;
       return run.findIndex((l) => !l.clip || (l.clip.start <= t + EPS && t < l.clip.end - EPS));
     });
-    return { name, hidden: run.every((l) => l.hidden), blend: first.blend, pictures: run.map((l) => l.picture), shown };
+    // The PSD group it sits in becomes a slot group (not when the part took the group's name).
+    const group = first.group && name !== first.group ? first.group : null;
+    return { name, group, hidden: run.every((l) => l.hidden), blend: first.blend, pictures: run.map((l) => l.picture), shown };
   });
   const animations = animated ? [{ name: stem, steps: times.map((time, frame) => ({ frame, time })), duration: Math.round(duration * 1e6) / 1e6, variant: null }] : [];
   return { slots, animations, frames };

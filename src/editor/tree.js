@@ -7,6 +7,7 @@ import { Mode, selBone, selSlot } from './app.js';
 import { CONSTRAINT_LABELS, PHYSICS_HINT, createConstraint, createTransform } from './constraintui.js';
 import { dragBoneRow, dragSlotRow, rootDropTarget } from './bonednd.js';
 import { dragOrderRow } from './draworderdnd.js';
+import { deleteGroup, groupOf, groupSlots, renameGroup, stepGroup, ungroupSlots } from './slotgroups.js';
 import { treeMatches } from './treefind.js';
 import * as edit from './edit.js';
 import { onionBonePanel, rgbCss } from './onionui.js';
@@ -26,6 +27,8 @@ let query = '';
 // Slots whose attachments are listed (by slot name). Slots start folded, showing only the visible
 // attachment on their row, so rigs with many images stay readable.
 const openSlots = new Set();
+/** Slots picked in the Draw order list with Ctrl or Shift+click, for grouping (by slot name). */
+const orderPicks = new Set();
 
 /** The app and the tree's root, so bone-hover updates reach the live DOM between rebuilds. */
 let treeApp = null;
@@ -190,6 +193,16 @@ export function slotMenu(app, slot, x, y) {
     { label: t('Rename…'), disabled: !setup, title: setup ? null : t('In Setup mode'), action: () => renameRow(app, t('Rename slot'), name, (n) => edit.renameSlot(app, slot, n)) },
     { label: t('Add clipping mask'), disabled: !setup, title: t('A mask drawn just behind this slot that clips only this slot. Shape it in the viewport'), action: () => edit.addSlot(app, { behind: slot, mask: true }) },
     { label: t('Add slot behind'), disabled: !setup, title: t('An empty slot on the same bone, drawn just behind this one'), action: () => edit.addSlot(app, { behind: slot }) },
+    'separator',
+    { label: t('Group'), title: t('Puts this slot (and the slots picked with Ctrl+click) in a new folder of the Draw order list'), action: () => {
+      const picks = pickedSlots(app);
+      edit.groupSlots(app, picks.includes(slot) ? picks : [slot]);
+      clearPickedSlots();
+    } },
+    groupOf(doc, slot) ? { label: t('Remove from group'), action: () => {
+      ungroupSlots(doc, [slot]);
+      app.changed();
+    } } : null,
     'separator',
     { label: isSlotHidden(doc, slot) ? t('Show') : t('Hide'), action: view('hidden') },
     { label: isSlotLocked(doc, slot) ? t('Unlock') : t('Lock'), action: view('locked') },
@@ -485,7 +498,8 @@ export function render(app, el) {
         }, false),
       );
       const tags = skinTags(doc, i, active);
-      const slotRow = skeletonRow(label('layers', slot.name), { tut: `slot:${slot.name}`, cls: `slot${slotHidden ? ' view-hidden' : ''}`, selected: selSlot(app.sel) === i, onclick: select({ slot: i }), extra: [tags, shown, ...slotToggles, slotTwisty] }, slotBranches);
+      const picked = orderPicks.size > 1 && orderPicks.has(slot.name);
+      const slotRow = skeletonRow(label('layers', slot.name), { tut: `slot:${slot.name}`, cls: `slot${slotHidden ? ' view-hidden' : ''}`, selected: selSlot(app.sel) === i || picked, onclick: (e) => pickSlot(app, i, e), extra: [tags, shown, ...slotToggles, slotTwisty] }, slotBranches);
       slotRow.dataset.slot = String(i);
       if (app.mode === Mode.Setup) dragSlotRow(app, slotRow, i);
       withMenu(app, slotRow, { slot: i }, slotMenu);
@@ -530,27 +544,9 @@ export function render(app, el) {
   const collapseAll = iconButton('chevrons-down-up', { size: 'sm', title: t('Collapse all bones'), onclick: foldAll(true) });
   const expandAll = iconButton('chevrons-up-down', { size: 'sm', title: t('Expand all bones'), onclick: foldAll(false) });
 
-  // Draw order: front of the list is drawn on top.
+  // Draw order: front of the list is drawn on top. Slot groups show as folders holding their slots.
+  const { orderList, groupButton } = drawOrderList(app, select);
   const n = doc.slots.length;
-  const move = (from, to) => () => {
-    doc.moveSlot(from, to);
-    app.select({ slot: to });
-  };
-  const order = [];
-  for (let i = n - 1; i >= 0; i--) {
-    const slotRow = row(label('layers', doc.slots[i].name), { selected: selSlot(app.sel) === i, onclick: select({ slot: i }), title: t('Drag to reorder') });
-    dragOrderRow(app, slotRow, i, n);
-    order.push(
-      h(
-        'div',
-        { class: 'order-row', 'data-slot': i },
-        iconButton('chevron-up', { size: 'sm', disabled: i + 1 >= n, onclick: move(i, i + 1), title: t('Draw in front') }),
-        iconButton('chevron-down', { size: 'sm', disabled: i === 0, onclick: move(i, i - 1), title: t('Draw behind') }),
-        slotRow,
-      ),
-    );
-  }
-  const orderList = h('div', { class: 'order-list' }, ...order);
 
   const animations = doc.animations.map((a, i) =>
     row(label('play', a.name, app.anim !== i), {
@@ -610,7 +606,7 @@ export function render(app, el) {
         ? section(app, 'scene', t('Scene'), doc.scene?.actors.length ?? 0, doc.scene?.actors.length ? sceneRows(app, row) : [h('div', { class: 'small weak pad' }, t('Characters acting together: + Actor adds one (File ▸ New ▸ Scene starts a stage with a camera).'))], addButton(t('Actor'), { title: t('Add a character to the scene'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); addActorMenu(app, r.left, r.bottom); } }))
         : null,
       rootDropTarget(section(app, 'skeleton', doc.name || t('Skeleton'), doc.bones.length, skeletonBody, [collapseAll, expandAll, addBone, addPoint, addSlot])),
-      section(app, 'draworder', t('Draw order'), n, orderList),
+      section(app, 'draworder', t('Draw order'), n, orderList, groupButton),
       // With the Rig panel open (rigpanel.js), skins, constraints and events are listed there instead.
       app.rigPanel ? null : skinsSection(app),
       app.rigPanel ? null : constraintsSection(app),
@@ -628,6 +624,172 @@ export function render(app, el) {
   treeRoot = el;
   app.onHoverChange = applyBoneHover;
   applyBoneHover(app.hoverBone);
+}
+
+// ---- draw order and slot groups -------------------------------------------------------------------
+
+/**
+ * The Draw order list, front first. A group shows as a folder row (fold, hide, lock, step, drag the
+ * whole group) with its slots indented under it. Ctrl+click picks more slots and Shift+click a run,
+ * for the Group button (Ctrl+G).
+ */
+function drawOrderList(app, select) {
+  const doc = app.doc;
+  const n = doc.slots.length;
+  const selected = selSlot(app.sel);
+  const names = new Set(doc.slots.map((s) => s.name));
+  for (const name of [...orderPicks]) if (!names.has(name)) orderPicks.delete(name);
+  if (selected === null) orderPicks.clear();
+  const move = (from, to) => () => {
+    doc.moveSlot(from, to);
+    // Stepping out past the end of its group takes a slot out of it.
+    const g = groupOf(doc, to);
+    if (g) {
+      const members = groupSlots(doc, g);
+      if (members[members.length - 1] - members[0] + 1 !== members.length) ungroupSlots(doc, [to]);
+    }
+    app.select({ slot: to });
+  };
+  const pick = (i) => (e) => pickSlot(app, i, e);
+  const slotRow = (i, member) => {
+    const name = doc.slots[i].name;
+    const picked = orderPicks.has(name) && orderPicks.size > 1;
+    const r = row(label('layers', name), { selected: selected === i || picked, cls: member ? 'in-group' : '', onclick: pick(i), title: t('Drag to reorder. Ctrl+click picks more slots to group') });
+    dragOrderRow(app, r, i, n);
+    withMenu(app, r, { slot: i }, slotMenu);
+    return h(
+      'div',
+      { class: 'order-row', 'data-slot': i, 'data-member': member ?? undefined },
+      iconButton('chevron-up', { size: 'sm', disabled: i + 1 >= n, onclick: move(i, i + 1), title: t('Draw in front') }),
+      iconButton('chevron-down', { size: 'sm', disabled: i === 0, onclick: move(i, i - 1), title: t('Draw behind') }),
+      r,
+    );
+  };
+  const folderRow = (g, members) => {
+    const key = `group:${g.name}`;
+    const open = !collapsed.has(key);
+    const all = (test) => members.every((i) => test(doc, i));
+    const hidden = all(isSlotHidden);
+    const toggles = ['hidden', 'locked'].map((kind) => {
+      const on = kind === 'hidden' ? hidden : all(isSlotLocked);
+      return viewToggle(kind, on, () => {
+        for (const i of members) if ((kind === 'hidden' ? isSlotHidden(doc, i) : isSlotLocked(doc, i)) === on) toggleSlot(doc, kind, i);
+        app.changed();
+      }, false);
+    });
+    const fold = (e) => {
+      e?.stopPropagation();
+      if (open) collapsed.add(key);
+      else collapsed.delete(key);
+      app.changed();
+    };
+    const r = row(label(open ? 'folder-open' : 'folder', g.name), {
+      cls: `group-row${hidden ? ' view-hidden' : ''}`,
+      onclick: fold,
+      title: t('Slot group: drag to move it with its slots, double-click to rename'),
+      extra: [...toggles, h('span', { class: 'twisty right', title: open ? t('Collapse') : t('Expand'), onclick: fold }, chevron(open, open ? null : members.length))],
+    });
+    dragOrderRow(app, r, members[members.length - 1], n, g.name);
+    const rename = () => renameRow(app, t('Rename group'), g.name, (name) => {
+      const was = `group:${g.name}`;
+      if (!renameGroup(doc, g, name)) return false;
+      if (collapsed.delete(was)) collapsed.add(`group:${g.name}`);
+      app.changed();
+      return true;
+    });
+    r.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button, .twisty')) return;
+      e.preventDefault();
+      rename();
+    });
+    r.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      popupMenu(e.clientX, e.clientY, [
+        { label: t('Rename…'), action: rename },
+        { label: t('Ungroup'), title: t('Removes the folder. Its slots stay where they are'), action: () => {
+          deleteGroup(doc, g);
+          app.changed();
+        } },
+        'separator',
+        { label: open ? t('Collapse') : t('Expand'), action: fold },
+      ]);
+    });
+    const step = (dir) => () => {
+      stepGroup(doc, g, dir);
+      app.changed();
+    };
+    return h(
+      'div',
+      { class: 'order-row', 'data-group': g.name },
+      iconButton('chevron-up', { size: 'sm', disabled: members[members.length - 1] + 1 >= n, onclick: step(1), title: t('Draw in front') }),
+      iconButton('chevron-down', { size: 'sm', disabled: members[0] === 0, onclick: step(-1), title: t('Draw behind') }),
+      r,
+    );
+  };
+  const order = [];
+  const shown = new Set();
+  for (let i = n - 1; i >= 0; i--) {
+    const g = groupOf(doc, i);
+    if (!g) {
+      order.push(slotRow(i, null));
+      continue;
+    }
+    if (shown.has(g)) continue;
+    shown.add(g);
+    const members = groupSlots(doc, g);
+    order.push(folderRow(g, members));
+    if (!collapsed.has(`group:${g.name}`)) for (let k = members.length - 1; k >= 0; k--) order.push(slotRow(members[k], g.name));
+  }
+  const picks = [...orderPicks].map((name) => doc.slotIndex(name)).filter((i) => i !== null);
+  const groupButton = iconButton('folder-plus', {
+    size: 'sm',
+    disabled: selected === null,
+    title: t('Group the selected slots into a folder (Ctrl+G). Ctrl+click picks more slots'),
+    onclick: () => {
+      edit.groupSlots(app, picks.length > 1 ? picks : undefined);
+      orderPicks.clear();
+    },
+  });
+  return { orderList: h('div', { class: 'order-list' }, ...order), groupButton };
+}
+
+/**
+ * A click on a slot row: selects it, or with Ctrl adds it to (removes it from) the picked slots,
+ * with Shift picks the run from the selected slot, for grouping.
+ */
+function pickSlot(app, i, e) {
+  const doc = app.doc;
+  const selected = selSlot(app.sel);
+  if (e.shiftKey && selected !== null) {
+    const [lo, hi] = [Math.min(selected, i), Math.max(selected, i)];
+    for (let k = lo; k <= hi; k++) orderPicks.add(doc.slots[k].name);
+    app.changed();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && selected !== null) {
+    orderPicks.add(doc.slots[selected].name);
+    const name = doc.slots[i].name;
+    if (orderPicks.has(name) && i !== selected) orderPicks.delete(name);
+    else orderPicks.add(name);
+    app.changed();
+    return;
+  }
+  orderPicks.clear();
+  app.select({ slot: i });
+}
+
+/** The slots picked in the Draw order list (indices), or the selected slot. */
+export function pickedSlots(app) {
+  const picks = [...orderPicks].map((name) => app.doc.slotIndex(name)).filter((i) => i !== null);
+  if (picks.length > 1) return picks;
+  const s = selSlot(app.sel);
+  return s === null ? [] : [s];
+}
+
+/** Forgets the Draw order picks (after grouping). */
+export function clearPickedSlots() {
+  orderPicks.clear();
 }
 
 // ---- skins, constraints and events ----------------------------------------------------------------

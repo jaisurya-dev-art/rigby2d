@@ -674,6 +674,13 @@ export async function importPsd(file, doc, images, info = {}) {
     addImage(doc, images, name, pic.canvas, { x: pic.x, y: pic.y });
     return name;
   });
+  // PSD groups become slot groups: folders in the Draw order list.
+  const { createGroup, uniqueGroupName } = await import('./slotgroups.js');
+  const first = doc.slots.length - parts.slots.length;
+  const byGroup = new Map();
+  parts.slots.forEach((part, k) => part.group && byGroup.set(part.group, [...(byGroup.get(part.group) ?? []), first + k]));
+  for (const [name, slots] of byGroup) createGroup(doc, slots, uniqueGroupName(doc, name));
+  info.groups = byGroup.size;
   info.frames = parts.frames;
   info.animations = result.animations;
   info.pixelScale = pixelArtScale(layers.map((l) => ({ ...rgbaOf(l.canvas), x: l.x, y: l.y })));
