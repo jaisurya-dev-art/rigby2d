@@ -106,6 +106,134 @@ namespace Rigby2D.Fna
             Draw(character.Mesh, character.Skeleton, world, world == Matrix.Identity);
         }
 
+        /// <summary>
+        /// Records a frozen CPU snapshot between Begin and End. The existing
+        /// batching and CPU/GPU world-transform policy still apply, so compatible
+        /// small instances can share draws. No pose evaluation or mesh build occurs.
+        /// </summary>
+        public void DrawFrozen(RigbyFrozenMesh mesh, Matrix world)
+        {
+            ThrowIfDisposed();
+            if (!begun) throw new InvalidOperationException("Draw was called outside Begin/End.");
+            if (mesh == null) throw new ArgumentNullException(nameof(mesh));
+            mesh.Record(batcher, SamplerOverride, BlendOverride, world, world == Matrix.Identity);
+        }
+
+        /// <summary>
+        /// Draws persistent geometry without a per-frame upload. Flushes preceding dynamic draws
+        /// before drawing in place, preserving transparent submission order. Unlike the CPU path,
+        /// this path does not merge separate instances into one draw: choose it explicitly.
+        /// VertexCount retains its existing meaning (vertices uploaded during the frame).
+        /// DrawCalls and TriangleCount include resident geometry. Atlas page, PMA and
+        /// sampler tables are read at draw time; keep their resources alive.
+        /// </summary>
+        public void DrawFrozenGpu(RigbyFrozenGpuMesh mesh, Matrix world)
+        {
+            ThrowIfDisposed();
+            if (!begun) throw new InvalidOperationException("Draw was called outside Begin/End.");
+            if (mesh == null) throw new ArgumentNullException(nameof(mesh));
+            mesh.Validate(device);
+            if (mesh.Draws.Length == 0) return;
+            // Do not reorder later dynamic geometry around this immediate draw.
+            Flush();
+            try
+            {
+                device.RasterizerState = RasterizerState;
+                device.DepthStencilState = DepthStencilState;
+                device.SetVertexBuffer(mesh.Vertices);
+                effect.WorldViewProjection = world == Matrix.Identity ? viewProjection : world * viewProjection;
+                var skeleton = mesh.Skeleton;
+                foreach (var draw in mesh.Draws)
+                {
+                    int page = draw.Page;
+                    if ((uint)page >= (uint)skeleton.Pages.Length || skeleton.Pages[page] == null) continue;
+                    device.Indices = draw.Wide ? mesh.Wide : mesh.Narrow;
+                    device.BlendState = BlendOverride ?? RigbyBatcher.BlendFor(draw.Blend);
+                    effect.Texture = skeleton.Pages[page];
+                    effect.PremultipliedAlpha = skeleton.PremultipliedAlpha[page];
+                    effect.CurrentTechnique.Passes[0].Apply();
+                    device.SamplerStates[0] = SamplerOverride ?? skeleton.Samplers[page];
+                    int primitives = draw.Count / 3;
+                    device.DrawIndexedPrimitives(PrimitiveType.TriangleList, draw.BaseVertex, 0, draw.NumVertices, draw.Start, primitives);
+                    DrawCalls++;
+                    TriangleCount += primitives;
+                }
+            }
+            finally
+            {
+                device.SetVertexBuffer(null);
+                device.Indices = null;
+            }
+        }
+
+        /// <summary>
+        /// Draws a baked static chunk as one ordered stream of persistent commands.
+        /// Each instance placement and its captured material state are already baked.
+        /// Global sampler/blend overrides may replace the captured states for this
+        /// call, but never reorder or merge the already recorded commands. The group
+        /// world acts after baking; camera projection comes from Begin. This immediate
+        /// draw flushes earlier dynamic commands and does not upload vertex/index data.
+        /// </summary>
+        public void DrawFrozenGroup(RigbyFrozenGpuGroup group, Matrix world)
+        {
+            ThrowIfDisposed();
+            if (!begun) throw new InvalidOperationException("Draw was called outside Begin/End.");
+            if (group == null) throw new ArgumentNullException(nameof(group));
+            group.Validate(device);
+            if (group.DrawCount == 0) return;
+            Flush();
+            try
+            {
+                device.RasterizerState = RasterizerState;
+                device.DepthStencilState = DepthStencilState;
+                device.SetVertexBuffer(group.Vertices);
+                effect.WorldViewProjection = world == Matrix.Identity ? viewProjection : world * viewProjection;
+                Texture2D texture = null;
+                BlendState blend = null;
+                SamplerState sampler = null;
+                bool first = true, pma = false, wide = false;
+                foreach (var cmd in group.Commands)
+                {
+                    var nextBlend = BlendOverride ?? cmd.Blend;
+                    var nextSampler = SamplerOverride ?? cmd.Sampler;
+                    if (first || !ReferenceEquals(blend, nextBlend))
+                        device.BlendState = blend = nextBlend;
+                    if (first || wide != cmd.Wide)
+                    {
+                        wide = cmd.Wide;
+                        device.Indices = wide ? group.Wide : group.Narrow;
+                    }
+                    // Apply only when shader parameters change. A sampler must
+                    // be rebound after Apply because an effect pass may set it.
+                    bool apply = first;
+                    if (!ReferenceEquals(texture, cmd.Texture))
+                    {
+                        effect.Texture = texture = cmd.Texture;
+                        apply = true;
+                    }
+                    if (first || pma != cmd.Pma)
+                    {
+                        effect.PremultipliedAlpha = pma = cmd.Pma;
+                        apply = true;
+                    }
+                    if (apply) effect.CurrentTechnique.Passes[0].Apply();
+                    if (apply || !ReferenceEquals(sampler, nextSampler))
+                        device.SamplerStates[0] = sampler = nextSampler;
+                    int primitives = cmd.IndexCount / 3;
+                    device.DrawIndexedPrimitives(PrimitiveType.TriangleList, cmd.BaseVertex, 0,
+                        cmd.NumVertices, cmd.StartIndex, primitives);
+                    DrawCalls++;
+                    TriangleCount += primitives;
+                    first = false;
+                }
+            }
+            finally
+            {
+                device.SetVertexBuffer(null);
+                device.Indices = null;
+            }
+        }
+
         /// <summary>Records a mesh built from skeleton's data (MeshBuilder.Interleave must be true).</summary>
         public void Draw(MeshBuilder mesh, RigbySkeleton skeleton, Matrix world) => Draw(mesh, skeleton, world, world == Matrix.Identity);
 

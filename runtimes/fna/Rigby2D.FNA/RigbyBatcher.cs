@@ -104,8 +104,14 @@ namespace Rigby2D.Fna
         /// and on the GPU for larger ones. samplerOverride and blendOverride, when not null, replace the
         /// page's sampler and the slots' blend modes.
         /// </summary>
+        /// <remarks>
+        /// preparedRanges is an internal trust boundary: only a private immutable
+        /// snapshot may provide it (two entries, min/max, per batch). Mutable meshes
+        /// must pass null and have their indices validated before copying. The cache
+        /// includes ranges for missing atlas pages, since these can become drawable later.
+        /// </remarks>
         public unsafe void Add(MeshBuilder mesh, Texture2D[] pages, bool[] pma, SamplerState[] samplers,
-            SamplerState samplerOverride, BlendState blendOverride, in Matrix world, bool identity)
+            SamplerState samplerOverride, BlendState blendOverride, in Matrix world, bool identity, int[] preparedRanges = null)
         {
             int n = mesh.VertexCount;
             if (n == 0) return;
@@ -123,7 +129,10 @@ namespace Rigby2D.Fna
             // character's vertices, or past the buffer.
             var batches = mesh.Batches;
             int[] meshIndices = mesh.Indices;
-            if (batchRanges.Length < batches.Count * 2) batchRanges = new int[Grow(batchRanges.Length, batches.Count * 2)];
+            if (preparedRanges == null && batchRanges.Length < batches.Count * 2) batchRanges = new int[Grow(batchRanges.Length, batches.Count * 2)];
+            // Immutable snapshots were validated during capture; their range
+            // array cannot become stale even when texture pages are replaced.
+            if (preparedRanges == null)
             for (int b = 0; b < batches.Count; b++)
             {
                 MeshBatch batch = batches[b];
@@ -142,6 +151,7 @@ namespace Rigby2D.Fna
                 batchRanges[2 * b + 1] = max;
             }
 
+            var activeRanges = preparedRanges ?? batchRanges;
             int vertexBase = VertexCount;
             if (Vertices.Length < vertexBase + n) Array.Resize(ref Vertices, Grow(Vertices.Length, vertexBase + n));
             int worldIndex = 0;
@@ -178,7 +188,7 @@ namespace Rigby2D.Fna
                 if ((uint)page >= (uint)pages.Length || pages[page] == null) continue;
 
                 int start = batch.IndexStart, count = batch.IndexCount - batch.IndexCount % 3;
-                int min = batchRanges[2 * b], max = batchRanges[2 * b + 1];
+                int min = activeRanges[2 * b], max = activeRanges[2 * b + 1];
                 int first = vertexBase + min, end = vertexBase + max + 1;
                 var texture = pages[page];
                 var sampler = samplerOverride ?? samplers[page];

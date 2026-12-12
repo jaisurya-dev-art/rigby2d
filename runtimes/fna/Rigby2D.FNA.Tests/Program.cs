@@ -62,6 +62,7 @@ static class Program
         Run("readable errors", () => Errors(data, atlas, skeleton));
         Run("renderer lifecycle: failed End, Dispose", () => Lifecycle(skeleton));
         Run("no allocations in a steady frame", () => Allocations(skeleton));
+        Run("frozen mesh and static group snapshots", () => FrozenMeshTests.Run(skeleton));
 
         Console.WriteLine(failures == 0
             ? $"PASS: {checks} checks ({sw.ElapsedMilliseconds} ms)"

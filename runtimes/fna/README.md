@@ -93,6 +93,71 @@ renderer.End()
   ends: the recorded draws are dropped and the next `Begin` works.
 - One renderer serves one thread at a time; use one renderer per thread to draw in parallel.
 
+## Frozen geometry
+
+Use an explicit snapshot for a pose whose geometry does not need to be rebuilt every frame.
+Capture copies the geometry already built by the character or by a caller-owned interleaved
+MeshBuilder; it does not advance animation, constraints or physics. Changes to the original
+pose, attachment, tint, deform or clipping do not change a snapshot. Capture again when
+those baked values must change. The external world matrix remains freely adjustable.
+
+```csharp
+// Build/update the character once, then capture its current geometry.
+character.Update(0);
+var frozen = RigbyFrozenMesh.Capture(character);
+
+// CPU batching: share one snapshot across identical static instances.
+renderer.Begin(viewProjection);
+renderer.DrawFrozen(frozen, world);
+renderer.End();
+
+// Alternatively, create persistent GPU buffers on the graphics thread.
+using var resident = frozen.Upload(graphicsDevice);
+renderer.Begin(viewProjection);
+renderer.DrawFrozenGpu(resident, world);
+renderer.End();
+```
+
+The CPU path retains ordinary batching and prevalidates index ranges once. The GPU path uploads
+vertices and indices once and flushes earlier dynamic draws before drawing in submission order.
+It does not merge separate instances into one draw call, so prefer the CPU path for many small
+objects that batch together. Choose based on measurements. Renderer VertexCount counts the
+vertices uploaded during the frame; a resident mesh adds none. TriangleCount and DrawCalls
+still include its draws.
+
+Both snapshots borrow the skeleton atlas resources; keep them alive. Dispose resident buffers on
+the owning graphics thread before disposing the device. Retain the CPU snapshot and recreate
+resident buffers after device loss/reset. Automatic device-reset recovery is not implemented.
+The two named draw methods preserve the existing Draw overloads, including for VB.NET callers.
+
+### Static groups
+
+Bake consecutive static instances into a single persistent scene chunk when their relative
+placements and materials are fixed. Compatible consecutive draw commands are merged; the
+original submission order is preserved, including transparency. Each placement must be a
+finite affine matrix. Camera projection remains in Begin.
+
+```csharp
+var chunk = RigbyFrozenGroup.Bake(new[] {
+    new RigbyFrozenInstance(frozen, firstPlacement),
+    new RigbyFrozenInstance(frozen, secondPlacement)
+});
+using var gpuChunk = chunk.Upload(graphicsDevice);
+renderer.Begin(viewProjection);
+renderer.DrawFrozenGroup(gpuChunk, Matrix.Identity);
+renderer.End();
+```
+
+The group duplicates the placed geometry in exchange for fewer draw calls and no per-frame
+buffer uploads. Use reasonably sized chunks and retain the ordering of dynamic objects between
+chunks. Min and Max are conservative group-space bounds; use them only when HasFiniteBounds
+is true. The caller implements visibility testing and loading. A group can move as a whole;
+changing an individual placement or baked material requires baking/uploading a replacement.
+The group borrows texture and sampler/blend resources. Keep them alive and recreate GPU buffers
+from the CPU group after a device reset. The persistent path has been tested on Windows Vulkan
+with HiDef, including mixed 16/32-bit indices and perspective. Other profiles and device-reset
+recovery still require validation.
+
 ## How it draws
 
 - **One vertex format, no conversion.** `MeshBuilder` writes 28-byte interleaved vertices
