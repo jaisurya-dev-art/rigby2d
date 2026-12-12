@@ -2603,4 +2603,6 @@ export default {
   "Add slot behind": "在後方新增插槽",
   "An empty slot on the same bone, drawn just behind this one": "同一骨骼上的空插槽，繪製在此插槽正後方",
   "Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path": "在所選骨骼上（或所選插槽後方）新增空插槽，用於裁切遮罩、包圍盒、點或路徑",
+  "Frame sequences: {names}, with the timeline as an animation": "影格序列：{names}，時間軸已轉為動畫",
+  "Blend modes drawn as the closest a slot has: {list}": "混合模式已依插槽最接近的模式繪製：{list}",
 };

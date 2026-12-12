@@ -262,6 +262,14 @@ body {
 }
 .tree-heading .actions {
   margin-left: auto;
+  flex-shrink: 0;
+}
+/* A long skeleton name shortens with an ellipsis, so the add buttons stay in view. */
+.tree-heading .tree-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .twisty {
   width: 12px;

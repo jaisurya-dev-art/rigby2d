@@ -2599,4 +2599,6 @@ export default {
   "Add slot behind": "Добавить слот позади",
   "An empty slot on the same bone, drawn just behind this one": "Пустой слот на той же кости, рисуется сразу за этим",
   "Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path": "Добавить пустой слот на выбранной кости (или за выбранным слотом) для маски обрезки, ограничивающей рамки, точки или пути",
+  "Frame sequences: {names}, with the timeline as an animation": "Последовательности кадров: {names}, таймлайн стал анимацией",
+  "Blend modes drawn as the closest a slot has: {list}": "Режимы наложения заменены ближайшими режимами слота: {list}",
 };

@@ -2601,4 +2601,6 @@ export default {
   "Add slot behind": "Aggiungi slot dietro",
   "An empty slot on the same bone, drawn just behind this one": "Uno slot vuoto sullo stesso osso, disegnato subito dietro questo",
   "Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path": "Aggiungi uno slot vuoto sull’osso selezionato (o dietro lo slot selezionato), per una maschera di clipping, un riquadro di delimitazione, un punto o un tracciato",
+  "Frame sequences: {names}, with the timeline as an animation": "Sequenze di fotogrammi: {names}, con la timeline come animazione",
+  "Blend modes drawn as the closest a slot has: {list}": "Metodi di fusione resi con il più vicino disponibile per uno slot: {list}",
 };

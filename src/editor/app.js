@@ -1169,7 +1169,11 @@ export class App {
       this.changed();
       this.commitHistory?.();
       track('editor-import-psd');
-      this.setStatus(joinStatus(statusMessage('Imported {count} layers from {file}', { count: n, file: io.basename(file.name) }), this.pixelArtNote(had, info.pixelScale)));
+      if (info.animations && this.anim === null) this.anim = this.doc.animations.length - info.animations;
+      const notes = [statusMessage('Imported {count} layers from {file}', { count: n, file: io.basename(file.name) })];
+      if (info.frames?.length) notes.push(statusMessage('Frame sequences: {names}, with the timeline as an animation', { names: info.frames.join(', ') }));
+      if (info.approximated?.length) notes.push(statusMessage('Blend modes drawn as the closest a slot has: {list}', { list: () => info.approximated.map((a) => `${a.name} (${a.mode}: ${t({ normal: 'Normal', additive: 'Additive', multiply: 'Multiply', screen: 'Screen' }[a.blend])})`).join(', ') }));
+      this.setStatus(joinStatus(...notes.flatMap((p, i) => (i ? ['. ', p] : [p])), this.pixelArtNote(had, info.pixelScale)));
     } catch (e) {
       this.setStatus(`PSD import failed: ${errorText(e)}`);
     }

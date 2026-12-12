@@ -564,19 +564,46 @@ export function applyPixelArt(doc, hadImages, scale) {
   return scale;
 }
 
-/** Flattens PSD layer groups into pixel layers, bottom-most first. */
-function pixelLayers(children, parentHidden = false, out = []) {
+/**
+ * Flattens PSD layer groups into pixel layers, bottom-most first, with what their groups add: hidden,
+ * opacity, the innermost group's name, and a group's blend mode (pass through keeps the layer's own).
+ */
+function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null, blend: null }, out = []) {
   for (const layer of children ?? []) {
-    const hidden = parentHidden || !!layer.hidden;
-    if (layer.children) pixelLayers(layer.children, hidden, out);
-    else if (layer.canvas) out.push({ layer, hidden });
+    const hidden = parent.hidden || !!layer.hidden;
+    if (layer.children) {
+      const own = layer.blendMode && layer.blendMode !== 'pass through' && layer.blendMode !== 'normal' ? layer.blendMode : null;
+      pixelLayers(layer.children, { hidden, opacity: parent.opacity * (layer.opacity ?? 1), group: (layer.name ?? '').trim() || null, blend: own ?? parent.blend }, out);
+    } else if (layer.canvas) {
+      out.push({ layer, hidden, opacity: parent.opacity, group: parent.group, groupBlend: parent.blend });
+    }
   }
   return out;
 }
 
+/** A time on Photoshop's timeline ({ numerator, denominator }) in seconds. */
+const psdTime = (t) => (t && t.denominator ? t.numerator / t.denominator : 0);
+
+/**
+ * Where a smart object's pixels go: its transform's box, when the layer's own bounds don't match
+ * it (some exporters store the source picture at its full size there). Null to keep the bounds.
+ */
+function placedBox(layer) {
+  const q = layer.placedLayer?.transform;
+  if (!Array.isArray(q) || q.length !== 8) return null;
+  const xs = [q[0], q[2], q[4], q[6]];
+  const ys = [q[1], q[3], q[5], q[7]];
+  const box = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  const w = (layer.right ?? 0) - (layer.left ?? 0);
+  const h = (layer.bottom ?? 0) - (layer.top ?? 0);
+  return box.width >= 1 && box.height >= 1 && (Math.abs(w - box.width) > 2 || Math.abs(h - box.height) > 2) ? box : null;
+}
+
 /**
  * The pixel layers of a PSD (`file` is { name, bytes }), bottom-most first, each cropped to the
- * canvas: { name, canvas, x, y (top-left in the PSD), hidden }. Also the PSD's width and height.
+ * canvas: { name, canvas, x, y (top-left in the PSD), hidden, group, mode (Photoshop's blend mode),
+ * clip ({ start, end } seconds on the video timeline, or null) }. Also the PSD's width and height,
+ * and its timeline ({ duration, fps }) when it has an enabled one.
  */
 async function readPsdLayers(file) {
   const { bytes } = file;
@@ -588,25 +615,34 @@ async function readPsdLayers(file) {
   });
   const cw = psd.width;
   const ch = psd.height;
+  const info = psd.imageResources?.timelineInformation;
+  const timeline = info?.enabled && psdTime(info.duration) > 0 ? { duration: psdTime(info.duration), fps: info.frameRate || 30 } : null;
   const layers = [];
   // ag-psd lists layers bottom-most first, which matches slot draw order (back to front).
-  for (const { layer, hidden } of pixelLayers(psd.children)) {
-    const left = layer.left ?? 0;
-    const top = layer.top ?? 0;
-    const l = Math.max(0, left);
-    const t = Math.max(0, top);
-    const r = Math.max(0, Math.min(cw, layer.right ?? left + layer.canvas.width));
-    const b = Math.max(0, Math.min(ch, layer.bottom ?? top + layer.canvas.height));
+  for (const { layer, hidden, opacity, group, groupBlend } of pixelLayers(psd.children)) {
+    const placed = placedBox(layer);
+    const left = placed ? placed.x : (layer.left ?? 0);
+    const top = placed ? placed.y : (layer.top ?? 0);
+    const width = placed ? placed.width : layer.canvas.width;
+    const height = placed ? placed.height : layer.canvas.height;
+    const l = Math.max(0, Math.floor(left));
+    const t = Math.max(0, Math.floor(top));
+    const r = Math.max(0, Math.min(cw, Math.ceil(placed ? left + width : (layer.right ?? left + width))));
+    const b = Math.max(0, Math.min(ch, Math.ceil(placed ? top + height : (layer.bottom ?? top + height))));
     if (r <= l || b <= t) continue;
     const crop = document.createElement('canvas');
     crop.width = r - l;
     crop.height = b - t;
     const ctx = crop.getContext('2d');
-    ctx.globalAlpha = layer.opacity ?? 1;
-    ctx.drawImage(layer.canvas, left - l, top - t);
-    layers.push({ name: (layer.name ?? 'layer').trim() || 'layer', canvas: crop, x: l, y: t, hidden });
+    // Layer, fill and group opacity are baked into the pixels (blend modes stay on the slot).
+    ctx.globalAlpha = (layer.opacity ?? 1) * (layer.fillOpacity ?? 1) * opacity;
+    ctx.drawImage(layer.canvas, left - l, top - t, width, height);
+    const clip = timeline && layer.timeline ? { start: psdTime(layer.timeline.start), end: psdTime(layer.timeline.start) + psdTime(layer.timeline.duration) } : null;
+    const own = layer.blendMode ?? 'normal';
+    const mode = own === 'normal' && groupBlend ? groupBlend : own;
+    layers.push({ name: (layer.name ?? 'layer').trim() || 'layer', canvas: crop, x: l, y: t, hidden, group, mode, clip });
   }
-  return { width: cw, height: ch, layers };
+  return { width: cw, height: ch, layers, timeline };
 }
 
 /** Where a PSD layer's centre lands in the world: the PSD's bottom-centre is the origin. */
@@ -618,13 +654,29 @@ const psdCenter = (x, y, w, h, cw, ch) => [x + w * 0.5 - cw * 0.5, ch - (y + h *
  */
 /** `file` is { name, bytes }. */
 export async function importPsd(file, doc, images, info = {}) {
-  const { width: cw, height: ch, layers } = await readPsdLayers(file);
-  for (const l of layers) {
-    const { width: w, height: h } = l.canvas;
-    addImageSlot(doc, images, l.name, l.canvas, 0, psdCenter(l.x, l.y, w, h, cw, ch), !l.hidden, { x: l.x, y: l.y });
-  }
-  info.pixelScale = pixelArtScale(layers.map((l) => ({ ...rgbaOf(l.canvas), x: l.x, y: l.y })));
+  const { width: cw, height: ch, layers, timeline } = await readPsdLayers(file);
   if (layers.length === 0) throw new Error('no pixel layers found');
+  const { psdBlend, averageLuminance, psdParts } = await import('./psdparts.js');
+  const { addAsepriteParts } = await import('./aseprite.js');
+  info.approximated = [];
+  const parts = psdParts(
+    layers.map((l) => {
+      const rgba = rgbaOf(l.canvas);
+      const { blend, exact } = psdBlend(l.mode, l.mode === 'normal' ? 0.5 : averageLuminance(rgba.data));
+      if (!exact) info.approximated.push({ name: l.name, mode: l.mode, blend });
+      return { name: l.name, group: l.group, hidden: l.hidden, blend, clip: l.clip, picture: { name: l.name, canvas: l.canvas, x: l.x, y: l.y, width: l.canvas.width, height: l.canvas.height } };
+    }),
+    timeline,
+    stem(fileName(file.name)) || 'animation',
+  );
+  const result = addAsepriteParts({ width: cw, height: ch, ...parts, baked: [], skipped: [] }, doc, 0, (base, pic) => {
+    const name = uniqueImageName(doc, pic.name);
+    addImage(doc, images, name, pic.canvas, { x: pic.x, y: pic.y });
+    return name;
+  });
+  info.frames = parts.frames;
+  info.animations = result.animations;
+  info.pixelScale = pixelArtScale(layers.map((l) => ({ ...rgbaOf(l.canvas), x: l.x, y: l.y })));
   if (doc.name === 'untitled') doc.name = stem(file.name);
   return layers.length;
 }

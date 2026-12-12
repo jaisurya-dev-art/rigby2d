@@ -59,7 +59,7 @@ export function section(app, id, title, count, children, actions = null) {
         },
       },
       h('span', { class: 'twisty' }, chevron(open)),
-      h('span', null, title),
+      h('span', { class: 'tree-title', title }, title),
       count !== null ? h('span', { class: 'count' }, String(count)) : null,
       actions ? h('span', { class: 'actions', onclick: (e) => e.stopPropagation() }, actions) : null,
     ),
