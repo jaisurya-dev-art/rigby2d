@@ -212,6 +212,19 @@ rigby call batch_edit --args-file edits.json
 With `call`, paths may be anywhere on disk: unlike the MCP server, the command line is not limited to
 workspace folders.
 
+### 2.5D turns and slot groups
+
+For a character with a `head` bone and a `look` animation, create a copy and key a turn to the left with a slight upward tilt.
+
+```bash
+rigby call add_turn --path hero.rigby --bone head --output posed.rigby
+rigby call set_turn_key --path posed.rigby --bone head --animation look --time 0 --turn 0
+rigby call set_turn_key --path posed.rigby --bone head --animation look --time 0.5 --turn -1 --tilt 0.5
+rigby inspect posed.rigby
+```
+
+Use `rigby rig posed.rigby --json` for part depths, control names and slot groups. To hide an existing Eyes folder in the viewport, run `rigby call set_slot_group --path posed.rigby --group Eyes --visible false`. See [the MCP reference](mcp-tools.md) for the full argument list.
+
 ## In scripts and CI
 
 ```bash

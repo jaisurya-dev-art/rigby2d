@@ -7,13 +7,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-import { createEditTools } from '../mcp/edits.js';
-import { createFilmTools } from '../mcp/film.js';
 import { ToolError, checkArguments } from '../mcp/protocol.js';
-import { createRiggingTools } from '../mcp/rigging.js';
-import { createSceneTools } from '../mcp/scene.js';
-import { createScriptTools } from '../mcp/scripting.js';
-import { Workspace, createTools } from '../mcp/tools.js';
+import { projectTools } from '../mcp/registry.js';
+import { Workspace } from '../mcp/tools.js';
 import { UsageError, parseArgs, toolArguments } from './args.js';
 import { PACK_DEFAULTS, PACK_SIZES } from '../core/atlas.js';
 import { exportWithAtlas, psdToWorkfile, toWorkfile } from './project.js';
@@ -31,7 +27,7 @@ class OpenWorkspace extends Workspace {
 /** Every MCP tool, by name, bound to an open workspace rooted at the current folder. */
 export function toolTable(cwd = process.cwd()) {
   const ws = new OpenWorkspace([cwd]);
-  const tools = [...createTools(ws), ...createEditTools(ws), ...createFilmTools(ws), ...createRiggingTools(ws), ...createSceneTools(ws), ...createScriptTools(ws)];
+  const tools = projectTools(ws);
   return new Map(tools.map((t) => [t.name, t]));
 }
 
@@ -76,6 +72,13 @@ export function formatText(value, indent = '') {
   return lines.join('\n');
 }
 
+function rigControlsText(r) {
+  const lines = [];
+  for (const turn of r.turns ?? []) lines.push(`  2.5D turn: ${turn.bone} (control: ${turn.control})`);
+  for (const group of r.slotGroups ?? []) lines.push(`  slot group: ${group.name}: ${group.slots.join(', ')}`);
+  return lines;
+}
+
 function inspectText(r) {
   const c = r.counts;
   const lines = [
@@ -87,6 +90,7 @@ function inspectText(r) {
   if (r.skins.length > 1) lines.push(`  skins: ${r.skins.join(', ')}`);
   if (r.constraints.length) lines.push(`  constraints: ${r.constraints.map((k) => `${k.name} (${k.type})`).join(', ')}`);
   if (r.events.length) lines.push(`  events: ${r.events.join(', ')}`);
+  lines.push(...rigControlsText(r));
   if (r.film) lines.push('  film:', formatText(r.film, '    '));
   if (r.scene) lines.push('  scene:', formatText(r.scene, '    '));
   for (const w of r.warnings) lines.push(`  warning: ${w}`);
@@ -114,6 +118,7 @@ function rigText(r) {
   walk(null, 0);
   lines.push(`slots (${r.slots.length}, back to front):`);
   for (const s of r.slots) lines.push(`  ${s.name}  on ${s.bone}  shows ${s.attachment ?? '-'}${s.attachments.length > 1 ? `  (${s.attachments.length} attachments)` : ''}${s.blend !== 'normal' ? `  ${s.blend}` : ''}`);
+  lines.push(...rigControlsText(r));
   if (r.skins.length) lines.push('skins:', ...r.skins.map((k) => `  ${k.name}: ${k.attachments.reduce((n, e) => n + e.attachments.length, 0)} attachment(s)`));
   return lines.join('\n');
 }

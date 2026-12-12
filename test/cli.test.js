@@ -10,6 +10,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { projectTools } from '../src/mcp/registry.js';
+import { Workspace } from '../src/mcp/tools.js';
 import { writePsd } from 'ag-psd';
 
 import { UsageError, convertValue, parseArgs, toolArguments } from '../src/cli/args.js';
@@ -305,6 +307,25 @@ test('cli: call runs any tool, with JSON or --key value arguments', async () => 
   assert.ok(listed.json.some((t) => t.name === 'batch_edit'));
   assert.equal((await rigby('call', 'add_bone', '--path', file)).code, 2);
   assert.equal((await rigby('call', 'nope')).code, 2);
+});
+
+test('cli: lists the complete MCP registry and keys a 2.5D turn on a copy', async (t) => {
+  const dir = await tmpDir();
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const listed = await rigby('tools', '--json');
+  assert.deepEqual(listed.json.map((tool) => tool.name), projectTools(new Workspace([dir])).map((tool) => tool.name));
+  const file = path.join(dir, 'look.rigby');
+  const add = await rigby('call', 'add_turn', '--path', RIGBY, '--bone', 'head', '--output', file);
+  assert.equal(add.code, 0, add.err);
+  const key = await rigby('call', 'set_turn_key', '--path', file, '--bone', 'head', '--animation', 'hold', '--time', '0.5', '--turn', '-1', '--tilt', '0.5', '--json');
+  assert.deepEqual(key.json.value, [-100, 50]);
+  const group = await rigby('call', 'add_slot_group', '--path', file, '--name', 'Face', '--slots', '["head"]');
+  assert.equal(group.code, 0, group.err);
+  for (const command of ['inspect', 'rig']) {
+    const { out } = await rigby(command, file);
+    assert.match(out, /2.5D turn: head/);
+    assert.match(out, /slot group: Face: head/);
+  }
 });
 
 test('cli: run executes a Python script and saves, or rolls back on errors', async () => {
