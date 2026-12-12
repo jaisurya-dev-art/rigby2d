@@ -104,3 +104,29 @@ dotnet run -c Release --project runtimes/csharp/Rigby2D.Core.Tests -- compiled-b
 
 Rendering lives in a layer per engine on top of this library. The FNA layer
 (`runtimes/fna`) is being built now, with MonoGame to follow from the same sources.
+
+
+## Optional setup snapshots and exact Bezier sharing
+
+For loaded, stable skeleton data, a reset snapshot can be captured independently
+of the immutable bone timeline plan:
+
+```csharp
+var setup = new CompiledSetupPose(data);
+var bones = new CompiledBoneAnimations(data, compileBezier: true);
+var pose = new SkeletonPose(data);
+pose.SetCompiledSetup(setup);
+pose.SetCompiledBones(bones);
+```
+
+Both choices are explicit. A setup snapshot contains the setup values copied
+by Reset, not an immutable copy of the skeleton. Attach only to poses of the
+same valid, stable data, with normally constructed independent pose arrays.
+Detach (SetCompiledSetup(null)) and recapture after edits. The existing
+single-argument bone-plan constructor does not enable Bezier sharing. The
+second argument shares the exact inversion work for matching time grids and X
+control points; it never replaces curve math with an approximation.
+BezierGroupCount reports the number of captured groups. Enable only where
+measured playback gains justify capture time and memory. Each pose has its
+own scratch. Capture and attach between updates, never during concurrent
+editing. Ordinary mutable editor evaluation stays the default.

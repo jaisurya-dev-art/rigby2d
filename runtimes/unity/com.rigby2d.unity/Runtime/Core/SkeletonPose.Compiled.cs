@@ -17,6 +17,7 @@ namespace Rigby2D
             internal readonly CompiledBoneAnimations Plan;
             internal readonly int[] Hints;
             internal readonly CompiledBoneAnimations.Window[] Windows;
+            internal readonly CompiledBezierCache Bezier;
             internal SkeletonAnimation LastAnimation;
             internal CompiledBoneAnimations.AnimationPlan LastPlan;
 
@@ -25,6 +26,7 @@ namespace Rigby2D
                 Plan = plan;
                 Hints = (int[])plan.InitialHints.Clone();
                 Windows = new CompiledBoneAnimations.Window[plan.MaxSharedGrids];
+                if (plan.MaxBezierGroups > 0) Bezier = new CompiledBezierCache(plan.MaxBezierGroups);
             }
         }
 
@@ -68,6 +70,7 @@ namespace Rigby2D
             // tracks and additive slider constraints. Never reuse a previous
             // application's window; each pose owns this scratch array.
             plan.PrepareWindows(time, hints, windows);
+            if (plan.BezierGroups > 0) state.Bezier.Begin();
             foreach (var bone in plan.Bones)
             {
                 int i = bone.Bone;
@@ -82,7 +85,9 @@ namespace Rigby2D
                 {
                     foreach (var op in bone.Operations)
                     {
-                        op.Sample(time, ref hints[op.HintIndex], windows, out double a, out double b);
+                        double a, b;
+                        if (op.BezierGroups != null) op.SampleBezier(time, ref hints[op.HintIndex], windows, state.Bezier, out a, out b);
+                        else op.Sample(time, ref hints[op.HintIndex], windows, out a, out b);
                         switch (op.Kind)
                         {
                             case Channel.Rotate: l.Rotation += a * alpha; break;
@@ -106,7 +111,9 @@ namespace Rigby2D
                 }
                 foreach (var op in bone.Operations)
                 {
-                    op.Sample(time, ref hints[op.HintIndex], windows, out double a, out double b);
+                    double a, b;
+                        if (op.BezierGroups != null) op.SampleBezier(time, ref hints[op.HintIndex], windows, state.Bezier, out a, out b);
+                        else op.Sample(time, ref hints[op.HintIndex], windows, out a, out b);
                     switch (op.Kind)
                     {
                         case Channel.Rotate: l.Rotation = setup.Rotation + a; break;

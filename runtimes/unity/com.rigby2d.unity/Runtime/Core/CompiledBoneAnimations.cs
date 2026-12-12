@@ -26,6 +26,9 @@ namespace Rigby2D
         internal readonly Dictionary<SkeletonAnimation, AnimationPlan> Plans;
         internal readonly int[] InitialHints;
         internal readonly int MaxSharedGrids;
+        internal readonly int MaxBezierGroups;
+        /// <summary>Number of captured groups sharing exact Bezier inversion.</summary>
+        public int BezierGroupCount { get; }
         /// <summary>Number of captured time grids evaluated once per animation application.</summary>
         public int SharedGridCount { get; }
         /// <summary>Number of distinct animation objects captured by this plan.</summary>
@@ -46,7 +49,10 @@ namespace Rigby2D
         /// rather than on their first sample. The source lists must remain stable
         /// during capture and must not be mutated concurrently with evaluation.
         /// </summary>
-        public CompiledBoneAnimations(SkeletonData data)
+        public CompiledBoneAnimations(SkeletonData data) : this(data, false) { }
+
+        /// <summary>Capture immutable bone timelines and optionally share exact Bezier inversions.</summary>
+        public CompiledBoneAnimations(SkeletonData data, bool compileBezier)
         {
             Data = data ?? throw new ArgumentNullException(nameof(data));
             Plans = new Dictionary<SkeletonAnimation, AnimationPlan>();
@@ -107,7 +113,10 @@ namespace Rigby2D
                 }
                 sharedCount += shared.Count;
                 MaxSharedGrids = Math.Max(MaxSharedGrids, shared.Count);
-                Plans.Add(animation, new AnimationPlan(bones, shared.ToArray()));
+                int bezierGroups = compileBezier ? CompiledBezierCache.Capture(bones) : 0;
+                MaxBezierGroups = Math.Max(MaxBezierGroups, bezierGroups);
+                BezierGroupCount += bezierGroups;
+                Plans.Add(animation, new AnimationPlan(bones, shared.ToArray(), bezierGroups));
             }
             InitialHints = hints.ToArray();
             KeyCount = keys;
@@ -156,8 +165,9 @@ namespace Rigby2D
         {
             internal readonly BonePlan[] Bones;
             readonly Operation[] sharedGrids;
-            internal AnimationPlan(BonePlan[] bones, Operation[] shared)
-            { Bones = bones; sharedGrids = shared; }
+            internal readonly int BezierGroups;
+            internal AnimationPlan(BonePlan[] bones, Operation[] shared, int bezierGroups)
+            { Bones = bones; sharedGrids = shared; BezierGroups = bezierGroups; }
 
             internal void PrepareWindows(double time, int[] hints, Window[] windows)
             {
@@ -209,6 +219,7 @@ namespace Rigby2D
             internal double[] Times;
             internal int SharedIndex = -1;
             internal readonly Segment[] Segments;
+            internal int[] BezierGroups;
             internal readonly double LastA, LastB;
             internal readonly long NumericPayloadBytes;
 
@@ -314,6 +325,39 @@ namespace Rigby2D
                 a = segment.A + segment.DeltaA * e;
                 b = Pair ? segment.B + segment.DeltaB *
                     (segment.Curve.Kind == CurveKind.Beziers ? segment.Curve.Ease(t, 1) : e) : 0.0;
+            }
+
+            internal void SampleBezier(double time, ref int hint, Window[] windows, CompiledBezierCache cache, out double a, out double b)
+            {
+                if (SharedIndex >= 0)
+                {
+                    // Reuse only the search and normalized progress. Curves
+                    // and values may differ between channels on the same grid.
+                    ref readonly var w = ref windows[SharedIndex];
+                    int n = w.Next;
+                    if (n < 0) { a = b = Rest; return; }
+                    if (n >= Times.Length) { a = LastA; b = LastB; return; }
+                    if (n == 0) throw new ArgumentOutOfRangeException(nameof(time));
+                    ref readonly var seg = ref Segments[n - 1];
+                    var curve = seg.Curve;
+                    double e0 = curve.Kind == CurveKind.Linear ? w.LinearT : cache.Ease(curve, w.T, 0, BezierGroups[2 * (n - 1)]);
+                    double e1 = Pair && curve.Kind == CurveKind.Beziers ? cache.Ease(curve, w.T, 1, BezierGroups[2 * (n - 1) + 1]) : e0;
+                    a = seg.A + seg.DeltaA * e0;
+                    b = Pair ? seg.B + seg.DeltaB * e1 : 0.0;
+                    return;
+                }
+                if (time < Times[0]) { a = b = Rest; return; }
+                int next = Partition(time, ref hint);
+                if (next >= Times.Length) { a = LastA; b = LastB; return; }
+                // The original List<Key> path indexes next-1 here, even for
+                // malformed times for which the binary search returns zero.
+                if (next == 0) throw new ArgumentOutOfRangeException(nameof(time));
+                ref readonly var segment = ref Segments[next - 1];
+                double t = segment.Span > 0.0 ? (time - Times[next - 1]) / segment.Span : 1.0;
+                double e = cache.Ease(segment.Curve, t, 0, BezierGroups[2 * (next - 1)]);
+                a = segment.A + segment.DeltaA * e;
+                b = Pair ? segment.B + segment.DeltaB *
+                    (segment.Curve.Kind == CurveKind.Beziers ? cache.Ease(segment.Curve, t, 1, BezierGroups[2 * (next - 1) + 1]) : e) : 0.0;
             }
         }
     }

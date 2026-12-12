@@ -88,12 +88,14 @@ static class CompiledBonesTests
         }
         return data;
     }
-    static void SampleCampaign(bool exceptional)
+    static void SampleCampaign(bool exceptional, bool both = false)
     {
         var d=Make(734,exceptional);
-        var plan=new CompiledBoneAnimations(d);
+        var plan=new CompiledBoneAnimations(d,both);
+        var setup=both ? new CompiledSetupPose(d) : null;
+        if(both) Check(plan.BezierGroupCount>0, "campaign exercises exact Bezier sharing");
         var p=new SkeletonPose[3];var q=new SkeletonPose[3];
-        for(int i=0;i<3;i++){p[i]=new SkeletonPose(d);q[i]=new SkeletonPose(d);q[i].SetCompiledBones(plan);}
+        for(int i=0;i<3;i++){p[i]=new SkeletonPose(d);q[i]=new SkeletonPose(d);q[i].SetCompiledBones(plan);q[i].SetCompiledSetup(setup);}
         var random=new Random(541);
         double[] alphas={0,.17,.499,.5,.75,1,1.5,-.3,double.NaN};
         for(int f=0;f<1200;f++)
@@ -170,10 +172,11 @@ static class CompiledBonesTests
 
     // Exercise shared read-only plans on multiple worker threads. Each worker
     // owns its pose and sampling scratch; the source skeleton stays unchanged.
-    static void SharingAndAllocation()
+    static void SharingAndAllocation(bool both = false)
     {
         var data = Make(441);
-        var plan = new CompiledBoneAnimations(data);
+        var plan = new CompiledBoneAnimations(data,both);
+        var setup = both ? new CompiledSetupPose(data) : null;
         Check(plan.SharedGridCount > 0, "the test rig exercises shared time grids");
         var poses = new SkeletonPose[8];
         var references = new SkeletonPose[poses.Length];
@@ -183,6 +186,8 @@ static class CompiledBonesTests
             poses[i] = new SkeletonPose(data);
             Check(poses[i].CompiledBones == null, "normal evaluation is the default");
             poses[i].SetCompiledBones(plan);
+            poses[i].SetCompiledSetup(setup);
+            Check(ReferenceEquals(poses[i].CompiledSetup,setup), "shared setup identity");
             Check(ReferenceEquals(poses[i].CompiledBones, plan), "shared plan identity");
         }
 
@@ -223,6 +228,26 @@ static class CompiledBonesTests
         SampleCampaign(true);
         SnapshotContract();
         SharingAndAllocation();
+        long baselineChecks=checks;
+        SampleCampaign(false,true);
+        SampleCampaign(true,true);
+        SharingAndAllocation(true);
+        var d=Make(1);
+        var pose=new SkeletonPose(d);
+        var setup=new CompiledSetupPose(d);
+        pose.SetCompiledSetup(setup);
+        double previous=d.Bones[0].Setup.X;
+        d.Bones[0].Setup.X=37;
+        pose.Reset();
+        Exact(previous,pose.Local[0].X,"captured setup stays immutable");
+        pose.SetCompiledSetup(null);
+        pose.Reset();
+        Exact(37,pose.Local[0].X,"detaching observes edited setup");
+        bool rejected=false;
+        try { pose.SetCompiledSetup(new CompiledSetupPose(Make(2))); }
+        catch(ArgumentException) { rejected=true; }
+        Check(rejected && pose.CompiledSetup==null,"foreign setup rejected");
+        Console.WriteLine("PASS: " + (checks-baselineChecks) + " additional combined-option checks");
         Console.WriteLine("PASS: " + checks + " compiled bone differential checks");
     }
 }

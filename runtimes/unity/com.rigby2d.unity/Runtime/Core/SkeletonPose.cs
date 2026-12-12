@@ -201,6 +201,7 @@ namespace Rigby2D
         /// <summary>Resets local state to the setup pose without computing world transforms.</summary>
         public void Reset()
         {
+            if (compiledSetup != null && TryResetCompiled()) return;
             // The lists are public and may change between calls, so they are read here every time; within
             // one call, reading each element once gives the same values as reading it twice.
             var bones = sk.Bones;
