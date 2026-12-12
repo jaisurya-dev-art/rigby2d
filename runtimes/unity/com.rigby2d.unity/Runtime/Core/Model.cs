@@ -172,6 +172,39 @@ namespace Rigby2D
 
         // Region, Point
         public Transform2 Offset = Transform2.Identity;
+
+        /// <summary>
+        /// One immutable cache entry, pairing the exact offset with its derived matrix. Replacing
+        /// the reference as a whole lets independent poses share the same attachment without
+        /// reading partially updated cached matrices. As with other SkeletonData fields, callers
+        /// must not mutate Offset concurrently with pose evaluation.
+        /// </summary>
+        sealed class OffsetCache
+        {
+            public readonly Transform2 Offset;
+            public readonly Affine Matrix;
+
+            public OffsetCache(in Transform2 offset)
+            {
+                Offset = offset;
+                Matrix = offset.ToAffine();
+            }
+        }
+
+        OffsetCache offsetCache;
+
+        /// <summary>
+        /// Returns Offset.ToAffine(), reusing the previous matrix only when all seven offset fields
+        /// have identical bits. This detects direct public field edits without an invalidation API,
+        /// including signed-zero changes. Repeated reads of unchanged regions avoid two sine and
+        /// two cosine evaluations. World transforms are not part of this shared cache.
+        /// </summary>
+        public Affine OffsetMatrix()
+        {
+            var cache = offsetCache;
+            if (cache == null || !Transform2.SameBits(cache.Offset, Offset)) offsetCache = cache = new OffsetCache(Offset);
+            return cache.Matrix;
+        }
         // Region, Mesh, LinkedMesh
         public double Width, Height;
         // Mesh

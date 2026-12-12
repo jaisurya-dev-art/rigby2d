@@ -1,0 +1,34 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!--
+  Rigby2D.FNA: draws Rigby2D animations with FNA. Loading, playback, constraints, physics, clipping
+  and mesh building come from Rigby2D.Core; this library uploads the core's vertices and draws them
+  with a two-color tint effect. netstandard2.0, like FNA.NetStandard, so it runs on .NET Framework,
+  Mono and .NET 6 or later, from C# or VB.NET.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>Rigby2D.Fna</RootNamespace>
+    <AssemblyName>Rigby2D.FNA</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../unity/com.rigby2d.unity/package.json')), '"version":\s*"([^"]+)"').Groups[1].Value)</Version>
+    <Description>FNA renderer for Rigby2D 2D skeletal animation: draws the meshes built by Rigby2D.Core with two-color tint, premultiplied or straight alpha pages and the four blend modes, batching characters that share a page into one draw call.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://rigby2d.com/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jaisurya-dev-art/rigby2d</RepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The compiled effect (rebuild it with Shaders/build.ps1 after changing RigbySkeleton.fx). -->
+    <EmbeddedResource Include="Shaders/RigbySkeleton.fxb" LogicalName="Rigby2D.Fna.RigbySkeleton.fxb" />
+    <InternalsVisibleTo Include="Rigby2D.FNA.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../csharp/Rigby2D.Core/Rigby2D.Core.csproj" />
+    <!-- FNA comes from the game: compile against it, never copy or pack it. -->
+    <ProjectReference Include="$(FnaDir)FNA.NetStandard.csproj" Private="false" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
