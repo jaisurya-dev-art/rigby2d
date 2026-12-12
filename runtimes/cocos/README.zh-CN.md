@@ -22,7 +22,7 @@
 ## 安装
 
 1. 从 [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases) 下载 `rigby2d-cocos-<版本>.zip`，
-   或在 Rigby2D 中选择 *File ▸ Get runtimes…*，桌面版可以直接 *安装到项目*。
+   或在 Rigby2D 中选择 *Help ▸ Get runtimes…*，桌面版可以直接 *安装到项目*。
 2. 解压到项目的 `assets/` 文件夹，得到 `assets/rigby2d/`。
 
 ## 使用

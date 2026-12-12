@@ -26,7 +26,7 @@ the official DragonBones runtime. Export it and play it in Cocos Creator with Ri
 
 1. Download `rigby2d-cocos-<version>.zip` from the
    [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases), or get it in Rigby2D with
-   *File ▸ Get runtimes…*.
+   *Help ▸ Get runtimes…*.
 2. Unzip it into your project's `assets/` folder, so you have `assets/rigby2d/`.
 
 ## Use

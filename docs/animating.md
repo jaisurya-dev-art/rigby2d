@@ -25,13 +25,14 @@ the Film workspace); keys snap to its frames.
 ## Setting keys
 
 Switch to **Animate mode** (<kbd>Tab</kbd>), move the time cursor, change the pose, and key it.
+The keying and clipboard commands are under **Edit ▸ Keyframes**.
 
 | Command | Default key | Keys |
 | --- | --- | --- |
 | **Key** (timeline) | | Everything about the selection: all transforms of the selected bones, or a slot's image. |
 | *Key changed properties* | <kbd>K</kbd> | Every change you made that is not keyed yet. |
-| *Key the current tool's property* | <kbd>L</kbd> | Rotation with the Rotate tool, position with Translate, and so on. |
-| *Key all transforms of the selection* | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Rotate, translate, scale and shear of the selected bones. |
+| *Key current tool* | <kbd>L</kbd> | Rotation with the Rotate tool, position with Translate, and so on. |
+| *Key all transforms* | <kbd>Ctrl</kbd>+<kbd>L</kbd> | Rotate, translate, scale and shear of the selected bones. |
 | *Key everything shown* | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> | Every bone channel in the dopesheet at the current frame, plus unkeyed changes. |
 | **◆** next to a value | | That value. |
 
@@ -118,7 +119,7 @@ quickest way to favour one key in an in-between, as with the breakdown tools of 
 A thin **tween line** joins each key to the next where the value blends between them, so you can see at
 a glance where something moves and where it holds. A stepped key has no line after it, and image
 swaps, draw order and events never have one, since they switch exactly on the key. Turn the lines off
-with *View ▸ Tween lines*.
+with *View ▸ Timeline ▸ Tween lines*.
 
 | To | Do |
 | --- | --- |
@@ -151,7 +152,7 @@ green and a preview follows the time cursor; move it to where the first key shou
   Keys about to be erased show a red ✕ in the preview.
 - A paste that runs past the end of the animation asks whether to extend the animation, paste what
   fits, or cancel.
-- **Paste reversed** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, *Edit ▸ Paste keys reversed*, or
+- **Paste reversed** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, *Edit ▸ Keyframes ▸ Paste reversed*, or
   right-click ▸ *Paste reversed here*) lays the keys down back to front over the same span, with
   every ease mirrored, so the copied motion plays backwards: copy a reach and paste it reversed for
   the return. Stepped keys stay stepped.

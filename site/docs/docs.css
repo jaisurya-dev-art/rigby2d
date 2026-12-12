@@ -520,6 +520,7 @@ kbd {
 }
 .doc figure img {
   display: block;
+  margin-inline: auto;
 }
 .doc video {
   display: block;

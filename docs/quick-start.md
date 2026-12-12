@@ -11,18 +11,18 @@ upper arm, forearm, hand, thigh, shin, foot, and so on). No PSD at hand? Open a 
 
 ## 1. Import the artwork
 
-Open the editor and choose *File ▸ Import ▸ PSD…* (or *SVG…* for a drawing from Inkscape,
+Open the editor and choose *File ▸ Import ▸ Photoshop (PSD)…* (or *SVG…* for a drawing from Inkscape,
 Affinity or Illustrator: its layers come in the same way). Every pixel layer becomes an image in its own slot,
 exactly where it was drawn. Hidden layers are imported hidden.
 
-![A layered PSD of NILA imported into Rigby2D: every layer is an image on the root bone](images/psd-imported.jpg "After File ▸ Import ▸ PSD: the layers are in place, but nothing is rigged yet")
+![A layered PSD of NILA imported into Rigby2D: every layer is an image on the root bone](images/psd-imported.jpg "After File ▸ Import ▸ Photoshop (PSD): the layers are in place, but nothing is rigged yet")
 
 Layer names matter for the next step. `upperarm_l`, `L Upper Arm` and `arm.left.upper` all work; see
 [naming layers](autorig.md#naming-layers).
 
 ## 2. Rig it with AutoRig
 
-Choose *File ▸ AutoRig artwork…*. The dialog lists each layer with the **part** and **side**
+Choose *Tools ▸ AutoRig artwork…*. The dialog lists each layer with the **part** and **side**
 AutoRig found for it. Fix any that are wrong, or choose *leave unrigged*, then press
 **Generate rig**.
 

@@ -51,6 +51,7 @@ This table is generated from the editor's keymap, so it always matches the curre
 | Switch Setup / Animate | <kbd>Tab</kbd> | <kbd>Tab</kbd> |
 | Play forward / stop | <kbd>Space</kbd> or <kbd>D</kbd> | <kbd>Space</kbd> |
 | Play backward / stop | <kbd>A</kbd> | <kbd>Shift</kbd>+<kbd>Space</kbd> |
+| Play mode: try the character with game controls | <kbd>F5</kbd> | <kbd>F5</kbd> |
 | Go to first frame | <kbd>Q</kbd> | <kbd>Home</kbd> |
 | Go to last key | <kbd>E</kbd> | <kbd>End</kbd> |
 | Next key | <kbd>W</kbd> | <kbd>↑</kbd> |
@@ -73,6 +74,9 @@ This table is generated from the editor's keymap, so it always matches the curre
 | Select the child bones | <kbd>]</kbd> | <kbd>]</kbd> |
 | Select the whole branch | <kbd>Ctrl</kbd>+<kbd>]</kbd> | <kbd>Ctrl</kbd>+<kbd>]</kbd> |
 | Duplicate the selected bone with its branch | <kbd>Ctrl</kbd>+<kbd>D</kbd> | <kbd>Shift</kbd>+<kbd>D</kbd> |
+| Add an empty slot (for a clipping mask, bounding box, point or path) | <kbd>Shift</kbd>+<kbd>N</kbd> | <kbd>Shift</kbd>+<kbd>N</kbd> |
+| Group the selected slots into a folder | <kbd>Ctrl</kbd>+<kbd>G</kbd> | <kbd>Ctrl</kbd>+<kbd>G</kbd> |
+| Ungroup the selected slot's folder | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> |
 | Mirror the selected bone to the other side | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Copy pose | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> |
 | Paste pose | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> |
@@ -86,7 +90,6 @@ This table is generated from the editor's keymap, so it always matches the curre
 | Copy selected keys | <kbd>Ctrl</kbd>+<kbd>C</kbd> | <kbd>Ctrl</kbd>+<kbd>C</kbd> |
 | Paste keys at the playhead | <kbd>Ctrl</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
 | Paste keys reversed at the playhead | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
-| Add a slot on the selected bone | <kbd>Shift</kbd>+<kbd>N</kbd> | <kbd>Shift</kbd>+<kbd>N</kbd> |
 | Delete selected key, bone or slot | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | <kbd>Delete</kbd> or <kbd>Backspace</kbd> |
 | Undo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | <kbd>Ctrl</kbd>+<kbd>Z</kbd> |
 | Redo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> |
@@ -121,6 +124,12 @@ This table is generated from the editor's keymap, so it always matches the curre
 | Graph | <kbd>Alt</kbd>+drag a handle | Move one handle on its own. |
 | Mesh vertices | <kbd>Ctrl</kbd>+click / <kbd>Ctrl</kbd>+drag | Select several vertices. |
 | Mesh weights | <kbd>Shift</kbd>+drag | Subtract weight. |
+
+## Editing SVG artwork
+
+While [editing vectors](importing-art.md#drawing-and-editing-vectors), <kbd>Ctrl</kbd>+<kbd>A</kbd>
+selects every shape in the current drawing. <kbd>Delete</kbd> removes the selected point or
+shapes. With the pen, <kbd>Enter</kbd> or <kbd>Esc</kbd> ends the current path.
 
 ## Other keys
 

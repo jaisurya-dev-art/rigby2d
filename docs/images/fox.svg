@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="460" viewBox="0 0 480 460">
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#ffb437"/><stop offset="1" stop-color="#f05229"/>
+    </linearGradient>
+  </defs>
+  <g id="Fox">
+    <g id="Ears">
+      <g id="Left ear"><path fill="#ec542c" d="M80 203Q23 95 51 25Q137 50 194 127Z"/><path fill="#682941" d="M93 161Q63 108 70 59Q121 83 149 131Z"/></g>
+      <g id="Right ear"><path fill="#ec542c" d="M400 203Q457 95 429 25Q343 50 286 127Z"/><path fill="#682941" d="M387 161Q417 108 410 59Q359 83 331 131Z"/></g>
+    </g>
+    <g id="Head">
+      <path fill="url(#fur)" d="M23 261C100 230 78 87 222 94L212 73Q245 74 265 99L261 79Q298 90 308 112C391 134 395 236 457 261L415 273L442 292Q362 356 240 378Q118 356 38 292L65 273Z"/>
+      <path fill="#fff1cf" d="M38 292Q142 226 206 286Q240 251 274 286Q338 226 442 292Q362 356 240 378Q118 356 38 292Z"/>
+      <path fill="#ffcf6b" d="M130 184Q156 149 185 176Q155 170 130 184M350 184Q324 149 295 176Q325 170 350 184"/>
+    </g>
+    <g id="Face">
+      <g id="Eyes" fill="#30203b"><ellipse cx="159" cy="226" rx="19" ry="26"/><ellipse cx="321" cy="226" rx="19" ry="26"/><circle fill="white" cx="165" cy="217" r="6"/><circle fill="white" cx="327" cy="217" r="6"/></g>
+      <g id="Muzzle"><path fill="#30203b" d="M214 282C214 267 266 267 266 282Q261 302 240 306Q219 302 214 282"/><path fill="none" stroke="#30203b" stroke-width="6" stroke-linecap="round" d="M240 303V316Q221 336 202 317M240 316Q259 336 278 317"/></g>
+    </g>
+    <g id="Scarf">
+      <path fill="#078381" d="M319 368Q403 373 433 421L391 412L388 444Q344 429 302 384Z"/>
+      <path fill="#0eb4a5" d="M124 347Q238 378 355 347Q381 362 356 396Q240 433 124 396Q99 374 124 347Z"/>
+      <path fill="none" stroke="#7ce0c1" stroke-width="9" d="M163 363L161 401M185 367L183 405M316 364L318 401"/>
+    </g>
+  </g>
+</svg>

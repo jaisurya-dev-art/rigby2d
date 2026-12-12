@@ -117,7 +117,7 @@ rigby autorig hero.psd --out hero.rigby      # rigged in one step
 rigby autorig hero.psd --role "Layer 7=none" --side "arm 2=l" --meshes all --force
 ```
 
-`import-psd` follows *File ▸ Import PSD*: the canvas' bottom centre is the origin, and hidden layers
+`import-psd` follows *File ▸ Import ▸ Photoshop (PSD)*: the canvas' bottom centre is the origin, and hidden layers
 start hidden. `autorig` rigs a PSD into a new work file, or an unrigged `.rigby` in place (or into
 `--out`). `--role layer=role` and `--side layer=l|r` correct what it detected.
 

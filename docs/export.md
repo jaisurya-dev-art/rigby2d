@@ -7,8 +7,9 @@ file stays the source; export again whenever it changes.
 
 | Command | Writes |
 | --- | --- |
+| *File ▸ Export ▸ Pose as SVG…* | A still image of the visible character in its current pose. |
 | *File ▸ Export ▸ JSON + atlas…* (<kbd>Ctrl</kbd>+<kbd>E</kbd>) | `name.json` in the project's format version, `name.atlas`, `name.png` |
-| *Export ▸ JSON format 3.8… / 4.2… / 4.3…* | The same, in that skeleton JSON version. |
+| *Export ▸ JSON version ▸ 3.8… / 4.2… / 4.3…* | The same, in that skeleton JSON version. |
 | *Export ▸ Binary .skel + atlas (4.3)…* | Binary `name.skel` (smaller, faster to load), `name.atlas`, `name.png` |
 | *Export ▸ Defold model…* | A Rigby2D model for [Defold](runtimes.md#defold): `name.rigbyskel`, the images in `images/` with a Defold atlas `name.atlas`, the component `name.rigbymodel` and a game object `name.go`. The Defold editor plays the model live in the scene view. Save into your Defold project: the paths inside come from its `game.project` (the browser editor asks for the folder). |
 | *Export ▸ Sprite sheet…* | Animations rendered as frames: a packed sheet with its data, a Defold atlas with frames, or PNG frames. See [Sprite sheets](#sprite-sheets). |
@@ -82,7 +83,28 @@ file, to use the same settings in other projects.
 | **Filter min**, **Filter mag** | Auto | The page filters. Auto follows the project's **Textures** setting (`Linear` or, for pixel art, `Nearest`); the MipMap filters are for engines that build mipmaps. |
 | **Repeat** | None | The page's wrap mode: X, Y or both. |
 | **Atlas extension** | `.atlas` | `.atlas.txt` for engines that only import text files under that name (such as Unity). |
-| **Old atlas format** | Auto | The atlas format before 4.0 (`xy`, `size`, `orig`, `offset`), which runtimes for skeleton JSON 3.8 read. Auto writes it for *JSON format 3.8* exports. |
+| **Old atlas format** | Auto | The atlas format before 4.0 (`xy`, `size`, `orig`, `offset`), which runtimes for skeleton JSON 3.8 read. Auto writes it for *JSON version ▸ 3.8…* exports. |
+
+## Pose as SVG
+
+Pose your character in Setup or pause on a frame in Animate. Hide any unwanted slots with
+the eye in **Draw order**, then choose *File ▸ Export ▸ Pose as SVG…*. Open the resulting
+`name-pose.svg` in a browser or drawing app. The page fits the bounds of the visible parts.
+
+The file embeds SVG artwork as vector images and bitmap parts as PNGs. It keeps the draw
+order, clipping masks, tint and opacity. Deformed meshes use clipped triangles, which can
+show fine seams in some viewers. Blend modes depend on the viewer. Embedded SVGs may
+contain hidden layers from the source file. The file contains no rig or animation keys.
+Scene projects and film effects are outside this command.
+
+![The exported fox pose tilted to one side, with no rig or editor overlays](images/pose-export.jpg "A test pose exported from the layered fox, shown on a light background")
+
+To reproduce this pose, [import the fox](importing-art.md#importing-an-svg), rotate the root
+bone by 12° and export the pose. The background in the SVG is transparent.
+
+For PNG sequences, GIF and video, the frame renderer redraws vector artwork as it grows
+on screen, up to 16× the import resolution and a 4096 px limit on enlargement per side.
+Game atlases use the imported image size.
 
 ## Sprite sheets
 
@@ -140,7 +162,7 @@ Next: [play the export in your game](runtimes.md).
 
 ## Share to Discord
 
-*File ▸ Share to Discord…* turns an animation into a clip for the community in one step:
+*Help ▸ Community ▸ Share to Discord…* turns an animation into a clip for the community in one step:
 
 1. Pick the animation, **GIF** (plays everywhere) or **MP4** (sharper and smaller, where the
    browser can encode video), the size (360 to 720 pixels on the longer side) and the frame rate.

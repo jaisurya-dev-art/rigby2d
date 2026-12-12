@@ -7,7 +7,7 @@ animation from a video of a person instead, see [Motion from video](motion-from-
 ## Retargeting animations
 
 1. Open the character that should receive the animations.
-2. Choose *File ▸ Retarget animations…* and pick the project that has the
+2. Choose *Tools ▸ Retarget animations…* and pick the project that has the
    animations (`.rigby`, `.json` or `.skel`).
 3. Tick the animations you want, then check the bone matches in the table: each bone of **this
    character** with its **source bone** and how it was **matched**.

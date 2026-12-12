@@ -5,7 +5,8 @@
 | `.rigby` | The work file: a ZIP with `project.json` (the whole document) and `images/*.png`, plus `audio/*` for audio tracks. | *File ▸ Save* |
 | `.json` | Skeleton JSON, format 3.8, 4.2 or 4.3. | *Export ▸ JSON + atlas* |
 | `.skel` | Binary skeleton. Rigby2D writes format 4.3 and reads 4.2 and 4.3 ([see below](#binary-skel-42)). | *Export ▸ Binary .skel + atlas* |
-| `.atlas` + `.png` | Texture atlas: the packed images and where each one sits. | Every export |
+| `.atlas` + `.png` | Packed images and the position of each image. | Skeleton JSON and binary exports with an atlas |
+| `.svg` | A still image of the current pose, with embedded vector and bitmap artwork. | [File ▸ Export ▸ Pose as SVG…](export.md#pose-as-svg) |
 | `.scene.json` | A scene for runtimes: actors, clips and depths, naming the stage and character skeletons next to it. | *Export ▸ Scene for runtimes* |
 
 ## The `.rigby` work file
@@ -14,6 +15,12 @@ One self-contained file, like a `.blend`: bones, slots, skins, constraints, even
 images, and the editor-only data (workspace, film output settings, poses, face controls, audio
 tracks). Open it with *File ▸ Open*. Keep it in version control or back it up; exports can always be
 made again from it.
+
+When you [import an SVG](importing-art.md#importing-an-svg), the work file keeps the vector
+source for each part alongside its rendered pixels. It also remembers the original file name,
+layer identifiers, import scale and crop positions for [reimport](importing-art.md#updating-an-imported-svg).
+[Slot folders](bones-and-slots.md#slot-groups-and-masks) and their nesting stay in the work file.
+Keep the original drawing for external edits and the `.rigby` file for rigging and animation.
 
 ## Skeleton JSON and `.skel`
 

@@ -9,7 +9,7 @@ gets most of the room; *View ▸ Panels* saves an arrangement you like.
 
 | | Area | What it is for |
 | --- | --- | --- |
-| 1 | **Menu bar** | *File* (with *New*, *Open recent*, *Import* and *Export* submenus), *Edit*, *View*, *Scripts* and *Help* (see [The Help menu](#the-help-menu)), the **SETUP** and **ANIMATE** mode tabs, and buttons for *Undo*, *Redo*, *Fit the skeleton in view* and *Show or hide bones* (hover one to see its shortcut). When an update is ready, an **Update available** button appears here too. |
+| 1 | **Menu bar** | *File* (with *New*, *Open recent*, *Import*, *Reimport* and *Export* submenus), *Edit*, *View*, *Tools*, *Scripts* and *Help* (see [The Help menu](#the-help-menu)), the **SETUP** and **ANIMATE** mode tabs, and buttons for *Undo*, *Redo*, *Fit the skeleton in view* and *Show or hide bones* (hover one to see its shortcut). When an update is ready, an **Update available** button appears here too. |
 | 2 | **Workspace switch** | **Game** or **Film**: which tools are shown. See [Workspaces](#workspaces). |
 | 3 | **Viewport toolbar** | Transform tools, the active tool's values with a key button, axes, **Bone only** (Setup mode), **Show** (what the viewport draws and what a click picks), **Weights** (when a mesh is selected), onion skin, guides and auto key. |
 | 4 | **Viewport** | The character. Select, pose and edit here. |
@@ -18,6 +18,15 @@ gets most of the room; *View ▸ Panels* saves an arrangement you like.
 | 7 | **Timeline controls** | Animation list, **+** (new animation), length, playback, loop, speed, the time display and **Key**. |
 | 8 | **Dopesheet / Graph** | Keys over time, or their curves. |
 | 9 | **Status bar** | Messages, rig statistics and zoom, and the **Log** button. |
+
+## The File menu
+
+Start or open a project at the top of **File**. Use **Import** to add artwork and
+**Reimport** to [refresh matching layers](importing-art.md#updating-an-imported-svg).
+**Export** groups still images, game formats and atlas settings. In Film, **Render animation**
+sits just below **Export**.
+
+![File menu with Export open, showing Pose as SVG, Sprite sheet, game formats, JSON version and Atlas options](images/file-menu.jpg "File ▸ Export in a Game project")
 
 ## Command search
 
@@ -37,7 +46,7 @@ Every edit means one of two things, chosen by the mode:
 | Bones | Create, delete, reparent, set length. | Pose them. |
 | Images and meshes | Place them, edit vertices, paint weights. | Swap images, deform meshes (deform keys). |
 | Mode tab | **SETUP** lit blue | **ANIMATE** glows orange |
-| Timeline | Hidden, so the viewport gets the room (*View ▸ Timeline in Setup mode* keeps it) | Shown |
+| Timeline | Hidden, so the viewport gets the room (*View ▸ Timeline ▸ Timeline in Setup mode* keeps it) | Shown |
 
 Switch with <kbd>Tab</kbd> or by clicking the other tab in the menu bar. The same transform tools
 work in both modes; only the result differs.
@@ -49,7 +58,7 @@ work in both modes; only the result differs.
 | Select a bone or image | Click it. |
 | Pick what's underneath | <kbd>Alt</kbd>+click again and again: it steps through everything under the cursor (the bones nearest first, then each image front to back). The status bar says which one of how many. |
 | Add to or remove from the selection | <kbd>Ctrl</kbd>+click. |
-| Select all bones, or the parent, children or whole branch of the selection | *Edit ▸ Select all bones* (<kbd>Ctrl</kbd>+<kbd>A</kbd>) and *Edit ▸ Select related* (<kbd>[</kbd>, <kbd>]</kbd>, <kbd>Ctrl</kbd>+<kbd>]</kbd>). Hidden and locked bones are left out. |
+| Select all bones, or the parent, children or whole branch of the selection | *Edit ▸ Select ▸ All bones* (<kbd>Ctrl</kbd>+<kbd>A</kbd>) and *Parent*, *Children* or *Whole branch* in the same submenu (<kbd>[</kbd>, <kbd>]</kbd>, <kbd>Ctrl</kbd>+<kbd>]</kbd>). Hidden and locked bones are left out. |
 | Box select | Drag in empty space (with <kbd>Ctrl</kbd> held, adds to the selection). |
 | Transform the selection | Drag it with the active tool, or drag empty space while bones are selected. |
 | Pan | Right or middle drag. |
@@ -109,40 +118,45 @@ direction the Translate tool moves.
 
 ### View options
 
-The *View* menu has three groups.
+The first three commands in **View** fit the skeleton, frame the selection or return to 100% zoom.
+Use **Show bones** and **Hide overlays** to switch between the rig and the artwork.
 
-**Viewport**, what is drawn over the art (remembered between sessions):
+![View menu with the bone size slider and the three bone link options](images/view-menu.jpg "View ▸ Bones keeps size and parent links together")
+
+**Viewport controls**
 
 - *Show bones*. The bone button in the menu bar and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>
   do the same.
-- *Bone size*: a slider (50% to 250%) for how big bones are drawn, smaller for tiny or pixel-art
-  characters and bigger for large ones. The viewport follows as you drag; *Normal size* puts it back.
+- *Bones ▸ Bone size* changes how large bones appear, from 50% to 250%. Drag the slider or use the arrow keys. *Normal size* restores 100%.
   Bones stay as easy to click at any size.
 - *Shapes*: clipping masks, bounding boxes, paths and points, one switch per kind. A shape you
   select stays visible even when its kind is hidden, so you can still edit it.
-- *Bone links* draws a dashed line from a bone to its parent wherever the child doesn't start at its
+- *Bones ▸ Bone links* draws a dashed line from a bone to its parent wherever the child doesn't start at its
   parent's tip, so the hierarchy reads in the viewport: *Selected branch* (the default: the selected
   bones up to the root and down to their children), *All bones* or *Off*.
-- *Show output frame* and *Preview film effects* (Film workspace).
+- *Motion paths* traces the tip of a selected bone over the animation.
+- *Show output frame* and *Preview film effects* are available in Film.
 - **Hide overlays** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd>, or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd>
   with the Blender-like shortcuts) hides bones, shapes, selection outlines and guides at once, to
   watch the animation as it renders. Press it again to bring them back.
 - *Show and unlock all* undoes every eye and lock set in the tree.
 
-**Timeline**:
+**View ▸ Timeline**
 
 - *Timeline in Setup mode* keeps the timeline on screen in Setup mode.
 - *Tween lines* draws a thin line in the dopesheet between keys that blend into each other (on by
   default). See [The dopesheet](animating.md#the-dopesheet).
 
-**Window**:
+![View menu with Timeline in Setup mode and Tween lines in the Timeline submenu](images/timeline-menu.jpg "View ▸ Timeline controls the dopesheet display")
+
+**Panels and appearance**
 
 - *Panels*: the **Rig panel** (skins, constraints, meshes and events in a panel of their own, left
   of the viewport, so the tree keeps only the bone hierarchy), your [saved layouts](#saved-layouts),
   and *Reset panels*.
 - *Themes…* and the **Log** window.
 
-The menu ends with the zoom commands. The viewport renderer and the shortcut preset are in
+The viewport renderer and the shortcut preset are in
 [Preferences](preferences.md) (*Interface*).
 
 ## Tree
@@ -171,9 +185,25 @@ The tree has collapsible sections:
 Bones also have an onion-skin button that limits onion skinning to that bone and its children.
 See [Onion skin](onion-skin.md).
 
+### The Edit menu
+
+**Edit** groups animation commands under **Keyframes**, pose copying and pasting under
+**Pose**, and bone selection under **Select**. The menu shows the current shortcut preset.
+**Delete selection** follows the Delete shortcut, including selected keys and vertices.
+
+![Edit menu in Animate with Keyframes open and the active shortcuts next to each command](images/edit-menu.jpg "Edit ▸ Keyframes with a bone selected in Animate")
+
+In Setup, use **Duplicate bone** or **Mirror to the other side** on a non-root bone.
+In Animate, select bones to key their transforms. Select timeline keys to cut or copy them.
+**Paste reversed** needs copied keys and a destination animation. **Paste flipped** uses
+the separate pose clipboard. See [Animation](animating.md) and [Poses](poses-and-faces.md).
+
+With a submenu button focused, press **Right** to open it and **Left** to return to its parent.
+
 ### Undo history
 
-*Edit ▸ Undo history* lists your recent steps by what they did ("Pasted the pose on 1 bone",
+**Undo** and **Redo** show the step when a description is available. Hover over a shortened
+description to see the full text. *Edit ▸ Undo history* lists your recent steps by what they did ("Pasted the pose on 1 bone",
 "hand_right is now on forearm_r"), oldest at the top, then *Now*, then the steps you undid. Pick a step
 to go back to just before it, or forward to it. Preferences ▸ Editing ▸ Undo steps sets how many are
 kept.
@@ -196,7 +226,7 @@ Hover a bone or slot row for its **eye** and **lock** buttons:
 - **Alt+click** on a bone's eye or lock applies it to the whole branch: the bone, every bone below it
   and all their slots.
 
-Both only change the editor's view: renders, exports and the runtimes always show everything. They
+Game exports and animation renders ignore these controls. **Pose as SVG** follows slot visibility. The settings
 are saved in the work file and are part of undo. *View ▸ Show and unlock all* clears them all.
 
 ## Inspector
@@ -327,6 +357,14 @@ window: a state machine previewed in its own window poses the character in the m
 popped-out window keeps it above every other window, other apps included, and it stays pinned the
 next time that panel pops out.
 
+## The Tools menu
+
+Use **Tools** to [rig artwork](autorig.md), [retarget animations](retargeting.md),
+[track motion from video](motion-from-video.md) or [check a skeleton file](migrating-from-spine.md).
+Use **File ▸ Import** for new artwork and **File ▸ Reimport** to update existing PSD or SVG parts.
+
+![Tools menu showing AutoRig artwork, Retarget animations, Motion from video and Check a skeleton file](images/tools-menu.jpg "Tools collects rigging, motion and migration commands")
+
 ## The Help menu
 
 | Item | What it does |
@@ -337,7 +375,8 @@ next time that panel pops out.
 | *Tutorials…*, *Keyboard shortcuts…* | Interactive lessons, and every shortcut with a search. |
 | *Documentation* | These pages. |
 | *Connect an AI assistant…* | Sets up the [MCP server](mcp.md) for an AI assistant. |
-| *Community ▸* | *Discord* (the community), the *Devlog* (release news) and this version's *Release notes*. |
+| *Get runtimes…* | Download [runtimes](runtimes.md) for this editor version. |
+| *Community ▸* | [Share to Discord](export.md#share-to-discord), *Discord* (the community), the *Devlog* (release news) and this version's *Release notes*. |
 | *Report a problem ▸* | *Report an issue* on GitHub, or *Report a crash…*: a report of recent errors to copy or post. |
 | *Support Rigby2D…* | The monthly goal, the Founding Supporters, everyone who funds Rigby2D and the code contributors, with a link to sponsor. |
 | *Check for updates…* | Desktop app: looks for a new version now (it also checks at startup and every few hours; *Preferences ▸ General*). |

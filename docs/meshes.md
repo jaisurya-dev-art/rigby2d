@@ -45,6 +45,10 @@ With **All, one mesh each**, generating again replaces the meshes it made before
 more. A mesh with holes or several shapes keeps every outline as an edge (Spine's mesh edges), so
 adding, moving or deleting vertices later never fills the holes in.
 
+A single closed, solid SVG fill can supply the outline directly, preserving fractional
+coordinates. Set **Smoothing** and **Expand** to zero to keep sharp corners. Strokes,
+clipping, multiple shapes and negative expansion use the image alpha instead.
+
 ### Keeping vertices you placed
 
 Vertices you **lock** stay exactly where they are when the mesh is generated again (position,

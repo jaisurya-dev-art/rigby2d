@@ -459,6 +459,8 @@ function documentation() {
 
 export default defineConfig({
   root: here,
+  // Running the docs alongside the editor must not evict its lazy imports (e.g. ag-psd).
+  cacheDir: path.join(repo, 'node_modules/.vite-site'),
   base: process.env.SITE_BASE ?? '/',
   clearScreen: false,
   plugins: [siteChrome(), comparePages(), socialImage(), supportersFile(), fundingManifest(), documentation(), demoFiles(), brandFiles(), starterFiles(), addonFiles(), devlogFiles()],

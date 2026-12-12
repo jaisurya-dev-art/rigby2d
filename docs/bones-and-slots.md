@@ -122,6 +122,27 @@ files are kept and exported).
 
 <figure><video src="videos/draw-order-drag.mp4" poster="videos/draw-order-drag.jpg" controls muted loop playsinline preload="none" aria-label="Dragging a slot in the Draw order list, with the side preview and the viewport glow"></video><figcaption>Dragging a slot in the Draw order list, with the side preview and the viewport glow (video by @maruccimauro)</figcaption></figure>
 
+### Slot groups and masks
+
+In **Draw order**, Ctrl+click to pick several slots or Shift+click to select a range.
+Press **Ctrl+G** or click the folder button. Drag the group to move the slots together,
+double-click its name to rename it or right-click and choose **Ungroup** to keep the slots
+in place without the folder. You can also select a member slot and press **Ctrl+Shift+G**.
+To take out just one slot, right-click it and choose **Remove from group**. Folders and their
+nesting are saved in the work file.
+
+Click the folder eye to hide or show all its slots, including nested folders. The lock
+prevents picking those slots in the viewport. Both controls leave the folder open or closed
+as you had it. The disclosure arrow only folds the list. Hidden slots are omitted from
+**Pose as SVG**. The eye has no effect on game exports.
+
+![Draw order showing the eye and lock on the Ears folder above its two member slots](images/slot-group.jpg "Hover over Ears to show the controls for both ears")
+
+In Setup, right-click a group and choose **Add clipping mask**. The new mask sits behind
+the group and ends at its front slot. Hover over a clipped slot in Draw order to see which
+mask affects it. To start from an image outline, select the mask and choose **Trace from art**.
+Use **Edit shape** to adjust the points.
+
 ## Attachments
 
 | Type | What it is | Create it with |

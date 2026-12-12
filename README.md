@@ -128,7 +128,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
   **MCP server** so AI assistants such as Claude can inspect, rig and animate your projects.
 - **Lossless skeleton JSON (3.8, 4.2, 4.3) and binary `.skel`** with texture atlases, played by nine
   runtimes: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator and Python
-  (Ren'Py)**, all checked frame by frame against the editor. *File ▸ Get runtimes* installs them.
+  (Ren'Py)**, all checked frame by frame against the editor. *Help ▸ Get runtimes* installs them.
 - **Sprite sheets** for engines that play frames: packed with TexturePacker/Aseprite-style JSON, a
   Defold atlas, or PNG frames, with loops that join up.
 - **Welcome screen, tutorials and demos**: lessons in the app, signed auto-updates on the desktop, and

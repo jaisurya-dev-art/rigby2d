@@ -19,7 +19,7 @@ layers, or PNG files.
 
 ## Importing a PSD
 
-*File ▸ Import ▸ PSD…* imports every pixel layer:
+*File ▸ Import ▸ Photoshop (PSD)…* imports every pixel layer:
 
 - Each layer becomes an image in its own slot on the root bone, exactly where it sits in the canvas.
 - The canvas's bottom center becomes the origin of the world, so a character drawn standing on the
@@ -78,7 +78,7 @@ animation.
 
 ### Reimporting a PSD
 
-After the artist updates the PSD, *File ▸ Import ▸ Reimport PSD…* brings the new art into the rig
+After the artist updates the PSD, *File ▸ Reimport ▸ Photoshop (PSD)…* brings the new art into the rig
 you already built. Pick the updated file, and every part whose layer has the same name gets the new
 pixels:
 
@@ -128,19 +128,67 @@ Images used by an attachment, a particle emitter or a stage are kept.
 
 ## Importing an SVG
 
-*File ▸ Import ▸ SVG…* brings in a vector drawing from Inkscape, Affinity, Illustrator or any tool
-that saves SVG, the same way as a PSD: every layer becomes a part, placed where it was drawn, in
-drawing order, ready for [AutoRig](autorig.md).
+Choose *File ▸ Import ▸ SVG…* and select your artwork. Pick the size you expect to use in
+your game (50% to 400%). Rigby2D places the parts in drawing order, ready for [AutoRig](autorig.md).
 
-- **Layers**: Inkscape's layers (a sublayer is a part of its own), or the groups Affinity and other
-  tools export (a single group around everything is looked inside). Names come from the layer names.
-- **Hidden layers** come in hidden, so spare parts (another hat, a closed hand) are there to switch on.
-- **Size**: vector art stays sharp at any size, so you choose how large to draw it (50 % to 400 %
-  of the drawing's own size). Pick the size the character will have in your game, or larger.
-- Shapes that are in no layer come in as one more part, `background`, at the back.
+- Give parts stable IDs in your drawing app. Group shapes that should move together, like the
+  fingers of a hand. Named groups containing subgroups become folders in **Draw order**.
+- A single outer wrapper can expose individual shapes. Groups with a mask, clipping path,
+  filter or opacity stay together so the effect applies to the full part.
+- Hidden layers start hidden. Embed linked images and install any fonts the drawing needs.
 
-Text is drawn with the fonts on your computer, and images linked from outside the file are left out
-(embedded images are kept).
+Try the [layered fox artwork](images/fox.svg). Save the SVG to your computer, import it
+and expand **Fox** in **Draw order**. Click the eye next to **Ears** to hide both ears,
+then click it again to restore them.
+
+![Imported fox drawing with the Scarf slot selected and nested groups in Draw order](images/svg-import.jpg "The fox arrives as separate parts in their original positions")
+
+### Updating an imported SVG
+
+Save your changes in the drawing app, then choose *File ▸ Reimport ▸ SVG…* and select
+the file with the same name. Rigby2D uses the original import scale and matches layer IDs
+or, when absent, the layer name and folder path. Unnamed layers depend on their order.
+
+Matched parts keep their slots, bones, weights and animation keys. If the crop changes,
+Rigby2D adjusts image placement and mesh UVs. Check the mesh outline if you enlarged a part.
+New, missing, ambiguous and locally edited parts are skipped. The status bar gives the counts.
+The SVG option is disabled when no imported parts are eligible, including when you edited
+every part in Rigby2D. Older projects without source information need a fresh import.
+
+To try a pose and send it back to your drawing app, [export the pose as SVG](export.md#pose-as-svg).
+
+## Drawing and editing vectors
+
+In **Setup**, select a bone and choose *Edit ▸ New vector drawing*. You can also right-click a
+bone and choose **Add vector drawing**. The new slot opens with the brush selected. Draw inside
+the dashed box. To change an existing drawing or an imported SVG part, select its slot and
+choose **Edit vectors** in the Inspector.
+
+![The left ear of the fox selected for vector editing with the Vector inspector open](images/svg-edit.jpg "Select Left ear and choose Edit vectors to adjust its outline")
+
+- **Brush** draws a filled shape in the fill colour. Pen pressure varies its width.
+- **Pen** adds a corner with a click or a curve with a drag. Click the first point to close the
+  shape, or press Enter to leave it open.
+- **Select** moves shapes and edits points. Shift+click adds a shape. Drag a point or its handles,
+  Alt+drag a corner to pull out handles, or double-click a point to switch between curved and
+  sharp. Double-click an edge to add a point. Delete removes the selected point or shapes.
+- **Eraser** cuts across all shapes it touches in this drawing.
+
+Select a shape and use the **Fill** and **Stroke** switches to turn each paint on or off.
+Click the colour swatch to open the editor’s colour picker. Adjust **Stroke width** separately.
+In **Shapes**, you can duplicate or mirror a selection, bring it to the front, send it to the
+back, simplify its outline or smooth its curves. These operations affect the shapes inside
+one image. Use **Draw order** to reorder whole slots.
+
+For example, to cut a hole in a wheel, draw the inner circle on top of the outer one. Select
+both and choose **Subtract**. **Unite** joins shapes, **Intersect** keeps the overlap and
+**Exclude** leaves the overlap out. Each operation is one undo step.
+
+Choose **Finish editing** to return to the slot. The drawing belongs to the image, so other
+slots using that image also change. The work file keeps the SVG source. The editor redraws it
+as you zoom, while game exports use the image pixels at the part's original resolution.
+Keep the original SVG for complex effects, text and embedded images that may not round-trip
+through path editing.
 
 ## Importing PNG images
 

@@ -9,7 +9,7 @@ others. It runs on your computer: nothing is uploaded, and it works offline.
 ## Making an animation from a video
 
 1. Open the character that should get the animation.
-2. Choose *File ▸ Motion from video…* and pick a video (`.mp4`, `.webm`, `.mov`, `.m4v`, `.mkv` or
+2. Choose *Tools ▸ Motion from video…* and pick a video (`.mp4`, `.webm`, `.mov`, `.m4v`, `.mkv` or
    `.ogv`).
 3. If more than one person is in the picture, drag on the video to draw a box around the actor.
    Only the inside of the box is tracked. **Track the whole picture** removes the box.

@@ -96,7 +96,7 @@
 - **偏好设置与插件**：界面语言（英语、日语、中文、韩语、西班牙语、葡萄牙语）、界面缩放、可选 Reference 或 Blender 风格按键的快捷键，以及在沙盒中运行的 Python 插件库。参见[插件](https://rigby2d.com/docs/addons.html)。
 - **从其他工具迁移**：可打开 Spine 导出文件（附迁移检查器）、DragonBones 项目和 Aseprite 文件（标签会变成动画）。参见[从 Spine 迁移](https://rigby2d.com/docs/migrating-from-spine.html)和[从 DragonBones 迁移](https://rigby2d.com/docs/migrating-from-dragonbones.html)。
 - **自动化**：Python 脚本、`rigby` 命令行（在脚本和 CI 中转换、校验、导出、AutoRig 和 GPU 渲染，参见[命令行](https://rigby2d.com/docs/cli.html)），以及内置的 **MCP 服务器**，让 Claude 等 AI 助手检查、绑定和制作你的项目动画。
-- **无损的骨架 JSON（3.8、4.2、4.3）和二进制 `.skel`**，附纹理图集，可由九个运行时播放：**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator 和 Python（Ren'Py）**，全部逐帧与编辑器比对。*文件 ▸ 获取运行时* 即可安装。
+- **无损的骨架 JSON（3.8、4.2、4.3）和二进制 `.skel`**，附纹理图集，可由九个运行时播放：**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator 和 Python（Ren'Py）**，全部逐帧与编辑器比对。*帮助 ▸ 获取运行时* 即可安装。
 - **精灵表**：面向逐帧播放的引擎，打包为 TexturePacker/Aseprite 风格的 JSON、Defold 图集或 PNG 帧，循环首尾相接。
 - **欢迎界面、教程和演示**：应用内课程、桌面版的签名自动更新，以及演示项目（**Mammoth**、**NILA**、**Rigbytron** 和两人同台的**场景**），也可在[演示页面](https://rigby2d.com/demos/)获取可直接用于游戏的导出（演示内容 © Rigby2D，适用其[演示许可](../branding/DEMO-LICENSE.md)）。
 

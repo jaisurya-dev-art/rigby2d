@@ -10,7 +10,7 @@ slots, skins, meshes, constraints and animations work the way you already know.
 
 ## 1. Check your files
 
-*File ▸ Import ▸ Check a skeleton file…* reads a `.json` or `.skel` and lists what it holds and how
+*Tools ▸ Check a skeleton file…* reads a `.json` or `.skel` and lists what it holds and how
 each feature carries over, before you open anything:
 
 | Mark | Means |
@@ -72,6 +72,6 @@ your game. They load the same `.json` / `.skel` + `.atlas` exports:
 | Web (any engine) | The JavaScript runtime and WebGL renderer |
 | Native | The Rust runtime |
 
-*File ▸ Get runtimes…* downloads the runtime that matches your editor. The APIs follow the same
+*Help ▸ Get runtimes…* downloads the runtime that matches your editor. The APIs follow the same
 model (a skeleton, an animation state with tracks, crossfades and queues, events, skins), so
 porting game code is mostly renaming: see [Runtimes](runtimes.md).

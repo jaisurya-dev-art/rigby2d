@@ -96,7 +96,7 @@
 - **환경설정과 애드온**: 언어(영어, 일본어, 중국어, 한국어, 스페인어, 포르투갈어), 인터페이스 배율, Reference 및 Blender 방식 키를 고를 수 있는 단축키, 샌드박스에서 실행되는 Python 애드온 갤러리. [애드온](https://rigby2d.com/docs/addons.html) 참고.
 - **다른 도구에서 옮겨오기**: Spine 내보내기 파일(마이그레이션 검사기 포함), DragonBones 프로젝트, Aseprite 파일(태그가 애니메이션이 됨)을 엽니다. [Spine에서 옮겨오기](https://rigby2d.com/docs/migrating-from-spine.html)와 [DragonBones에서 옮겨오기](https://rigby2d.com/docs/migrating-from-dragonbones.html) 참고.
 - **자동화**: Python 스크립팅, `rigby` 명령줄(스크립트와 CI에서 변환, 검증, 내보내기, AutoRig, GPU 렌더링. [명령줄](https://rigby2d.com/docs/cli.html) 참고), 그리고 Claude 같은 AI 어시스턴트가 프로젝트를 살펴보고 리깅하고 애니메이션할 수 있는 내장 **MCP 서버**.
-- **무손실 스켈레톤 JSON(3.8, 4.2, 4.3)과 바이너리 `.skel`**, 텍스처 아틀라스 지원. **JavaScript, Phaser, PixiJS, Rust, C++(Defold), Unity, Godot, Cocos Creator, Python(Ren'Py)** 아홉 가지 런타임에서 재생되며 모두 에디터와 프레임 단위로 대조됩니다. *파일 ▸ 런타임 받기*로 설치합니다.
+- **무손실 스켈레톤 JSON(3.8, 4.2, 4.3)과 바이너리 `.skel`**, 텍스처 아틀라스 지원. **JavaScript, Phaser, PixiJS, Rust, C++(Defold), Unity, Godot, Cocos Creator, Python(Ren'Py)** 아홉 가지 런타임에서 재생되며 모두 에디터와 프레임 단위로 대조됩니다. *도움말 ▸ 런타임 받기*로 설치합니다.
 - **스프라이트 시트**: 프레임을 재생하는 엔진용으로 TexturePacker/Aseprite 방식 JSON, Defold 아틀라스, PNG 프레임으로 패킹하며, 반복이 자연스럽게 이어집니다.
 - **시작 화면, 튜토리얼, 데모**: 앱 안의 강좌, 데스크톱의 서명된 자동 업데이트, 데모 프로젝트(**Mammoth**, **NILA**, **Rigbytron**, 둘이 함께 나오는 **장면**). [데모 페이지](https://rigby2d.com/demos/)에서 게임용 내보내기도 받을 수 있습니다(데모 콘텐츠 © Rigby2D, 별도의 [데모 라이선스](../branding/DEMO-LICENSE.md)).
 

@@ -22,7 +22,7 @@ characters on a stage with a moving camera and parallax.
 The landing page of the [website](https://rigby2d.com/) plays NILA with the
 JavaScript runtime.
 
-**From the editor:** *File ▸ Get runtimes…* downloads the runtimes that match your editor's version:
+**From the editor:** *Help ▸ Get runtimes…* downloads the runtimes that match your editor's version:
 the Unity package (or its git URL), the Godot addon for your system (or installs it straight into a
 Godot project), the Cocos Creator package (or installs it straight into a Cocos project), the
 Ren'Py runtime (or installs it straight into a Ren'Py project's game folder) and its demo game, and the
@@ -243,7 +243,7 @@ order with your sprites and labels, follows the node's color and opacity, and wo
 projects. It plays every Rigby2D feature with the JavaScript runtime, so characters move exactly as
 in the editor. Tested in Cocos Creator 3.8.8.
 
-1. Unzip `rigby2d-cocos-<version>.zip` into your project's `assets/` (or use *File ▸ Get runtimes… ▸
+1. Unzip `rigby2d-cocos-<version>.zip` into your project's `assets/` (or use *Help ▸ Get runtimes… ▸
    Install into a project…*).
 2. Copy your exported `.json` (or `.skel`), `.atlas` and `.png` into `assets/`. Cocos turns the
    `.json` + `.atlas` pair into a *Skeleton Data* asset.
@@ -304,7 +304,7 @@ See the [Unity guide](https://github.com/jaisurya-dev-art/rigby2d/blob/develop/r
 
 The `RigbySkeleton2D` node for Godot 4.3+ (prebuilt for Windows x64, macOS and Linux x64).
 Install the `rigby2d-godot-addon` zip for your system from the
-[Releases](https://github.com/jaisurya-dev-art/rigby2d/releases), or with *File ▸ Get runtimes…* in
+[Releases](https://github.com/jaisurya-dev-art/rigby2d/releases), or with *Help ▸ Get runtimes…* in
 the editor, into your project, add the node, and set *Skeleton File*, *Atlas File* and *Animation*.
 
 ```gdscript

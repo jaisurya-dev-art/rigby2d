@@ -96,7 +96,7 @@
 - **環境設定とアドオン**：言語（英語、日本語、中国語、韓国語、スペイン語、ポルトガル語）、インターフェースの拡大率、Reference と Blender 風キーを選べるショートカット、サンドボックスで動く Python アドオンのギャラリー。[アドオン](https://rigby2d.com/docs/addons.html)を参照。
 - **他のツールからの移行**：Spine の書き出しファイル（移行チェッカー付き）、DragonBones のプロジェクト、Aseprite ファイル（タグがアニメーションに）を開けます。[Spine からの移行](https://rigby2d.com/docs/migrating-from-spine.html)と[DragonBones からの移行](https://rigby2d.com/docs/migrating-from-dragonbones.html)を参照。
 - **自動化**：Python スクリプト、`rigby` コマンドライン（変換、検証、書き出し、AutoRig、GPU レンダリングをスクリプトや CI から。[コマンドライン](https://rigby2d.com/docs/cli.html)を参照）、そして Claude などの AI アシスタントがプロジェクトを調べ、リグし、アニメーションできる **MCP サーバー**を内蔵。
-- **ロスレスなスケルトン JSON（3.8、4.2、4.3）とバイナリ `.skel`**、テクスチャアトラス。**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator、Python（Ren'Py）**の 9 つのランタイムで再生でき、すべてエディターとフレーム単位で照合済み。*ファイル ▸ ランタイムを入手* でインストールできます。
+- **ロスレスなスケルトン JSON（3.8、4.2、4.3）とバイナリ `.skel`**、テクスチャアトラス。**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator、Python（Ren'Py）**の 9 つのランタイムで再生でき、すべてエディターとフレーム単位で照合済み。*ヘルプ ▸ ランタイムを入手* でインストールできます。
 - **スプライトシート**：フレームを再生するエンジン向けに、TexturePacker／Aseprite 形式の JSON、Defold アトラス、PNG フレームとしてパック。ループはつなぎ目なくつながります。
 - **ようこそ画面・チュートリアル・デモ**：アプリ内のレッスン、デスクトップ版の署名付き自動アップデート、デモプロジェクト（**Mammoth**、**NILA**、**Rigbytron**、2 人が登場する**シーン**）。[デモページ](https://rigby2d.com/demos/)ではゲーム用の書き出しデータも配布（デモコンテンツ © Rigby2D、[デモライセンス](../branding/DEMO-LICENSE.md)）。
 
