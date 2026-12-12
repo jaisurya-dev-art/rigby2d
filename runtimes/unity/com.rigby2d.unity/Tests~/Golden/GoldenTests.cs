@@ -157,6 +157,71 @@ static class GoldenTests
         return (worst, 0, at);
     }
 
+    static void CheckMovingMask(List<string> failures)
+    {
+        // The mask has its own bone. Keep drawing the same 12x12 region as the mask moves.
+        const string json = @"{
+            'skeleton':{'spine':'4.3.0'},'bones':[{'name':'root'},{'name':'clip','parent':'root'}],
+            'slots':[{'name':'mask','bone':'clip','attachment':'mask'},
+                     {'name':'end','bone':'root','attachment':'box'}],
+            'skins':[{'name':'default','attachments':{
+                'mask':{'mask':{'type':'clipping','end':'end','vertexCount':5,
+                    'vertices':[-1,-1, -1,1, 0,0, 1,1, 1,-1]}},
+                'end':{'box':{'width':12,'height':12}}
+            }}]}";
+        var sk = Skeletons.Load(System.Text.Encoding.UTF8.GetBytes(json.Replace('\'', '"')));
+        var pose = new SkeletonPose(sk);
+        new PlaybackState().Apply(sk, pose);
+        var lookup = new RegionLookup(sk, Atlas.Parse("test.png\nsize: 12,12\nbox\nbounds: 0,0,12,12\n"));
+        var builder = new MeshBuilder();
+        void Check(string label, double expected)
+        {
+            builder.Build(pose, lookup, Color4.White);
+            var p = builder.Positions;
+            double area = 0;
+            for (int i = 0; i < builder.IndexCount; i += 3)
+            {
+                int a = 2 * builder.Indices[i], b = 2 * builder.Indices[i + 1], c = 2 * builder.Indices[i + 2];
+                area += Math.Abs((p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1])) * 0.5;
+            }
+            if (!(Math.Abs(area - expected) < 1e-5)) failures.Add($"mask {label}: area {area}, expected {expected}");
+        }
+
+        Check("original", 3);
+        pose.World[1] = new Affine(1, 0, 0, 1, 0.25, 0.25);
+        Check("translated", 3);
+        pose.World[1] = new Affine(-1, 0, 0.5, 2, 0.75, 0.5);
+        Check("mirrored and sheared", 6);
+        pose.World[1] = new Affine(1, 0, 0, 1, 12, 0);
+        Check("translated outside", 0);
+        pose.World[1] = new Affine(1, 0, 0, 0, 0, 0);
+        Check("collapsed", 0);
+        pose.World[1] = Affine.Identity;
+        var mask = pose.SlotAttachment(0);
+        long key = SkeletonPose.DeformKey(0, mask.Name);
+        pose.Deform[key] = new double[] { 0, 0, 0, 0, 0, 0.5 };
+        Check("deformed", 3.5);
+        pose.Deform.Remove(key);
+        Check("restored", 3);
+        mask.Vertices.Plain[5] = 1.5;
+        Check("convex", 4.5);
+        mask.Vertices.Plain[5] = -0.5;
+        Check("edited in place", 2.5);
+
+        var plain = mask.Vertices;
+        mask.Vertices = new Vertices { Weighted = new[] {
+            new[] { new Weight { Bone = 0, X = 0, Y = 0, W = 1 } },
+            new[] { new Weight { Bone = 0, X = 2, Y = 0, W = 1 } },
+            new[] { new Weight { Bone = 1, X = 0, Y = 1, W = 1 } }
+        } };
+        Check("weighted", 1);
+        pose.World[1] = new Affine(1, 0, 0, 2, 0, 0);
+        Check("weighted pose changed", 2);
+        mask.Vertices = plain;
+        Check("plain again", 5);
+    }
+
+
     static List<string> ReplayScene(string root, Json golden, string label)
     {
         var failures = new List<string>();
@@ -377,6 +442,7 @@ static class GoldenTests
         if (!string.IsNullOrEmpty(extra)) files.AddRange(Directory.GetFiles(extra, "*.golden.json"));
         var failures = new List<string>();
         int machines = 0;
+        CheckMovingMask(failures);
         foreach (var file in files)
         {
             var golden = Json.Parse(File.ReadAllText(file));
