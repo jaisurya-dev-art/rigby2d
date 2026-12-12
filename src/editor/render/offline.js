@@ -4,6 +4,7 @@
 // MP4 (H.264). Physics and other time-dependent state are simulated frame by frame, so renders are
 // deterministic.
 
+import { rasterizeSvg, vectorDensities, vectorScale } from '../vectorart.js';
 import { Pose } from '../../core/pose.js';
 import { PHYSICS_SETTLE, hasPhysics, settlePhysics } from './settle.js';
 import { AnimationState } from '../../core/state.js';
@@ -53,6 +54,8 @@ export class FrameRenderer {
     this.pixelGrid = new PixelGrid(this.renderer);
     this.textures = new Map();
     this.images = images;
+    this.vectorSizes = new Map();
+    this.vectors = new Map(doc.images.filter((i) => i.vector).map((i) => [i.name, i]));
     const bounds = s.frame ? null : animationBounds(doc, job.animation, s.fps);
     const f = outputFrame({ ...s, width: this.width, height: this.height }, bounds);
     this.camera = { x: f.cx, y: f.cy, zoom: 1 / f.scale };
@@ -110,8 +113,24 @@ export class FrameRenderer {
     };
   }
 
-  lookup(name) {
-    const canvas = this.images.get(name);
+  // Upgrade a texture only when the posed artwork needs more pixels. Keep the
+  // source canvas untouched and reuse the larger texture for subsequent frames.
+  async prepareVectors() {
+    const camera = cameraFor(this.job.settings, this.doc, this.pose, this.camera);
+    for (const [name, density] of vectorDensities(this.doc, this.pose, camera.zoom)) {
+      const img = this.vectors.get(name);
+      const k = vectorScale(density, img.width, img.height);
+      if (k <= (this.vectorSizes.get(name) ?? 1)) continue;
+      const canvas = await rasterizeSvg(img.vector, img.width * k, img.height * k);
+      const old = this.textures.get(name);
+      if (old) this.renderer.deleteTexture(old.tex);
+      this.textures.delete(name);
+      this.lookup(name, canvas);
+      this.vectorSizes.set(name, k);
+    }
+  }
+
+  lookup(name, canvas = this.images.get(name)) {
     if (!canvas || !canvas.width) return null;
     let entry = this.textures.get(name);
     if (!entry) {
@@ -122,7 +141,7 @@ export class FrameRenderer {
   }
 
   /** Renders frame `n` (frames must be requested in increasing order). */
-  render(n) {
+  async render(n) {
     if (this.film) return this.renderFilm(n);
     const { doc, gl, job } = this;
     const dt = 1 / job.settings.fps;
@@ -144,6 +163,7 @@ export class FrameRenderer {
     else gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const camera = cameraFor(job.settings, doc, this.pose, this.camera);
+    if (this.vectors.size) await this.prepareVectors();
     const scene = () => this.renderer.drawSkeleton(doc, this.pose, (name) => this.lookup(name), { between: this.actorDrawer() });
     // Pixel art on a pixel grid renders at its own pixel size, scaled up sharp (as in the viewport).
     if (!(doc.pixelGrid > 0 && this.pixelGrid.draw(this.width, this.height, camera, doc.pixelGrid, scene))) {
@@ -159,7 +179,7 @@ export class FrameRenderer {
    * Frame `n` with film effects. With motion blur, the shutter's sub-frames are simulated (physics
    * included) and averaged; the time before the shutter opens is stepped without drawing.
    */
-  renderFilm(n) {
+  async renderFilm(n) {
     const { doc, gl, job } = this;
     const fps = job.settings.fps;
     const dt = 1 / fps;
@@ -185,6 +205,7 @@ export class FrameRenderer {
       this.poseScene(this.frame > 0 ? dt : 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       clear();
+      if (this.vectors.size) await this.prepareVectors();
       this.drawFilm(n / fps, null);
     } else {
       // Shutter: open for `shutter`/360 of the frame, ending at frame n.
@@ -197,6 +218,7 @@ export class FrameRenderer {
         this.frame = n;
         this.state.apply(doc, this.pose);
         this.poseScene(open / mb.samples);
+        if (this.vectors.size) await this.prepareVectors();
         const sub = post.acquire(this.width, this.height);
         this.drawFilm(n / fps - open + (open * k) / mb.samples, sub.fb);
         post.bind(acc);
@@ -368,7 +390,7 @@ export async function renderJob(doc, images, job, progress = () => true) {
       const scratch = {};
       const inflight = [];
       for (let f = range.start; f <= range.end; f++) {
-        r.render(f);
+        await r.render(f);
         const file = { name: `${job.name}_${String(f).padStart(digits, '0')}.png`, bytes: null };
         files.push(file);
         if (pool) {
@@ -406,7 +428,7 @@ export async function renderGif(doc, images, job, progress = () => true) {
     const frames = [];
     const scratch = {};
     for (let f = range.start; f <= range.end; f++) {
-      r.render(f);
+      await r.render(f);
       frames.push(readFrame(r.gl, r.width, r.height, scratch).slice());
       if (progress(f - range.start + 1, range.count) === false) return null;
       // Let the progress bar draw.
@@ -492,7 +514,7 @@ async function encodeVideo(doc, images, jobs, job, progress) {
       r = new FrameRenderer(doc, images, { ...segment, settings: s, width, height });
       for (let f = range.start; f <= range.end; f++, i++) {
         if (failure) throw failure;
-        r.render(f);
+        await r.render(f);
         const timestamp = Math.round((i * 1e6) / s.fps);
         const timing = { timestamp, duration: Math.round(1e6 / s.fps) };
         // A key frame starts every animation, so players can seek to each one.

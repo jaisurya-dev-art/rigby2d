@@ -99,7 +99,7 @@ window.rigbyRender = {
       // The upload of a frame (its Blob holds a copy) overlaps drawing the next one; frames arrive in order.
       let pending = null;
       for (let f = range.start, k = 0; f <= range.end; f++, k++) {
-        r.render(f);
+        await r.render(f);
         r.gl.readPixels(0, 0, r.width, r.height, r.gl.RGBA, r.gl.UNSIGNED_BYTE, px);
         const body = new Blob([px]);
         await pending;

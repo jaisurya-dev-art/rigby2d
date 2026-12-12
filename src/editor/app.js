@@ -9,6 +9,7 @@ import { remEuclid } from '../core/state.js';
 import { playBounds } from './playrange.js';
 import * as edit from './edit.js';
 import { Images } from './images.js';
+import { poseSvg } from './posesvg.js';
 import * as io from './io.js';
 import * as platform from './platform.js';
 import { freeVersion, saveAsName, splitPath } from './savename.js';
@@ -1060,6 +1061,23 @@ export class App {
     const used = new Set(this.doc.audio.map((t) => t.sound));
     const audioFiles = [...sounds].filter(([name]) => used.has(name)).map(([name, s]) => ({ path: `audio/${name}`, bytes: s.bytes }));
     return io.saveWorkfile(path, fs, this.doc, this.images, [...audioFiles, ...actorEntries(this.doc)], { backups });
+  }
+
+  /** Capture the pose before the file picker, even when playback is running. */
+  async exportPoseSvg() {
+    try {
+      const view = this.viewport;
+      const pose = this.playing && view?.lastPoseDoc === this.doc && view.lastPose ? view.lastPose : this.pose();
+      const svg = poseSvg(this.doc, pose, this.images);
+      if (!svg) return this.setStatus(statusMessage('No visible artwork to export'));
+      const target = await platform.pickSaveTarget((this.doc.name || 'skeleton') + '-pose.svg', 'SVG', 'svg', { single: true, download: true });
+      if (!target) return;
+      await target.fs.writeFile(target.path, new TextEncoder().encode(svg));
+      await target.fs.finish();
+      this.setStatus(statusMessage('Pose exported to {path}', { path: target.path }));
+    } catch (e) {
+      showResult(this, { ok: false, title: statusMessage('SVG export failed'), detail: errorText(e) });
+    }
   }
 
   /** Writes skeleton JSON (.json + .atlas + .png). `version` is "3.8" or "4.2". */
