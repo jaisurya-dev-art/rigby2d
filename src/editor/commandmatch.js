@@ -24,7 +24,7 @@ export function menuCommands(items, path = []) {
       }
       continue;
     }
-    if (it.label && it.action) out.push({ label: it.label, path, shortcut: it.shortcut ?? '', disabled: !!it.disabled, run: it.action, checked: it.checked });
+    if (it.label && it.action) out.push({ label: it.commandLabel ?? it.label, path, shortcut: it.shortcut ?? '', disabled: !!it.disabled, run: it.action, checked: it.checked });
   }
   return out;
 }

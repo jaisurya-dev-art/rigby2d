@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { reimportFormats } from '../src/editor/io.js';
 import { commandMatches, menuCommands } from '../src/editor/commandmatch.js';
 
 const run = () => {};
@@ -36,4 +37,32 @@ test('every word must match; names that start with the query come first', () => 
 test('disabled commands go last, and an empty query lists only enabled ones', () => {
   assert.deepEqual(commandMatches(commands, 'paste').map((c) => c.label), ['Paste keys', 'Paste keys reversed']);
   assert.ok(!commandMatches(commands, '').some((c) => c.disabled));
+});
+
+test('Reimport availability follows source art and supports old PSD layers', () => {
+  const formats = (...images) => reimportFormats({ images });
+  assert.deepEqual(formats(), { psd: false, svg: false });
+  assert.deepEqual(formats({ name: 'arm' }), { psd: true, svg: false });
+  assert.deepEqual(formats({ vector: '<svg/>' }), { psd: false, svg: false });
+  const imported = { vector: '<svg/>', svgSource: { key: 'id:hand' } };
+  assert.deepEqual(formats(imported), { psd: false, svg: true });
+  assert.deepEqual(formats(imported, { source: { x: 0, y: 0 } }), { psd: true, svg: true });
+  imported.svgSource.edited = true;
+  assert.deepEqual(formats(imported), { psd: false, svg: false });
+});
+
+test('command search distinguishes import, reimport and nested JSON versions', (t) => {
+  const original = globalThis.Node;
+  globalThis.Node = class {};
+  t.after(() => { globalThis.Node = original; });
+  const submenu = (submenuLabel, ...submenuItems) => Object.assign(new Node(), { submenuLabel, submenuItems });
+  const svg = { label: 'SVG…', action: run };
+  const items = menuCommands([
+    submenu('Import', svg),
+    submenu('Reimport', { ...svg, disabled: true }),
+    submenu('Export', submenu('JSON version', { label: '4.2…', action: run })),
+  ], ['File']);
+  assert.deepEqual(commandMatches(items, 'reimport svg').map((c) => c.path), [['File', 'Reimport']]);
+  assert.deepEqual(commandMatches(items, 'json 4.2')[0].path, ['File', 'Export', 'JSON version']);
+  assert.deepEqual(commandMatches(items, 'svg')[0].path, ['File', 'Import']);
 });

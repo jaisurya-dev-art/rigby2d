@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Selecting bones by their relation to the selection (Edit ▸ Select all bones / Select related, the
+// Selecting bones by their relation to the selection (Edit ▸ Select, the
 // tree's menu). No DOM and no app.js: tested under Node with a stand-in app.
 
 import { statusMessage } from './i18n.js';

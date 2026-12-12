@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// File ▸ Import ▸ Check a skeleton file: the migration report (migration.js) for a skeleton JSON or
+// Tools ▸ Check a skeleton file: the migration report (migration.js) for a skeleton JSON or
 // .skel file, with a button to open it.
 
 import { isSkeletonBinary, readSkeletonBinary } from '../core/binary.js';

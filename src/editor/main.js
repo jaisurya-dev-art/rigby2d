@@ -2,13 +2,15 @@
 // Rigby2D: open-source 2D skeletal animation for games, films and interactive experiences.
 // Copyright (c) 2026 jaisurya-dev-art and Rigby2D contributors
 
+import { editMenu } from './editmenu.js';
+import { reimportFormats } from './io.js';
 import { VectorResolution } from './vectorart.js';
 import { WORKSPACES, has } from './workspaces.js';
 import { emit } from '@tauri-apps/api/event';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 
 import './style.css';
-import { App, Mode, saveSetting, saveShapes, selBone } from './app.js';
+import { App, Mode, saveSetting, saveShapes } from './app.js';
 import { ACTIONS as KEY_ACTIONS, shortcutLabel, withShortcut } from './keymap.js';
 import { icon } from './icons.js';
 import { installKeyboard, isTyping, runAction } from './keys.js';
@@ -34,7 +36,7 @@ import * as playMode from './playmode.js';
 import { poseFromWire } from './posewire.js';
 import { findPanel } from './docklayout.js';
 import { GraphEditor } from './graph.js';
-import { Dopesheet, copySelectedKeys, cutSelectedKeys, deleteSelectedKeys, exitSelectModes, pasteKeys, renderControls, setPastePreviewReversed } from './timeline.js';
+import { Dopesheet, copySelectedKeys, cutSelectedKeys, deleteSelectedKeys, exitSelectModes, hasClipboard, pasteKeys, renderControls, setPastePreviewReversed } from './timeline.js';
 import { Viewport } from './viewport.js';
 import { checkItem, closeMenu, h, isMenuOpen, menuHeading, menuNote, popupMenu, submenuItem, widgetState } from './widgets.js';
 import { uiIcon } from './ui.js';
@@ -137,8 +139,8 @@ function zoomActual() {
 }
 
 function menus() {
+  const reimport = reimportFormats(app.doc);
   return {
-    // Grouped so the menu stays short as features grow: New, Import and Export open submenus.
     File: [
       submenuItem(t('New'), [
         { label: t('Game project'), action: () => app.newDocument('game') },
@@ -147,97 +149,72 @@ function menus() {
       ]),
       { label: t('Open…'), shortcut: 'Ctrl+O', title: t('Open a .rigby work file, or import a skeleton .json / .skel'), action: () => app.openDialog() },
       submenuItem(t('Open recent'), recentItems),
-      submenuItem(t('Recover'), () => recovery.menu(), { title: t('Unsaved work kept by auto-save, or discarded at the last quit') }),
       { label: t('Open demo…'), action: () => openDemoPicker(app) },
+      submenuItem(t('Recover'), () => recovery.menu(), { title: t('Unsaved work kept by auto-save, or discarded at the last quit') }),
       'separator',
       { label: t('Save'), shortcut: t('Ctrl+S'), action: () => app.save(false) },
       { label: t('Save as…'), shortcut: t('Ctrl+Shift+S'), action: () => app.save(true) },
       { label: t('Save incremental'), shortcut: t('Ctrl+Alt+S'), title: t('Save the next version beside this file (walk_v005 to walk_v006) and keep working in it'), action: () => app.saveIncremental() },
       'separator',
       submenuItem(t('Import'), [
-        { label: t('PSD…'), action: () => app.importPsd() },
-        { label: t('Reimport PSD…'), title: t('New art from the PSD the parts came from, keeping bones, meshes and animations'), action: () => app.reimportPsd() },
-        { label: t('Aseprite…'), title: t('Each layer becomes a part, and frames and tags become animations that swap its pictures'), action: () => app.importAseprite() },
+        { label: t('Photoshop (PSD)…'), action: () => app.importPsd() },
         { label: t('SVG…'), title: t('An Inkscape, Affinity or Illustrator drawing: each layer becomes a part, placed where it was drawn'), action: () => app.importSvg() },
         { label: t('PNG images…'), action: () => app.importImages() },
-        ...(has(app, 'audio') ? [{ label: t('Audio…'), action: () => app.importAudio() }] : []),
-        'separator',
-        { label: t('Check a skeleton file…'), title: t('What a skeleton .json or .skel holds, and how it carries over to Rigby2D'), action: () => openMigrationCheck(app) },
+        { label: t('Aseprite…'), title: t('Each layer becomes a part, and frames and tags become animations that swap its pictures'), action: () => app.importAseprite() },
+        ...(has(app, 'audio') ? ['separator', { label: t('Audio…'), action: () => app.importAudio() }] : []),
       ]),
-      { label: t('AutoRig artwork…'), action: () => openAutoRig(app) },
-      { label: t('Retarget animations…'), title: t('Copy animations from another character onto this one'), action: () => openRetarget(app) },
-      { label: t('Motion from video…'), title: t('Track an actor in a video and key the movement onto this rig'), action: () => openMotionFromVideo(app) },
-      'separator',
-      // Film renders video; skeleton exports (for game engines) are in both workspaces.
-      ...(has(app, 'render') ? [{ label: t('Render animation…'), title: t('PNG sequence, WebM or MP4'), action: () => openRenderDialog(app) }] : []),
-      { label: t('Share to Discord…'), title: t('Render a GIF or MP4 and post it to the community'), action: () => openShareDialog(app) },
+      submenuItem(t('Reimport'), [
+        { label: t('Photoshop (PSD)…'), disabled: !reimport.psd, title: t('New art from the PSD the parts came from, keeping bones, meshes and animations'), action: () => app.reimportPsd() },
+        { label: t('SVG…'), disabled: !reimport.svg, action: () => app.reimportSvg() },
+      ]),
       submenuItem(t('Export'), [
+        ...(!app.doc.scene ? [
+          { label: t('Pose as SVG…'), title: t('Export the current pose as an SVG image'), action: () => app.exportPoseSvg() },
+          { label: t('Sprite sheet…'), title: t('Animations as frames: a packed sheet with JSON, a Defold atlas, or PNG frames'), action: () => openSpriteSheetDialog(app) },
+          'separator',
+        ] : []),
         { label: t('JSON + atlas…'), shortcut: t('Ctrl+E'), action: () => app.exportSkeletonJson(app.saveVersion()) },
         { label: t('Binary .skel + atlas (4.3)…'), action: () => app.exportSkeletonBinary() },
         { label: t('Defold model…'), title: t('A Rigby2D model component for Defold: the Defold editor plays it live, and the game plays it natively'), action: () => app.exportDefold() },
-        ...(app.doc.scene ? [] : [{ label: t('Sprite sheet…'), title: t('Animations as frames: a packed sheet with JSON, a Defold atlas, or PNG frames'), action: () => openSpriteSheetDialog(app) }]),
-        { label: t('Atlas options…'), title: t('Page size, image scale, padding, trimming and premultiplied alpha for the JSON and .skel atlas'), action: () => openAtlasOptions(app) },
+        ...(app.doc.scene ? [{ label: t('Scene for runtimes…'), title: t('The stage, every character and their clips, for the JavaScript, Rust and Godot runtimes'), action: () => app.exportScene() }] : []),
         'separator',
-        { label: t('JSON format 3.8…'), action: () => app.exportSkeletonJson('3.8') },
-        { label: t('JSON format 4.2…'), action: () => app.exportSkeletonJson('4.2') },
-        { label: t('JSON format 4.3…'), action: () => app.exportSkeletonJson('4.3') },
-        ...(app.doc.scene ? ['separator', { label: t('Scene for runtimes…'), title: t('The stage, every character and their clips, for the JavaScript, Rust and Godot runtimes'), action: () => app.exportScene() }] : []),
+        submenuItem(t('JSON version'), ['3.8', '4.2', '4.3'].map((version) => ({
+          label: version + '…', action: () => app.exportSkeletonJson(version),
+        }))),
+        { label: t('Atlas options…'), title: t('Page size, image scale, padding, trimming and premultiplied alpha for the JSON and .skel atlas'), action: () => openAtlasOptions(app) },
       ]),
-      { label: t('Get runtimes…'), title: t('Unity, Godot, Defold, Cocos Creator, Phaser, JavaScript and Rust runtimes for this version'), action: () => openRuntimes(app) },
+      ...(has(app, 'render') ? [{ label: t('Render animation…'), title: t('PNG sequence, WebM or MP4'), action: () => openRenderDialog(app) }] : []),
       'separator',
       { label: t('Quit'), action: () => (inTauri ? getCurrentWindow().close() : window.close()) },
     ],
-    Edit: [
-      { label: t('Undo'), shortcut: sc('edit.undo'), disabled: !app.history.undo.length, action: () => app.undo() },
-      { label: t('Redo'), shortcut: sc('edit.redo'), disabled: !app.history.redo.length, action: () => app.redo() },
-      // Every step with what it did; pick one to go back (or forward) to it.
-      submenuItem(t('Undo history'), () => {
-        const { done, undone } = app.historyEntries();
-        const items = [
-          ...done.slice(-24).map((e) => ({ label: e.label, title: t('Go back to before this step'), action: () => app.jumpHistory(e.offset) })),
-          { label: t('Now'), checked: true, disabled: true, action: () => {} },
-          ...undone.slice(0, 12).map((e) => ({ label: e.label, class: 'weak', title: t('Redo up to this step'), action: () => app.jumpHistory(e.offset) })),
-        ];
-        return done.length || undone.length ? items : [{ label: t('Nothing to undo yet'), disabled: true, action: () => {} }];
-      }),
-      'separator',
-      { label: t('Key changed properties'), shortcut: sc('key.changed'), action: () => edit.keyChanged(app) },
-      { label: t("Key the current tool's property"), shortcut: sc('key.tool'), action: () => edit.keyTool(app) },
-      { label: t('Key all transforms of the selection'), shortcut: sc('key.transforms'), action: () => edit.keyTransforms(app) },
-      { label: t('Key everything shown'), shortcut: sc('key.shown'), action: () => edit.keyShown(app) },
-      'separator',
-      { label: t('Cut keys'), shortcut: sc('edit.cutKeys'), disabled: !app.selectedKeys.size, action: () => cutSelectedKeys(app) },
-      { label: t('Copy keys'), shortcut: sc('edit.copyKeys'), disabled: !app.selectedKeys.size, action: () => copySelectedKeys(app) },
-      { label: t('Paste keys'), shortcut: sc('edit.pasteKeys'), action: () => pasteKeys(app) },
-      { label: t('Paste keys reversed'), shortcut: sc('edit.pasteKeysReversed'), action: () => pasteKeys(app, { reversed: true }), onpreview: setPastePreviewReversed },
-      'separator',
-      { label: t('Copy pose'), shortcut: sc('pose.copy'), title: t('The selected bones (or every bone) as they are posed now'), action: () => edit.copyPoseOfSelection(app) },
-      { label: t('Paste pose'), shortcut: sc('pose.paste'), disabled: !app.poseClipboard, action: () => edit.pastePoseHere(app) },
-      { label: t('Paste pose flipped'), shortcut: sc('pose.pasteFlipped'), disabled: !app.poseClipboard, title: t('Left and right swapped (bones named _l/_r, .L/.R, left/right), centre bones turned the other way'), action: () => edit.pastePoseHere(app, { flipped: true }) },
-      'separator',
-      { label: t('Duplicate bone'), shortcut: sc('edit.duplicate'), disabled: app.mode !== Mode.Setup || !(selBone(app.sel) > 0), title: t('The selected bone with every bone below it and their slots'), action: () => edit.duplicateSelection(app) },
-      { label: t('Mirror to the other side'), shortcut: sc('edit.mirrorDuplicate'), disabled: app.mode !== Mode.Setup || !(selBone(app.sel) > 0), title: t('A copy of the selected branch on the other side: arm_l becomes arm_r, mirrored'), action: () => edit.duplicateSelection(app, { mirror: true }) },
-      'separator',
-      { label: t('Select all bones'), shortcut: sc('select.all'), action: () => edit.selectRelated(app, 'all') },
-      { label: t('Deselect'), shortcut: sc('select.none'), action: () => app.deselect() },
-      submenuItem(t('Select related'), [
-        { label: t('Parent'), shortcut: sc('select.parent'), action: () => edit.selectRelated(app, 'parent') },
-        { label: t('Children'), shortcut: sc('select.children'), action: () => edit.selectRelated(app, 'children') },
-        { label: t('Whole branch'), shortcut: sc('select.branch'), action: () => edit.selectRelated(app, 'branch') },
-      ]),
-      { label: t('Delete selection'), shortcut: sc('edit.delete'), action: () => edit.deleteSelection(app) },
-      'separator',
-      { label: t('Preferences…'), shortcut: sc('app.preferences'), action: () => showPreferences() },
-    ],
-    // Three groups, each under a heading: what the viewport draws, the timeline, and the window.
+    Edit: editMenu(app, {
+      setup: app.mode === Mode.Setup,
+      clipboard: hasClipboard(),
+      submenu: submenuItem,
+      run: (id) => runAction(app, id, keyCtx),
+      newDrawing: () => edit.addVectorDrawing(app),
+      reversePreview: setPastePreviewReversed,
+    }),
     View: [
-      menuHeading(t('Viewport')),
+      { label: t('Fit the skeleton in view'), shortcut: sc('view.fit'), action: () => (app.frameRequest = true) },
+      { label: t('Frame the selection'), shortcut: sc('view.frameSelected'), action: () => viewport.frameSelected() },
+      { label: t('Zoom to 100%'), shortcut: sc('view.actual'), action: () => zoomActual() },
+      'separator',
       checkItem(t('Show bones'), app.showBones, (on) => {
         app.showBones = on;
         app.changed();
-      }),
+      }, { shortcut: sc('view.bones') }),
+      checkItem(
+        t('Hide overlays'),
+        app.hideOverlays,
+        (on) => {
+          app.hideOverlays = on;
+          app.changed();
+        },
+        { shortcut: sc('view.overlays'), title: t('Hides bones, shapes, selection outlines and guides at once, to watch the animation as it renders') },
+      ),
       // A live slider: the menu leaves the viewport in view, so the bones resize as it moves.
-      submenuItem(t('Bone size'), () => {
+      submenuItem(t('Bones'), () => {
         const pct = (v) => `${Math.round(v * 100)}%`;
         const value = h('span', { class: 'menu-slider-value' }, pct(app.prefs.get('view.boneSize')));
         const input = h('input', {
@@ -253,7 +230,8 @@ function menus() {
             app.changed();
           },
         });
-        return [
+        const size = [
+          menuHeading(t('Bone size')),
           h('div', { class: 'item menu-slider', title: t('How big bones are drawn in the viewport. Smaller for tiny characters, bigger for large ones.') }, input, value),
           {
             label: t('Normal size (100%)'),
@@ -263,6 +241,21 @@ function menus() {
             },
           },
         ];
+        // One of three: picking one unticks the others (and the ticked one can't be unticked).
+        const choices = [
+          ['off', t('Off'), t('No links between bones')],
+          ['selected', t('Selected branch'), t('Links from the selected bones up to the root and down to their children')],
+          ['all', t('All bones'), t('A link from every bone to its parent')],
+        ];
+        const items = choices.map(([value, label, title]) =>
+          checkItem(label, app.boneLinks === value, () => {
+            app.boneLinks = value;
+            saveSetting('rigby.view.boneLinks', value);
+            items.forEach((item, k) => (item.querySelector('input').checked = choices[k][0] === value));
+            app.changed();
+          }, { title }),
+        );
+        return [...size, 'separator', menuHeading(t('Bone links')), ...items];
       }),
       // Attachment shapes over the art, one switch per kind (remembered between sessions).
       submenuItem(
@@ -282,11 +275,6 @@ function menus() {
           ),
         { title: t('Which attachment shapes are drawn over the art. A selected shape always shows.') },
       ),
-      has(app, 'outputFrame') &&
-        checkItem(t('Show output frame'), app.showFrame, (on) => {
-          app.showFrame = on;
-          app.changed();
-        }),
       checkItem(
         t('Motion paths'),
         app.motionPaths,
@@ -297,45 +285,21 @@ function menus() {
         },
         { title: t('In Animate mode, draws where the tips of the selected bones go over the animation, with a dot per key') },
       ),
-      submenuItem(t('Bone links'), () => {
-        // One of three: picking one unticks the others (and the ticked one can't be unticked).
-        const choices = [
-          ['off', t('Off'), t('No links between bones')],
-          ['selected', t('Selected branch'), t('Links from the selected bones up to the root and down to their children')],
-          ['all', t('All bones'), t('A link from every bone to its parent')],
-        ];
-        const items = choices.map(([value, label, title]) =>
-          checkItem(label, app.boneLinks === value, () => {
-            app.boneLinks = value;
-            saveSetting('rigby.view.boneLinks', value);
-            items.forEach((item, k) => (item.querySelector('input').checked = choices[k][0] === value));
-            app.changed();
-          }, { title }),
-        );
-        return items;
-      }),
-      checkItem(
-        t('Hide overlays'),
-        app.hideOverlays,
-        (on) => {
-          app.hideOverlays = on;
+      has(app, 'outputFrame') &&
+        checkItem(t('Show output frame'), app.showFrame, (on) => {
+          app.showFrame = on;
           app.changed();
-        },
-        { shortcut: sc('view.overlays'), title: t('Hides bones, shapes, selection outlines and guides at once, to watch the animation as it renders') },
-      ),
-      ...(has(app, 'filmFx')
-        ? [
-            checkItem(
-            t('Preview film effects'),
-            app.filmPreview !== false,
-            (on) => {
-              app.filmPreview = on;
-              app.changed();
-            },
-            { title: t('Shows layer effects, particles and depth of field in the viewport. Turn off if playback slows down. Renders always include them.') },
-            ),
-          ]
-        : []),
+        }),
+      has(app, 'filmFx') &&
+        checkItem(
+          t('Preview film effects'),
+          app.filmPreview !== false,
+          (on) => {
+            app.filmPreview = on;
+            app.changed();
+          },
+          { title: t('Shows layer effects, particles and depth of field in the viewport. Turn off if playback slows down. Renders always include them.') },
+        ),
       {
         label: t('Show and unlock all'),
         title: t('Shows every bone and image hidden from the tree, and unlocks every locked one'),
@@ -345,29 +309,28 @@ function menus() {
         },
       },
       'separator',
-      menuHeading(t('Timeline')),
-      checkItem(
-        t('Timeline in Setup mode'),
-        app.timelineInSetup,
-        (on) => {
-          app.timelineInSetup = on;
-          saveSetting('rigby.view.timelineInSetup', on ? '1' : '0');
-          app.changed();
-        },
-        { title: t('Off: the timeline hides in Setup mode, so the viewport gets its room') },
-      ),
-      checkItem(
-        t('Tween lines'),
-        app.tweenLines,
-        (on) => {
-          app.tweenLines = on;
-          saveSetting('rigby.view.tweenLines', on ? '1' : '0');
-          app.changed();
-        },
-        { title: t('Draws a thin line in the dopesheet between keys that blend into each other. Stepped keys and image switches get none') },
-      ),
-      'separator',
-      menuHeading(t('Window')),
+      submenuItem(t('Timeline'), [
+        checkItem(
+          t('Timeline in Setup mode'),
+          app.timelineInSetup,
+          (on) => {
+            app.timelineInSetup = on;
+            saveSetting('rigby.view.timelineInSetup', on ? '1' : '0');
+            app.changed();
+          },
+          { title: t('Off: the timeline hides in Setup mode, so the viewport gets its room') },
+        ),
+        checkItem(
+          t('Tween lines'),
+          app.tweenLines,
+          (on) => {
+            app.tweenLines = on;
+            saveSetting('rigby.view.tweenLines', on ? '1' : '0');
+            app.changed();
+          },
+          { title: t('Draws a thin line in the dopesheet between keys that blend into each other. Stepped keys and image switches get none') },
+        ),
+      ]),
       // Everything about where panels sit: the optional Rig panel, saved layouts, and the reset.
       submenuItem(t('Panels'), () => [
         checkItem(t('Rig panel'), dock.has('rig'), (on) => (on ? dock.open('rig') : dock.close('rig'))),
@@ -381,11 +344,13 @@ function menus() {
       ]),
       { label: t('Themes…'), title: t('Make your own theme, or import one'), action: () => openThemes(app) },
       { label: logOpen() ? t('Hide log') : t('Log'), action: () => toggleLogWindow() },
+    ],
+    Tools: [
+      { label: t('AutoRig artwork…'), action: () => openAutoRig(app) },
+      { label: t('Retarget animations…'), title: t('Copy animations from another character onto this one'), action: () => openRetarget(app) },
+      { label: t('Motion from video…'), title: t('Track an actor in a video and key the movement onto this rig'), action: () => openMotionFromVideo(app) },
       'separator',
-      { label: t('Fit the skeleton in view'), shortcut: sc('view.fit'), action: () => (app.frameRequest = true) },
-      { label: t('Frame the selection'), shortcut: sc('view.frameSelected'), action: () => viewport.frameSelected() },
-      { label: t('Zoom to 100%'), shortcut: sc('view.actual'), action: () => zoomActual() },
-      // The renderer and the shortcut preset are in Preferences (Interface, Keyboard).
+      { label: t('Check a skeleton file…'), title: t('What a skeleton .json or .skel holds, and how it carries over to Rigby2D'), action: () => openMigrationCheck(app) },
     ],
     Scripts: scripts.menu(),
     Help: [
@@ -397,9 +362,12 @@ function menus() {
       { label: t('Find a command…'), shortcut: sc('app.commands'), action: () => openCommands() },
       { label: t('Keyboard shortcuts…'), action: () => openShortcuts(app) },
       { label: t('Documentation'), shortcut: '↗', action: () => openExternal(LINKS.docs) },
+      { label: t('Get runtimes…'), title: t('Unity, Godot, Defold, Cocos Creator, Phaser, JavaScript and Rust runtimes for this version'), action: () => openRuntimes(app) },
       { label: t('Connect an AI assistant…'), action: () => openAiConnect() },
       'separator',
       submenuItem(t('Community'), [
+        { label: t('Share to Discord…'), title: t('Render a GIF or MP4 and post it to the community'), action: () => openShareDialog(app) },
+        'separator',
         { label: t('Discord'), shortcut: '↗', title: t('Show your work, get help, and hear about every release first.'), action: () => openExternal(COMMUNITY_URL) },
         { label: t('Devlog'), shortcut: '↗', title: t('Releases and news on rigby2d.com'), action: () => openExternal(DEVLOG_URL) },
         { label: t('Release notes'), shortcut: '↗', action: () => openExternal(LINKS.releaseNotes) },

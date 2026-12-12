@@ -647,7 +647,7 @@ export class Viewport {
   }
 
   /**
-   * Dashed links from bones to their parents (View ▸ Bone links), so a hierarchy reads where a child
+   * Dashed links from bones to their parents (View ▸ Bones ▸ Bone links), so a hierarchy reads where a child
    * does not start at its parent's tip: from the parent's origin to the child's. Drawn under the bones.
    */
   drawBoneLinks(pose, selection) {
@@ -686,7 +686,7 @@ export class Viewport {
   drawBones(pose) {
     const app = this.app;
     const selection = new Set(app.selectedBones());
-    const s = app.prefs?.get('view.boneSize') ?? 1; // View ▸ Bone size
+    const s = app.prefs?.get('view.boneSize') ?? 1; // View ▸ Bones ▸ Bone size
     this.drawBoneLinks(pose, selection);
     app.doc.bones.forEach((b, i) => {
       if (isBoneHidden(app.doc, i)) return;

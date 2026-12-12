@@ -1029,7 +1029,7 @@ input[type='color'] {
 .popup:has(> label.check-item) > button.item {
   padding-left: 28px;
 }
-/* A slider inside a menu (View ▸ Bone size): it changes the viewport live while the menu stays open. */
+/* A slider inside a menu (View ▸ Bones ▸ Bone size): it changes the viewport live while the menu stays open. */
 .popup .menu-slider {
   display: flex;
   align-items: center;
@@ -3553,7 +3553,7 @@ kbd {
   }
 }
 
-/* File ▸ Get runtimes (runtimeui.js) */
+/* Help ▸ Get runtimes (runtimeui.js) */
 .modal.runtimes-dialog {
   width: min(860px, calc(100vw - 32px));
   max-height: min(720px, calc(100vh - 48px));
@@ -3719,7 +3719,7 @@ kbd {
 }
 
 
-/* File ▸ Import ▸ Check a skeleton file (migrationui.js) */
+/* Tools ▸ Check a skeleton file (migrationui.js) */
 .modal.migration-dialog {
   width: min(680px, calc(100vw - 32px));
 }

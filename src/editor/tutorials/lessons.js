@@ -114,10 +114,10 @@ export const LESSONS = [
         next: true,
       },
       {
-        text: tn('Rigby2D can rig it for you. Open the <b>File</b> menu and choose <b>AutoRig artwork…</b>'),
-        target: ['item:AutoRig artwork…', 'menu:File'],
+        text: tn('Rigby2D can rig it for you. Open the <b>Tools</b> menu and choose <b>AutoRig artwork…</b>'),
+        target: ['item:AutoRig artwork…', 'menu:Tools'],
         done: () => !!document.querySelector('[data-tut="autorig:parts"]'),
-        student: (ctx) => menu(ctx, 'File', 'AutoRig artwork…'),
+        student: (ctx) => menu(ctx, 'Tools', 'AutoRig artwork…'),
       },
       {
         text: tn('AutoRig read each layer\'s <b>name</b> to find the body part and its side. You could correct any of them in the list. These are right, so click <b>Generate rig</b>.'),

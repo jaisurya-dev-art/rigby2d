@@ -33,7 +33,7 @@ const ROLE_LABELS = { upperarm: 'upper arm', forearm: 'forearm', arm: 'arm (whol
 
 // ---- AutoRig ----------------------------------------------------------------------------------
 
-/** File ▸ AutoRig: identify the layers of imported artwork and build the rig. */
+/** Tools ▸ AutoRig: identify the layers of imported artwork and build the rig. */
 export function openAutoRig(app) {
   const { body, close, setFooter } = dialog({
     title: t('AutoRig'),
@@ -180,7 +180,7 @@ export function openAutoRig(app) {
 
 // ---- retargeting ------------------------------------------------------------------------------
 
-/** File ▸ Retarget animations: pick another character's project and bring its animations over. */
+/** Tools ▸ Retarget animations: pick another character's project and bring its animations over. */
 export async function openRetarget(app) {
   const picked = await app.guard(() => platform.pickProject());
   if (!picked) return;

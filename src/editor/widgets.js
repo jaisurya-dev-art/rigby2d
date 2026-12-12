@@ -184,19 +184,24 @@ export function menuNote(text) {
 }
 
 export function submenuItem(label, items, { title } = {}) {
-  const btn = h('button', { class: 'item submenu', title: title ?? null }, h('span', null, label), h('span', { class: 'shortcut submenu-arrow' }, icon('chevron-right', 14)));
+  const btn = h('button', { class: 'item submenu', title: title ?? null, 'aria-label': label, 'aria-expanded': 'false' }, h('span', null, label), h('span', { class: 'shortcut submenu-arrow' }, icon('chevron-right', 14)));
   // Kept for command search (commandsearch.js), which lists the items of every submenu too.
   btn.submenuLabel = label;
   btn.submenuItems = items;
   let child = null;
+  let detach;
   const closeChild = () => {
+    detach?.();
+    detach = null;
     child?.remove();
     child = null;
+    btn.setAttribute('aria-expanded', 'false');
   };
   const open = () => {
     if (child) return;
     child = h('div', { class: 'popup submenu-popup' }, (typeof items === 'function' ? items() : items).filter(Boolean).map(menuEntry));
     btn.append(child);
+    btn.setAttribute('aria-expanded', 'true');
     const r = btn.getBoundingClientRect();
     // Opens to the right of its menu, or to the left when there is no room: never over the menu itself.
     const menuBox = (btn.closest('.popup') ?? btn).getBoundingClientRect();
@@ -206,18 +211,37 @@ export function submenuItem(label, items, { title } = {}) {
     const x = right + w <= window.innerWidth - 4 || left < 4 ? Math.min(right, window.innerWidth - w - 4) : left;
     child.style.left = `${Math.max(0, x)}px`;
     child.style.top = `${Math.max(0, Math.min(r.top - 4, window.innerHeight - child.offsetHeight - 4))}px`;
-    // Moving the pointer to a sibling entry closes this submenu.
     const parent = btn.closest('.popup');
-    const onOver = (e) => {
+    const onSibling = (e) => {
       const it = e.target.closest('.item');
-      if (it && it !== btn && !btn.contains(it)) {
-        closeChild();
-        parent?.removeEventListener('pointerover', onOver);
-      }
+      if (it && it !== btn && !btn.contains(it)) closeChild();
     };
-    parent?.addEventListener('pointerover', onOver);
+    parent?.addEventListener('pointerover', onSibling);
+    parent?.addEventListener('focusin', onSibling);
+    detach = () => {
+      parent?.removeEventListener('pointerover', onSibling);
+      parent?.removeEventListener('focusin', onSibling);
+    };
   };
   btn.addEventListener('pointerenter', open);
+  btn.addEventListener('keydown', (e) => {
+    // Horizontal arrows belong to the bone size slider while it has focus.
+    if (e.target.type === 'range' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.stopPropagation();
+      return;
+    }
+    if (e.target === btn && e.key === 'ArrowRight') {
+      e.preventDefault();
+      e.stopPropagation();
+      open();
+      child.querySelector('button.item:enabled, input:enabled')?.focus();
+    } else if (child && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeChild();
+      btn.focus();
+    }
+  });
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     open();

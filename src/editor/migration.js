@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Migration checker for skeleton JSON and binary .skel files (the format Spine exports): what a
-// file holds, and how each feature carries over to Rigby2D. File ▸ Import ▸ Check a skeleton
+// file holds, and how each feature carries over to Rigby2D. Tools ▸ Check a skeleton
 // file, and docs/migrating-from-spine.md. No DOM: tests run it under Node.
 
 import { isSkeletonJson, readSkeletonJson } from '../core/interop.js';
