@@ -46,6 +46,56 @@ namespace Rigby2D
             return a / 2.0;
         }
 
+        // A rigid mask keeps the same ears under an invertible affine transform. Remember
+        // removal offsets, never world positions. Keep a few shapes per builder so alternating
+        // masks can hit the cache without retaining attachments or growing with skin changes.
+        internal sealed class MaskBuffer : List<double>
+        {
+            internal sealed class Split
+            {
+                public double[] Local = Array.Empty<double>();
+                public int[] Ears = Array.Empty<int>();
+                public int Count;
+                public bool Ready, Reversed;
+
+                public bool Matches(double[] xy)
+                {
+                    if (Count != xy.Length) return false;
+                    for (int i = 0; i < Count; i++)
+                        if (Local[i] != xy[i]) return false;
+                    return true;
+                }
+            }
+
+            readonly Split[] recent = new Split[4];
+            int next;
+            internal Split Current;
+
+            internal void Select(double[] xy)
+            {
+                Current = null;
+                if (xy == null || xy.Length < 8 || xy.Length % 2 != 0) return;
+                foreach (var split in recent)
+                    if (split != null && split.Matches(xy))
+                    {
+                        Current = split;
+                        return;
+                    }
+
+                var entry = recent[next] ?? (recent[next] = new Split());
+                next = (next + 1) % recent.Length;
+                if (entry.Local.Length < xy.Length)
+                {
+                    entry.Local = new double[xy.Length];
+                    entry.Ears = new int[xy.Length / 2 - 3];
+                }
+                Array.Copy(xy, entry.Local, xy.Length);
+                entry.Count = xy.Length;
+                entry.Ready = false;
+                Current = entry;
+            }
+        }
+
         /// <summary>Ear-clipping triangulation of a simple polygon; counter-clockwise triangles (6 numbers each).</summary>
         public static void Triangulate(IList<double> polygon, List<double[]> output) => Triangulate(polygon, output, new List<double>(), null);
 
@@ -54,7 +104,8 @@ namespace Rigby2D
         static void Triangulate(IList<double> polygon, List<double[]> output, List<double> p, Stack<double[]> spare)
         {
             p.Clear();
-            if (SignedArea(polygon) < 0.0)
+            bool reversed = SignedArea(polygon) < 0.0;
+            if (reversed)
                 for (int i = polygon.Count - 2; i >= 0; i -= 2)
                 {
                     p.Add(polygon[i]);
@@ -69,27 +120,46 @@ namespace Rigby2D
             double Y(int i) => p[2 * i + 1];
             double Cross(int a, int b, int c) => (X(b) - X(a)) * (Y(c) - Y(a)) - (Y(b) - Y(a)) * (X(c) - X(a));
             bool Inside(int a, int b, int c, int q) => Cross(a, b, q) >= 0.0 && Cross(b, c, q) >= 0.0 && Cross(c, a, q) >= 0.0;
+            var split = (polygon as MaskBuffer)?.Current;
+            if (split != null && split.Count != p.Count) split = null;
+            bool reuse = split != null && split.Ready && split.Reversed == reversed;
             int guard = 0;
             while (idx.Count > 3 && guard < 10000)
             {
                 guard++;
                 bool clipped = false;
-                for (int k = 0; k < idx.Count; k++)
+                for (int k = reuse ? split.Ears[guard - 1] : 0; k < idx.Count; k++)
                 {
                     int a = idx[(k + idx.Count - 1) % idx.Count], b = idx[k], c = idx[(k + 1) % idx.Count];
-                    if (Cross(a, b, c) <= 0.0) continue; // reflex or degenerate corner
-                    bool blocked = false;
-                    foreach (int q in idx)
-                        if (q != a && q != b && q != c && Inside(a, b, c, q))
+                    if (Cross(a, b, c) <= 0.0)
+                    {
+                        // Rounding can collapse a previously valid ear. Search this ring again.
+                        if (reuse)
                         {
-                            blocked = true;
-                            break;
+                            reuse = false;
+                            k = -1;
                         }
+                        continue;
+                    }
+                    bool blocked = false;
+                    if (!reuse)
+                        foreach (int q in idx)
+                            if (q != a && q != b && q != c && Inside(a, b, c, q))
+                            {
+                                blocked = true;
+                                break;
+                            }
                     if (blocked) continue;
                     output.Add(Tri(spare, X(a), Y(a), X(b), Y(b), X(c), Y(c)));
                     idx.RemoveAt(k);
+                    if (split != null && !reuse) split.Ears[guard - 1] = k;
                     clipped = true;
                     break;
+                }
+                if (split != null && !reuse)
+                {
+                    split.Reversed = reversed;
+                    split.Ready = idx.Count == 3;
                 }
                 if (!clipped) break; // self-intersecting input: keep what we have
             }
