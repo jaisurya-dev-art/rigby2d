@@ -96,6 +96,17 @@ them.
 | **Blend** | `normal`, `additive`, `multiply` or `screen`. |
 | **Attachments** | Which attachment is visible: pick one, or *(none)*. In Animate mode this sets an image-swap key. |
 
+### Adding slots
+
+**+ Slot** in the tree's header (or <kbd>Shift</kbd>+<kbd>N</kbd>) adds an empty slot on the
+selected bone, drawn just behind the selected slot, ready for images or a shape. The right-click
+menus add slots too:
+
+- On a bone: **Add slot**.
+- On a slot: **Add slot behind**, and **Add clipping mask**, which adds a slot with a clipping shape
+  that masks the selected slot. The mask starts as a box around that slot's art: select it and use
+  **Edit shape** to draw the mask. See [Attachments](#attachments).
+
 ### Draw order
 
 Slots are drawn back to front in the **Draw order** section of the tree. Select a slot and use

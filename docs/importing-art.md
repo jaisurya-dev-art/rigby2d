@@ -27,13 +27,74 @@ layers, or PNG files.
 - Layer order becomes draw order (the bottom layer is drawn first, at the back).
 - Groups are flattened into their layers. Hidden layers (or layers in hidden groups) are imported
   but not shown.
-- Layer opacity is baked into the image.
+- Layer opacity, fill opacity and the opacity of the groups around a layer are baked into the image.
+- **Blend modes** carry over to the slot (see below).
+- **Frame sequences** on the Photoshop timeline become one part and an animation (see below).
+- Smart objects are placed where their transform puts them, as Photoshop and Photopea show them,
+  even when the file stores their pixels somewhere else.
 - If the project is still untitled, it takes the PSD's file name.
 
 ![A layered PSD of NILA imported into Rigby2D](images/psd-imported.jpg "NILA's 72 layers, imported in place")
 
 Next: rig it in one step with [AutoRig](autorig.md), or by hand with
 [bones](bones-and-slots.md#bones).
+
+### Blend modes
+
+A slot draws in one of four blend modes: normal, additive, multiply and screen. PSD layers keep
+theirs where a slot has the same mode, and get the closest one otherwise:
+
+| Photoshop blend mode | Slot blend |
+| --- | --- |
+| Normal, Pass Through | Normal |
+| Multiply | Multiply |
+| Screen | Screen |
+| Linear Dodge (Add) | Additive |
+| Darken, Color Burn, Linear Burn, Darker Color | Multiply (closest) |
+| Lighten, Color Dodge, Lighter Color | Screen (closest) |
+| Overlay, Soft Light, Hard Light and the other contrast modes | Screen for a light layer, Multiply for a dark one (closest) |
+| Difference, Hue, Color and the other modes | Normal |
+
+A layer in a group takes the group's blend mode when its own is Normal. After the import, the status
+bar lists the layers drawn with the closest mode, so you can check them.
+
+### Frame sequences
+
+Painted frame-by-frame animation in Photoshop's video timeline comes in ready to play. Numbered
+layers such as `Torso_00000`, `Torso_00001`, `Torso_00002` that take turns on the timeline (each one
+showing while the others are off) become **one part** with a picture per frame, and the timeline
+becomes an **animation**, named after the file, that swaps the pictures at the timeline's frame rate.
+Bones, meshes and constraints can go on top, as with an [Aseprite](#importing-an-aseprite-file)
+animation.
+
+![A PSD with frame sequences imported: the arms change pose on each frame of the animation](images/psd-frame-sequences.gif "Frame sequences from the Photoshop timeline, played as an animation (slowed down). Art: Hatshepsut by SimonArt")
+
+- A part made of a sequence is named after the layers (`Torso`), or after their group when the group
+  holds only that sequence.
+- Numbered layers that are visible at the same time stay separate parts, so an ordinary layered PSD
+  with numbered layer names imports as before.
+- Without a timeline (or when no layer is cut short on it), nothing is merged and no animation is
+  added.
+
+### Reimporting a PSD
+
+After the artist updates the PSD, *File ▸ Import ▸ Reimport PSD…* brings the new art into the rig
+you already built. Pick the updated file, and every part whose layer has the same name gets the new
+pixels:
+
+- Bones, meshes, weights, constraints and animations stay as they are. An image that grew, shrank
+  or moved in the canvas is refitted, so it stays where the PSD draws it: a region is moved and
+  resized, and a mesh keeps its vertices with its texture mapped onto the new picture.
+- Layers that are new in the PSD are added as new parts. Parts whose layer is gone are left alone,
+  and the status bar names them.
+- The reimport is one undo step.
+
+## Removing unused images
+
+Deleting a part also removes its images when nothing else uses them, so a reimported PSD gets its
+layer names back instead of numbered copies (`Hair_Side2`). Images left over in older projects can be
+removed with the **Remove unused images** button in the header of the tree's **Images** section.
+Images used by an attachment, a particle emitter or a stage are kept.
 
 ## Importing an Aseprite file
 
