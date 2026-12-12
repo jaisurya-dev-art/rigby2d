@@ -32,6 +32,34 @@ namespace Rigby2D.Fna
         readonly bool ownsPages;
 
         /// <summary>
+        /// The optional shared bone plan attached to newly created characters. Null
+        /// preserves ordinary live evaluation. Existing characters retain their own
+        /// attached plan; changing this default does not invalidate their snapshots.
+        /// </summary>
+        public CompiledBoneAnimations CompiledBones { get; private set; }
+
+        /// <summary>
+        /// Capture bone timelines once, after loading or editing the skeleton. New
+        /// characters automatically attach the returned plan and own their cursors.
+        /// Setup, slots and other non-bone timelines remain live. Recompile explicitly
+        /// after editing captured keys; use Pose.SetCompiledBones on existing instances
+        /// if they should switch to the replacement. Call between updates, not while
+        /// concurrently modifying the skeleton or constructing characters.
+        /// </summary>
+        public CompiledBoneAnimations CompileBoneAnimations()
+        {
+            // Publish only after a successful capture. Previously attached poses
+            // remain valid even if compilation fails or a new plan replaces this one.
+            return CompiledBones = new CompiledBoneAnimations(Data);
+        }
+
+        /// <summary>
+        /// Return future characters to mutable evaluation. To detach an existing
+        /// character, call its Pose.SetCompiledBones(null) between updates.
+        /// </summary>
+        public void ClearCompiledBoneAnimations() => CompiledBones = null;
+
+        /// <summary>
         /// Wraps loaded data. pages must follow atlas.Pages; when ownsPages is true, Dispose disposes
         /// them too (pass false for textures that are shared with something else).
         /// </summary>

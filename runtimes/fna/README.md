@@ -93,6 +93,54 @@ renderer.End()
   ends: the recorded draws are dropped and the next `Begin` works.
 - One renderer serves one thread at a time; use one renderer per thread to draw in parallel.
 
+## Optional compiled bone animations
+
+The default character constructor continues to use live mutable evaluation. For a loaded
+asset with stable bone timelines, opt in once before creating characters:
+
+```csharp
+using var skeleton = RigbySkeleton.Load(graphicsDevice, "hero.skel", "hero.atlas");
+skeleton.CompileBoneAnimations();
+var a = new RigbyCharacter(skeleton);
+var b = new RigbyCharacter(skeleton);
+a.State.SetAnimation(skeleton.Data, 0, "walk", true, 0);
+```
+
+The same API is available from VB.NET:
+
+```vbnet
+Using skeleton = RigbySkeleton.Load(GraphicsDevice, "hero.skel", "hero.atlas")
+    skeleton.CompileBoneAnimations()
+    Dim a As New RigbyCharacter(skeleton)
+    Dim b As New RigbyCharacter(skeleton)
+    a.State.SetAnimation(skeleton.Data, 0, "walk", True, 0)
+    ' Update and draw the characters as usual while the asset is alive.
+End Using
+```
+
+The asset owns the default plan reference; characters share that immutable snapshot
+but retain independent poses, playback and sampling scratch. No automatic compilation
+happens during character creation or Update. Existing characters are not silently
+changed by recapture or clearing the asset default:
+
+```csharp
+var replacement = skeleton.CompileBoneAnimations();
+a.Pose.SetCompiledBones(replacement); // explicitly refresh an existing character
+skeleton.ClearCompiledBoneAnimations(); // future characters are mutable
+b.Pose.SetCompiledBones(null); // detach an existing character
+```
+
+Only bone timelines (numeric channels and inheritance keys) are captured. Editing their
+keys or curves requires recapture. Pose manipulation, skin changes, mixing, state machines,
+constraint evaluation and geometry building retain the usual API. The plan is managed
+memory, independent of graphics resources. Keep the shared skeleton and its textures alive
+for every character that uses it. Do not recapture or mutate input data concurrently with
+updates or character construction.
+
+See [the core documentation](../csharp/README.md#optional-compiled-bone-animations)
+for the capture contract and tests. Compilation is optional: it trades loading time and
+managed memory for less sampling work, and not every asset benefits equally.
+
 ## Frozen geometry
 
 Use an explicit snapshot for a pose whose geometry does not need to be rebuilt every frame.

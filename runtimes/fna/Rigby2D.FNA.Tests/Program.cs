@@ -63,11 +63,62 @@ static class Program
         Run("renderer lifecycle: failed End, Dispose", () => Lifecycle(skeleton));
         Run("no allocations in a steady frame", () => Allocations(skeleton));
         Run("frozen mesh and static group snapshots", () => FrozenMeshTests.Run(skeleton));
+        Run("explicit compiled animation asset and character integration", () => CompiledAnimations(skeleton));
 
         Console.WriteLine(failures == 0
             ? $"PASS: {checks} checks ({sw.ElapsedMilliseconds} ms)"
             : $"FAIL: {failures} of {checks} checks failed");
         return failures == 0 ? 0 : 1;
+    }
+
+
+    // Opt in once on the shared asset, not during every Update. The old
+    // character remains mutable; new instances share the captured plan.
+    static void CompiledAnimations(RigbySkeleton skeleton)
+    {
+        using var asset = new RigbySkeleton(skeleton.Data, skeleton.Atlas, skeleton.Pages, false);
+        var live = Posed(asset, 0);
+        Check(live.Pose.CompiledBones == null && asset.CompiledBones == null, "compiled mode is opt-in");
+        var plan = asset.CompileBoneAnimations();
+        var a = Posed(asset, 0);
+        var b = Posed(asset, .35);
+        Check(ReferenceEquals(a.Pose.CompiledBones, plan) && ReferenceEquals(b.Pose.CompiledBones, plan), "characters share one captured plan");
+        Check(live.Pose.CompiledBones == null, "compilation does not change existing characters");
+        for (int frame = 0; frame < 180; frame++)
+        {
+            live.Update(1.0 / 60);
+            a.Update(1.0 / 60);
+            b.Update(1.0 / 60);
+            var expected = live.Mesh;
+            var actual = a.Mesh;
+            Check(expected.VertexCount == actual.VertexCount && expected.IndexCount == actual.IndexCount,
+                "same geometry sizes at frame " + frame);
+            for (int k = 0; k < expected.VertexCount * MeshBuilder.InterleavedStride; k++)
+                Check(expected.Interleaved[k] == actual.Interleaved[k], "compiled vertex word " + k);
+            for (int k = 0; k < expected.IndexCount; k++)
+                Check(expected.Indices[k] == actual.Indices[k], "compiled index " + k);
+            Check(expected.Batches.Count == actual.Batches.Count, "same batch count");
+            for (int k = 0; k < expected.Batches.Count; k++)
+            {
+                var x = expected.Batches[k]; var y = actual.Batches[k];
+                Check(x.Source == y.Source && x.Page == y.Page && x.Blend == y.Blend &&
+                    x.IndexStart == y.IndexStart && x.IndexCount == y.IndexCount, "same ordered batch " + k);
+            }
+        }
+
+        var next = asset.CompileBoneAnimations();
+        Check(!ReferenceEquals(next, plan) && ReferenceEquals(a.Pose.CompiledBones, plan),
+            "recapture replaces only the asset default");
+        Check(ReferenceEquals(new RigbyCharacter(asset).Pose.CompiledBones, next),
+            "new character receives replacement plan");
+        a.Pose.SetCompiledBones(next);
+        Check(ReferenceEquals(a.Pose.CompiledBones, next), "explicitly refresh an existing character");
+        asset.ClearCompiledBoneAnimations();
+        Check(asset.CompiledBones == null && new RigbyCharacter(asset).Pose.CompiledBones == null,
+            "clear restores the mutable default");
+        Check(ReferenceEquals(a.Pose.CompiledBones, next), "clear does not alter existing poses");
+        a.Pose.SetCompiledBones(null);
+        Check(a.Pose.CompiledBones == null, "detach restores live evaluation");
     }
 
     static void Run(string name, Action test)

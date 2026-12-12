@@ -39,6 +39,10 @@ namespace Rigby2D.Fna
         {
             Skeleton = skeleton ?? throw new ArgumentNullException(nameof(skeleton));
             Pose = new SkeletonPose(skeleton.Data);
+            // No implicit compilation: the asset owner opts in once at load time.
+            // The pose shares the plan but owns its independent evaluation state.
+            var plan = skeleton.CompiledBones;
+            if (plan != null) Pose.SetCompiledBones(plan);
         }
 
         /// <summary>
