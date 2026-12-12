@@ -234,6 +234,17 @@ namespace Rigby2D.Fna
             }
         }
 
+        /// <summary>Records a composed scene in the stage's draw order, including all actor atlases.</summary>
+        public void DrawScene(RigbyScene scene, Matrix world)
+        {
+            ThrowIfDisposed();
+            if (!begun) throw new InvalidOperationException("Draw was called outside Begin/End.");
+            if (scene == null) throw new ArgumentNullException(nameof(scene));
+            scene.CheckAlive();
+            batcher.Add(scene.Mesh, scene.Pages, scene.PremultipliedAlpha, scene.Samplers,
+                SamplerOverride, BlendOverride, world, world == Matrix.Identity);
+        }
+
         /// <summary>Records a mesh built from skeleton's data (MeshBuilder.Interleave must be true).</summary>
         public void Draw(MeshBuilder mesh, RigbySkeleton skeleton, Matrix world) => Draw(mesh, skeleton, world, world == Matrix.Identity);
 

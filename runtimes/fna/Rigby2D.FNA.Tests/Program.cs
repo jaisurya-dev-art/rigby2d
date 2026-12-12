@@ -62,6 +62,7 @@ static class Program
         Run("readable errors", () => Errors(data, atlas, skeleton));
         Run("renderer lifecycle: failed End, Dispose", () => Lifecycle(skeleton));
         Run("no allocations in a steady frame", () => Allocations(skeleton));
+        Run("composed scene atlas mapping and steady allocations", () => SceneTests.Run(skeleton, FakeTexture, Check));
         Run("frozen mesh and static group snapshots", () => FrozenMeshTests.Run(skeleton));
         Run("explicit compiled animation asset and character integration", () => CompiledAnimations(skeleton));
 

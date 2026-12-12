@@ -2,6 +2,7 @@
 // Rigby2D FNA demo: plays a skeleton export in a window.
 //
 //   Rigby2D.FNA.Demo [skeleton.skel|.json atlas.atlas] [options]
+//     --demo action|gallery|scene  interactive examples (default: the viewer below)
 //     --animation <name>     animation to start with (default: the first one)
 //     --count <n>            characters on screen (default 1); Up and Down change it while running
 //     --screenshot <file>    render --frames frames at 1/60 s, save a PNG and exit
@@ -22,7 +23,7 @@ namespace Rigby2D.Fna.Demo
 {
     sealed class Options
     {
-        public string Skeleton, Atlas, Animation, Screenshot, Driver;
+        public string Skeleton, Atlas, Animation, Screenshot, Driver, Showcase;
         public int Count = 1, Frames = 60, Width = 1280, Height = 720;
         public double Bench;
         public int CpuTransformLimit = -1;
@@ -36,6 +37,7 @@ namespace Rigby2D.Fna.Demo
                 string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{a} needs a value.");
                 switch (a)
                 {
+                    case "--demo": o.Showcase = Next(); break;
                     case "--animation": o.Animation = Next(); break;
                     case "--count": o.Count = Math.Max(1, int.Parse(Next(), CultureInfo.InvariantCulture)); break;
                     case "--screenshot": o.Screenshot = Next(); break;
@@ -55,6 +57,18 @@ namespace Rigby2D.Fna.Demo
                         else throw new ArgumentException($"Unexpected argument {a}.");
                         break;
                 }
+            }
+            if (o.Width < 320 || o.Height < 180)
+                throw new ArgumentException("Window size must be at least 320x180.");
+            if (o.Showcase != null)
+            {
+                if (o.Showcase != "action" && o.Showcase != "gallery" && o.Showcase != "scene")
+                    throw new ArgumentException("Use --demo action, --demo gallery or --demo scene.");
+                if (o.Skeleton != null || o.Animation != null || o.Count != 1 || o.CpuTransformLimit >= 0)
+                    throw new ArgumentException("The showcases use the official demo exports. Use the viewer for --animation and --count.");
+                if (o.Bench != 0 && (o.Showcase != "scene" || !double.IsFinite(o.Bench) || o.Bench < 0 || o.Screenshot != null))
+                    throw new ArgumentException("Use a positive --bench duration with --demo scene, without --screenshot.");
+                return o;
             }
             if (o.Skeleton == null)
             {
@@ -91,6 +105,22 @@ namespace Rigby2D.Fna.Demo
             }
             // FNA reads the driver when it starts, so this goes before the game is created.
             if (options.Driver != null) Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", options.Driver);
+            if (options.Showcase == "scene")
+            {
+                using (var scene = new SceneDemoGame(options))
+                {
+                    scene.Run();
+                    return scene.ExitCode;
+                }
+            }
+            if (options.Showcase != null)
+            {
+                using (var showcase = new ShowcaseGame(options))
+                {
+                    showcase.Run();
+                    return showcase.ExitCode;
+                }
+            }
             using (var game = new DemoGame(options))
             {
                 game.Run();

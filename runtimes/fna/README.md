@@ -2,7 +2,8 @@
 
 Plays Rigby2D animations in [FNA](https://fna-xna.github.io) games, from C# or VB.NET. It loads the
 editor's skeleton exports (binary `.skel` or skeleton JSON, with their `.atlas`) and draws them with
-FNA's own graphics API and effect format, with nothing specific to one FNA3D driver. It is tested
+FNA's own graphics API and effect format, with nothing specific to one FNA3D driver. It also plays
+exported scenes (`.scene.json`), including stage layers and independently textured actors. It is tested
 on Windows with Direct3D 11 and Vulkan.
 
 Animation comes from [Rigby2D.Core](../csharp) (the C# runtime that the Unity package also uses,
@@ -14,8 +15,22 @@ output, an effect with two-color tint, and a renderer that batches characters to
 | Folder | What it is |
 | --- | --- |
 | `Rigby2D.FNA` | The library (`netstandard2.0`, namespace `Rigby2D.Fna`). |
-| `Rigby2D.FNA.Demo` | A small player: Rigbytron by default, or any export. |
-| `Rigby2D.FNA.Tests` | CPU tests: vertex layout, batching, indices, samplers, allocations. |
+| `Rigby2D.FNA.Demo` | Export viewer, interactive action, animation gallery and cinematic scene examples. |
+| `Rigby2D.FNA.Tests` | CPU tests: vertex layout, batching, indices, samplers, scene ordering and allocations. |
+
+## Start here
+
+- [Demos and controls](Rigby2D.FNA.Demo/README.md): interactive action, animation gallery,
+  the exported cinematic scene, and the original skeleton viewer.
+- [Performance and validation](PERFORMANCE.md): rendering architecture, reproducible benchmarks,
+  allocation tests, measured results and remaining validation.
+- [Core API](../csharp/README.md): shared animation evaluation and optional compiled bone plans.
+
+The renderer is independent of the FNA3D driver. The demos leave driver selection to FNA by
+default. On Windows, Direct3D 11 is the reference backend for the current test campaign;
+use `--driver Vulkan` to run the same demos and measurements on Vulkan. Do not hard-code
+a graphics backend in the runtime. Neither Linux nor macOS has been validated by these
+demo tests.
 
 ## Install
 
@@ -68,13 +83,49 @@ protected override void Draw(GameTime gameTime)
 }
 ```
 
-The same in VB.NET:
+The same game-loop integration in VB.NET (members of your FNA Game subclass):
 
-```vb
-renderer.Begin(Matrix.CreateOrthographicOffCenter(0, vp.Width, 0, vp.Height, -1, 1))
-renderer.Draw(player, Matrix.CreateTranslation(400, 100, 0))
-renderer.End()
+```vbnet
+Imports Microsoft.Xna.Framework
+Imports Rigby2D.Fna
+
+Private hero As RigbySkeleton
+Private player As RigbyCharacter
+Private renderer As RigbyRenderer
+
+Protected Overrides Sub LoadContent()
+    renderer = New RigbyRenderer(GraphicsDevice)
+    hero = RigbySkeleton.Load(GraphicsDevice, "Content/hero.skel", "Content/hero.atlas")
+    player = New RigbyCharacter(hero)
+    player.State.SetAnimation(hero.Data, 0, "walk", True, 0.2)
+End Sub
+
+Protected Overrides Sub Update(gameTime As GameTime)
+    player.Update(gameTime.ElapsedGameTime.TotalSeconds)
+    For Each animationEvent In player.Events
+        ' Handle an animation event here.
+    Next
+End Sub
+
+Protected Overrides Sub Draw(gameTime As GameTime)
+    Dim vp = GraphicsDevice.Viewport
+    Dim viewProjection = Matrix.CreateOrthographicOffCenter(0, vp.Width, 0, vp.Height, -1, 1)
+    renderer.Begin(viewProjection)
+    renderer.Draw(player, Matrix.CreateTranslation(400, 100, 0))
+    renderer.End()
+End Sub
+
+Protected Overrides Sub UnloadContent()
+    renderer?.Dispose()
+    hero?.Dispose()
+End Sub
 ```
+
+These snippets assume the game already owns a GraphicsDevice and that the clip and export
+paths exist. The C# sample likewise needs to dispose its renderer and skeleton in UnloadContent.
+Keep the shared skeleton and its atlas textures alive until every recorded draw using them
+has finished. The world matrix can express your own engine's placement and unit scale,
+including a perspective view-projection for 2.5D rendering.
 
 - `player.State` is the full animation state: tracks, crossfades, queues, speed.
 - `player.Machine = new StateMachine(hero.Data, "hero")` drives the character with a state machine
@@ -91,7 +142,63 @@ renderer.End()
   `ObjectDisposedException` instead of drawing.
 - If drawing throws inside `End` (for example 32-bit indices on a `Reach` device), the frame still
   ends: the recorded draws are dropped and the next `Begin` works.
-- One renderer serves one thread at a time; use one renderer per thread to draw in parallel.
+- A renderer and each mutable pose must be used by one thread at a time. Keep graphics
+  resource creation, upload, submission and disposal on the graphics device's owning thread.
+  Separate renderer instances do not make a shared GraphicsDevice thread-safe.
+
+## Exported scenes
+
+```csharp
+using var scene = RigbyScene.Load(GraphicsDevice, "Content/intro.scene.json");
+scene.Play(scene.Player.Shot, true);
+
+// Update once per game tick.
+scene.Update(gameTime.ElapsedGameTime.TotalSeconds);
+
+// Draw without evaluating the pose a second time.
+renderer.Begin(viewProjection);
+renderer.DrawScene(scene, Matrix.Identity);
+renderer.End();
+```
+
+VB.NET scene integration uses the same named DrawScene method:
+
+```vbnet
+' During LoadContent:
+scene = RigbyScene.Load(GraphicsDevice, "Content/intro.scene.json")
+If Not scene.Play(scene.Player.Shot, True) Then
+    Throw New InvalidOperationException("The scene shot was not found.")
+End If
+
+' During Update:
+scene.Update(gameTime.ElapsedGameTime.TotalSeconds)
+
+' During Draw (viewProjection is supplied by the game):
+renderer.Begin(viewProjection)
+renderer.DrawScene(scene, Matrix.Identity)
+renderer.End()
+
+' During UnloadContent, after rendering has finished:
+scene?.Dispose()
+```
+
+Declare scene as a RigbyScene field and keep it alive across the game loop. Play returns
+False for an unknown shot. Update takes elapsed seconds, not milliseconds. Use Build
+after changing the core player's evaluated pose directly; it rebuilds geometry, not
+the scene timeline.
+
+The manifest and all referenced skeletons and atlases must retain their relative paths;
+each skeleton uses an atlas with the same base name. `RigbyScene` owns its loaded textures.
+The shared core evaluates the timeline, actor placement, constraints and parallax. Geometry
+is appended in the stage's draw order, and local atlas page indices are mapped into one page
+table before the usual FNA batching. No per-actor pose evaluation happens during drawing.
+The application chooses the projection; the cinematic example follows the camera bone
+and zoom using the same framing as the Godot demo.
+
+`Player` gives access to the underlying `ScenePlayer`. If you change it directly, call
+`Build()` before drawing. Keep the scene alive until `End()` completes. The scene and renderer
+are not intended to be mutated concurrently. As in the Unity scene runtime, stage mesh runs
+are split at actor boundaries; a clipping attachment in one run does not clip another actor.
 
 ## Optional compiled bone animations
 
@@ -238,10 +345,12 @@ recovery still require validation.
 - **Recommended export: premultiplied alpha.** For FNA, pack the atlas with *Premultiplied alpha*
   turned on (it writes `pma: true`). Pages then load as they are, with no conversion, and their
   edges are right whatever the loader does to transparent pixels.
-- **No garbage.** Once its buffers have grown, the renderer allocates nothing per frame.
-  `RigbyCharacter.Update` runs the core, which allocates only while reporting animation events
-  (event keys such as footsteps); in the demos' animations it allocated nothing except Rigbytron's
-  *release* (under one byte per frame on average, no garbage collections).
+- **Reusable buffers.** The renderer is designed to avoid allocations after its buffers
+  have reached the necessary capacity. The synthetic steady-state tests verify zero allocations
+  for update and batching across 100 characters and for a composed scene without parallax.
+  Animation events, buffer growth and the core's scene evaluation may allocate. In particular,
+  the current cinematic scene's parallax path allocates 264 managed bytes per measured frame.
+  See [Performance and validation](PERFORMANCE.md) for the actual measurements.
 - **States.** Each flush sets the rasterizer (no culling, so mirrored characters show), depth
   (off), blend, sampler, vertex and index buffers it uses, and does not restore the previous ones.
 
@@ -257,7 +366,10 @@ changing the shader, rebuild it with the Windows SDK's `fxc` (on Linux and macOS
 pwsh runtimes/fna/Rigby2D.FNA/Shaders/build.ps1
 ```
 
-## Demo
+## Demos
+
+The [complete demo guide](Rigby2D.FNA.Demo/README.md) includes setup, keyboard controls,
+backend selection, screenshot commands, troubleshooting and performance measurement.
 
 ```sh
 dotnet build runtimes/fna/Rigby2D.FNA.Demo -c Release -p:FnaLibsPath=/path/to/fnalibs/x64
@@ -271,7 +383,30 @@ seconds`, `--count n` and `--animation name` are for tests and measurements. `--
 (or `Vulkan`, `OpenGL`) picks the graphics driver, like setting `FNA3D_FORCE_DRIVER` before FNA
 starts, which is also how a game chooses one.
 
-Rigbytron is a Rigby2D trademark: see [TRADEMARKS.md](../../TRADEMARKS.md).
+For the interactive examples, run from the repository after building:
+
+```sh
+dotnet runtimes/fna/Rigby2D.FNA.Demo/bin/Release/net8.0/Rigby2D.FNA.Demo.dll --demo action
+dotnet runtimes/fna/Rigby2D.FNA.Demo/bin/Release/net8.0/Rigby2D.FNA.Demo.dll --demo gallery
+dotnet runtimes/fna/Rigby2D.FNA.Demo/bin/Release/net8.0/Rigby2D.FNA.Demo.dll --demo scene
+```
+
+- **Action:** move Rigbytron with Left/Right, Space starts the slash and queues the return to hold,
+  F mirrors, P pauses, R resets.
+- **Gallery:** 1-3 or Tab selects Rigbytron, NILA or Mammoth; Space changes the selected animation,
+  F mirrors, P pauses, R resets.
+- **Scene:** plays the original Godot demo's exported cinematic scene, including the moving camera
+  and parallax. Space restarts the shot; P pauses. Escape exits every demo.
+
+All three examples accept `--driver`, `--size`, `--frames` and `--screenshot`. A screenshot
+run uses deterministic 1/60-second simulation steps. In scene mode, `--bench 5` measures average
+CPU microseconds and managed bytes per frame for the core, mesh building and renderer submission
+separately after 180 warm-up frames. GPU execution time is not measured.
+
+The examples reference existing exports under `branding/` and `runtimes/godot/demo/scene/`;
+they do not duplicate or relicense the artwork. NILA / Rigbytron and Mammoth are Rigby2D demo
+content; see the [demo content license](../../branding/DEMO-LICENSE.md) and
+[TRADEMARKS.md](../../TRADEMARKS.md).
 
 ## Tests
 
@@ -284,15 +419,27 @@ must keep every vertex unchanged, draw exactly the core's triangles in the core'
 the draws are merged, split at the 16-bit limit, switch to 32-bit indices for a larger batch, map
 the atlas's filter, repeat and `pma` settings, refuse meshes whose arrays or indices do not match
 their vertex count, end a frame whose draw throws, refuse to draw after `Dispose`, and allocate
-nothing in a steady frame.
+nothing in a steady frame. Scene tests also check multi-atlas page mapping, tint, exact
+vertex words and triangle order, lifecycle and steady-state allocations without parallax.
 
 ## Notes
 
 - Requires FNA 26.12 or newer. Tested on Windows with Direct3D 11 and Vulkan (same pixels on both);
-  not yet on Linux, macOS, Metal or OpenGL.
+  not yet on Linux, macOS, Metal or OpenGL. The cross-driver capture comparison covers
+  sampled frames, not every possible asset or graphics path.
 - The library targets `netstandard2.0`; the demo and tests target .NET 8.
 - Mipmaps are not generated: pages with a mipmap filter are sampled at full size, nearest for
   `MipMapNearest*` and linear otherwise. Minification and magnification filters are applied
   separately (`filter: Linear, Nearest` shrinks smoothly and enlarges crisply).
-- Scenes (`ScenePlayer`, several skeletons and atlases in one mesh) are not drawn yet: draw each
-  character with its own `RigbySkeleton`.
+- Scene geometry and renderer buffers are reused after warm-up; the core's scene evaluation may
+  allocate independently (the current parallax path does so). Use the scene benchmark to measure
+  the core separately.
+- A cold-start D3D11 issue with externally supplied straight-alpha textures is under review.
+  Premultiplied atlas exports are the recommended path.
+- Source code: [MIT](../../LICENSE-MIT) or [Apache-2.0](../../LICENSE-APACHE).
+  Demo artwork has separate terms; see [DEMO-LICENSE.md](../../branding/DEMO-LICENSE.md)
+  and [TRADEMARKS.md](../../TRADEMARKS.md).
+
+Before contributing, see [CONTRIBUTING.md](../../CONTRIBUTING.md) and run the applicable
+runtime and repository checks. The measured results describe this development snapshot,
+not an upstream release or a completed cross-platform certification.
