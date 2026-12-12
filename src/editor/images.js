@@ -5,10 +5,40 @@ export class Images {
   constructor() {
     /** @type {Map<string, {canvas: HTMLCanvasElement, alpha: Uint8ClampedArray|null, tints: Map<string, HTMLCanvasElement>}>} */
     this.map = new Map();
+    // Every version of an image's pixels this session, by name, then revision (doc.images[].rev),
+    // so undo and redo can bring back the pixels a re-import or a new import of that name replaced.
+    /** @type {Map<string, Map<number, HTMLCanvasElement>>} */
+    this.versions = new Map();
   }
 
-  insert(name, canvas) {
-    this.map.set(name, { canvas, alpha: null, tints: new Map() });
+  /** Stores `canvas` as `name`, revision `rev` (0 for an image that was never replaced). */
+  insert(name, canvas, rev = 0) {
+    this.map.set(name, { canvas, alpha: null, tints: new Map(), rev });
+    if (!this.versions.has(name)) this.versions.set(name, new Map());
+    this.versions.get(name).set(rev, canvas);
+  }
+
+  /** A revision number no version of `name` has used yet. */
+  nextRev(name) {
+    const kept = this.versions.get(name);
+    return kept?.size ? Math.max(...kept.keys()) + 1 : 0;
+  }
+
+  /**
+   * Shows the revision each image of `list` (doc.images) names, after undo or redo brought back an
+   * older document. Returns whether any image changed.
+   */
+  syncRevs(list) {
+    let changed = false;
+    for (const img of list) {
+      const rev = img.rev ?? 0;
+      const now = this.map.get(img.name);
+      const canvas = this.versions.get(img.name)?.get(rev);
+      if (!now || now.rev === rev || !canvas) continue;
+      this.map.set(img.name, { canvas, alpha: null, tints: new Map(), rev });
+      changed = true;
+    }
+    return changed;
   }
 
   /** Inserts raw RGBA pixels: { width, height, data: Uint8ClampedArray }. */
@@ -26,6 +56,7 @@ export class Images {
 
   clear() {
     this.map.clear();
+    this.versions.clear();
   }
 
   /** Alpha (0-255) of a pixel, or null if the image is unknown. */

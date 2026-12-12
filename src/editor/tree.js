@@ -608,7 +608,7 @@ export function render(app, el) {
       app.rigPanel ? null : constraintsSection(app),
       app.rigPanel ? null : eventsSection(app),
       section(app, 'animations', t('Animations'), doc.animations.length, animations),
-      section(app, 'images', t('Images'), doc.images.length, doc.images.map((i) => row(label('image', i.name), { title: `${i.width}×${i.height}` }))),
+      section(app, 'images', t('Images'), doc.images.length, doc.images.map((i) => row(label('image', i.name), { title: `${i.width}×${i.height}` })), doc.images.length ? iconButton('image-minus', { size: 'sm', title: t('Remove unused images'), onclick: () => app.removeUnusedImages() }) : null),
     ),
   );
   const scroller = el.querySelector('.tree-scroll');

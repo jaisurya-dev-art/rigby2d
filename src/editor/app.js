@@ -770,6 +770,8 @@ export class App {
   restore(json) {
     const before = this.doc;
     this.doc = Skeleton.fromObject(JSON.parse(json));
+    // A re-import replaced pixels: show the ones this version of the document had.
+    this.images.syncRevs(this.doc.images);
     onion.followBoneRenames(this.onion, before, this.doc);
     FPS = this.doc.settings?.fps ?? 30;
     this.docJson = this.baseline = json;
@@ -1164,11 +1166,44 @@ export class App {
       const info = {};
       const n = await io.importPsd(file, this.doc, this.images, info);
       this.frameRequest = true;
+      this.changed();
+      this.commitHistory?.();
       track('editor-import-psd');
       this.setStatus(joinStatus(statusMessage('Imported {count} layers from {file}', { count: n, file: io.basename(file.name) }), this.pixelArtNote(had, info.pixelScale)));
     } catch (e) {
       this.setStatus(`PSD import failed: ${errorText(e)}`);
     }
+  }
+
+  /**
+   * Re-imports a PSD the parts came from: new pixels for each layer's image, keeping the rig and
+   * animations. Layers the project doesn't have come in as new parts. One undo step.
+   */
+  async reimportPsd() {
+    const [file] = (await this.guard(() => platform.pickImportFiles(t('Photoshop'), ['psd'], false))) ?? [];
+    if (!file) return;
+    try {
+      const r = await io.reimportPsd(file, this.doc, this.images);
+      this.frameRequest = true;
+      this.changed();
+      this.commitHistory?.();
+      track('editor-reimport-psd');
+      const parts = [statusMessage('Reimported {file}: {updated} updated, {unchanged} unchanged', { file: io.basename(file.name), updated: r.updated, unchanged: r.unchanged })];
+      if (r.added.length) parts.push(statusMessage('New parts: {names}', { names: r.added.join(', ') }));
+      if (r.missing.length) parts.push(statusMessage('Not in the PSD any more (kept): {names}', { names: r.missing.join(', ') }));
+      this.setStatus(joinStatus(...parts.flatMap((p, i) => (i ? ['. ', p] : [p]))));
+    } catch (e) {
+      this.setStatus(joinStatus(statusMessage('PSD reimport failed'), ': ', errorText(e)));
+    }
+  }
+
+  /** Removes the project's images that no part, skin or effect uses (Images list). One undo step. */
+  removeUnusedImages() {
+    const gone = io.removeUnusedImages(this.doc);
+    if (!gone.length) return this.setStatus(statusMessage('Every image is in use'));
+    this.changed();
+    this.commitHistory?.();
+    this.setStatus(statusMessage('Removed {count} unused image(s)', { count: gone.length }));
   }
 
   /** Imports an Aseprite file: each layer becomes a part; its frames and tags become animations. */

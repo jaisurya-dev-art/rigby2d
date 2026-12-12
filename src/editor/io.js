@@ -194,7 +194,8 @@ async function openWorkfile(path, fs, images) {
     }
   }
   images.clear();
-  for (const [name, canvas] of loaded) images.insert(name, canvas);
+  const revs = new Map(doc.images.map((i) => [i.name, i.rev ?? 0]));
+  for (const [name, canvas] of loaded) images.insert(name, canvas, revs.get(name) ?? 0);
   for (const name of usedImages(doc)) if (!loaded.has(name)) warnings.push(`image '${name}' is missing`);
   const audio = new Map([...files].filter(([k]) => k.startsWith('audio/')).map(([k, bytes]) => [k.slice('audio/'.length), bytes]));
   // A scene's actors: the characters' own work files, stored under actors/<id>/ (see actors.js).
@@ -489,17 +490,54 @@ async function writePackedAtlas(path, fs, doc, images, options = doc.atlasPackin
 
 // ---- import -----------------------------------------------------------------------------------
 
-function uniqueImageName(doc, images, base) {
+/**
+ * Names of images something in the project still needs: the project's image list, attachments in
+ * any skin, film particle emitters and Play mode backgrounds.
+ */
+function imagesInUse(doc) {
+  return new Set([...doc.images.map((i) => i.name), ...usedImages(doc), ...(doc.film?.emitters ?? []).map((e) => e.image).filter(Boolean), ...stageImages(doc.playStage)]);
+}
+
+function uniqueImageName(doc, base) {
   base = base.trim() || 'image';
-  return uniqueName(base, (n) => images.contains(n) || doc.images.some((i) => i.name === n));
+  const taken = imagesInUse(doc);
+  return uniqueName(base, (n) => taken.has(n));
+}
+
+/**
+ * Adds `canvas` to the project as image `name`. A name a deleted part used before keeps its old
+ * pixels as an earlier revision, so undoing back to that part shows them again.
+ */
+function addImage(doc, images, name, canvas, source = null) {
+  const rev = images.nextRev(name);
+  images.insert(name, canvas, rev);
+  doc.images.push({ name, path: null, width: canvas.width, height: canvas.height, ...(rev ? { rev } : {}), ...(source ? { source } : {}) });
+}
+
+/**
+ * After parts were deleted: removes from the project's image list the images in `before` (the
+ * names usedImages gave before the delete) that nothing uses any more, so importing the art again
+ * gets the same names. Images that no part ever used stay. Returns the names removed.
+ */
+export function dropUnusedImages(doc, before) {
+  const now = new Set([...usedImages(doc), ...(doc.film?.emitters ?? []).map((e) => e.image).filter(Boolean), ...stageImages(doc.playStage)]);
+  const gone = new Set(before.filter((n) => !now.has(n)));
+  if (!gone.size) return [];
+  const removed = doc.images.filter((i) => gone.has(i.name)).map((i) => i.name);
+  doc.images = doc.images.filter((i) => !gone.has(i.name));
+  return removed;
+}
+
+/** Removes the project's images that no part, skin, film effect or Play mode background uses. Returns their names. */
+export function removeUnusedImages(doc) {
+  return dropUnusedImages(doc, doc.images.map((i) => i.name));
 }
 
 /** Adds an image and a slot showing it on `bone`, placed at `world` position in the setup pose. */
-function addImageSlot(doc, images, base, canvas, bone, world, visible) {
-  const name = uniqueImageName(doc, images, base);
+function addImageSlot(doc, images, base, canvas, bone, world, visible, source = null) {
+  const name = uniqueImageName(doc, base);
   const { width: w, height: h } = canvas;
-  images.insert(name, canvas);
-  doc.images.push({ name, path: null, width: w, height: h });
+  addImage(doc, images, name, canvas, source);
   const setup = new Pose(doc);
   const local = setup.world[bone].inverse().apply(world);
   const att = makeAttachment(name, name, transform(local[0], local[1], 0), w, h);
@@ -537,11 +575,10 @@ function pixelLayers(children, parentHidden = false, out = []) {
 }
 
 /**
- * Imports every pixel layer of a PSD as an image + slot on the root bone, keeping layout.
- * The canvas' bottom-center becomes the origin. Returns the number of layers imported.
+ * The pixel layers of a PSD (`file` is { name, bytes }), bottom-most first, each cropped to the
+ * canvas: { name, canvas, x, y (top-left in the PSD), hidden }. Also the PSD's width and height.
  */
-/** `file` is { name, bytes }. */
-export async function importPsd(file, doc, images, info = {}) {
+async function readPsdLayers(file) {
   const { bytes } = file;
   // Loaded on demand: the PSD reader is large and only needed here.
   const { readPsd } = await import('ag-psd');
@@ -551,7 +588,6 @@ export async function importPsd(file, doc, images, info = {}) {
   });
   const cw = psd.width;
   const ch = psd.height;
-  let count = 0;
   const layers = [];
   // ag-psd lists layers bottom-most first, which matches slot draw order (back to front).
   for (const { layer, hidden } of pixelLayers(psd.children)) {
@@ -568,16 +604,154 @@ export async function importPsd(file, doc, images, info = {}) {
     const ctx = crop.getContext('2d');
     ctx.globalAlpha = layer.opacity ?? 1;
     ctx.drawImage(layer.canvas, left - l, top - t);
-    const cx = (l + r) * 0.5 - cw * 0.5;
-    const cy = ch - (t + b) * 0.5;
-    addImageSlot(doc, images, layer.name ?? 'layer', crop, 0, [cx, cy], !hidden);
-    layers.push({ ...rgbaOf(crop), x: l, y: t });
-    count++;
+    layers.push({ name: (layer.name ?? 'layer').trim() || 'layer', canvas: crop, x: l, y: t, hidden });
   }
-  info.pixelScale = pixelArtScale(layers);
-  if (count === 0) throw new Error('no pixel layers found');
+  return { width: cw, height: ch, layers };
+}
+
+/** Where a PSD layer's centre lands in the world: the PSD's bottom-centre is the origin. */
+const psdCenter = (x, y, w, h, cw, ch) => [x + w * 0.5 - cw * 0.5, ch - (y + h * 0.5)];
+
+/**
+ * Imports every pixel layer of a PSD as an image + slot on the root bone, keeping layout.
+ * The canvas' bottom-center becomes the origin. Returns the number of layers imported.
+ */
+/** `file` is { name, bytes }. */
+export async function importPsd(file, doc, images, info = {}) {
+  const { width: cw, height: ch, layers } = await readPsdLayers(file);
+  for (const l of layers) {
+    const { width: w, height: h } = l.canvas;
+    addImageSlot(doc, images, l.name, l.canvas, 0, psdCenter(l.x, l.y, w, h, cw, ch), !l.hidden, { x: l.x, y: l.y });
+  }
+  info.pixelScale = pixelArtScale(layers.map((l) => ({ ...rgbaOf(l.canvas), x: l.x, y: l.y })));
+  if (layers.length === 0) throw new Error('no pixel layers found');
   if (doc.name === 'untitled') doc.name = stem(file.name);
-  return count;
+  return layers.length;
+}
+
+/** Whether two canvases hold the same pixels. */
+function samePixels(a, b) {
+  if (a.width !== b.width || a.height !== b.height) return false;
+  const da = a.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, a.width, a.height).data;
+  const db = b.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, b.width, b.height).data;
+  for (let i = 0; i < da.length; i++) if (da[i] !== db[i]) return false;
+  return true;
+}
+
+/** Every attachment of the project (default and other skins) with the slot it is in: [slot, att]. */
+function allAttachments(doc) {
+  const out = [];
+  doc.slots.forEach((s, i) => s.attachments.forEach((a) => out.push([i, a])));
+  for (const skin of doc.skins) for (const e of skin.slots) e.attachments.forEach((a) => out.push([e.slot, a]));
+  return out;
+}
+
+/**
+ * Where image `img`'s top-left sat in a PSD of size `cw`×`ch`: stored by the import, or worked out
+ * from an attachment showing it in the setup pose (projects imported before that was stored).
+ */
+function psdSource(doc, img, cw, ch, setup) {
+  if (img.source) return img.source;
+  for (const [slot, att] of allAttachments(doc)) {
+    if (att.image !== img.name || att.sequence) continue;
+    if (att.type === 'region') {
+      const [x, y] = setup.attachmentWorld(doc, slot, att).apply([0, 0]);
+      return { x: x + cw * 0.5 - img.width * 0.5, y: ch - y - img.height * 0.5 };
+    }
+    if (att.type === 'mesh' && att.uvs?.length) {
+      const v = setup.worldVertices(doc, slot, att);
+      const n = v.length / 2;
+      if (!n || att.uvs.length !== v.length) continue;
+      let sx = 0;
+      let sy = 0;
+      for (let i = 0; i < n; i++) {
+        sx += v[i * 2] + cw * 0.5 - att.uvs[i * 2] * img.width;
+        sy += ch - v[i * 2 + 1] - att.uvs[i * 2 + 1] * img.height;
+      }
+      return { x: sx / n, y: sy / n };
+    }
+  }
+  return null;
+}
+
+/**
+ * Moves the attachments showing image `name` so new pixels of size `w`×`h`, whose top-left is
+ * (`dx`, `dy`) PSD pixels from the old one's, land where the art was drawn: regions shift and
+ * resize, meshes keep their vertices and get new UVs.
+ */
+export function refitAttachments(doc, name, old, w, h, dx, dy) {
+  for (const [, att] of allAttachments(doc)) {
+    if (att.image !== name || att.sequence) continue;
+    if (att.type === 'region') {
+      // Units per pixel of this attachment (1 unless it was resized), then its own scale and turn.
+      const kx = (att.width / old.width) * (att.offset.scale_x ?? 1);
+      const ky = (att.height / old.height) * (att.offset.scale_y ?? 1);
+      const px = (dx + (w - old.width) * 0.5) * kx;
+      const py = -(dy + (h - old.height) * 0.5) * ky;
+      const r = ((att.offset.rotation ?? 0) * Math.PI) / 180;
+      att.offset.x += px * Math.cos(r) - py * Math.sin(r);
+      att.offset.y += px * Math.sin(r) + py * Math.cos(r);
+      att.width *= w / old.width;
+      att.height *= h / old.height;
+    } else if (att.type === 'mesh' && att.uvs) {
+      for (let i = 0; i + 1 < att.uvs.length; i += 2) {
+        att.uvs[i] = (att.uvs[i] * old.width - dx) / w;
+        att.uvs[i + 1] = (att.uvs[i + 1] * old.height - dy) / h;
+      }
+      if (att.width !== undefined) att.width *= w / old.width;
+      if (att.height !== undefined) att.height *= h / old.height;
+    }
+  }
+}
+
+/**
+ * Re-imports a PSD into a project made from it: each layer replaces the pixels of the image with
+ * its name, keeping bones, meshes, weights and animations, and the art stays where it was drawn
+ * even when a layer grew or shrank. Layers the project doesn't have yet come in as new parts.
+ * Returns { updated, unchanged, added: [names], missing: [names] }.
+ */
+export async function reimportPsd(file, doc, images, info = {}) {
+  const { width: cw, height: ch, layers } = await readPsdLayers(file);
+  if (layers.length === 0) throw new Error('no pixel layers found');
+  const setup = new Pose(doc);
+  const used = new Set(usedImages(doc));
+  // Two layers with one name were imported as "Arm" and "Arm2": match them the same way.
+  const claimed = new Set();
+  const result = { updated: 0, unchanged: 0, added: [], missing: [] };
+  for (const l of layers) {
+    const name = uniqueName(l.name, (n) => claimed.has(n));
+    claimed.add(name);
+    const img = doc.images.find((i) => i.name === name);
+    if (!img || !used.has(name)) {
+      if (img) doc.images = doc.images.filter((i) => i !== img); // an unused leftover: replaced by the new part
+      const { width: w, height: h } = l.canvas;
+      addImageSlot(doc, images, name, l.canvas, 0, psdCenter(l.x, l.y, w, h, cw, ch), !l.hidden, { x: l.x, y: l.y });
+      result.added.push(name);
+      continue;
+    }
+    const current = images.get(name);
+    const source = psdSource(doc, img, cw, ch, setup);
+    const moved = source && (Math.abs(source.x - l.x) > 1e-6 || Math.abs(source.y - l.y) > 1e-6);
+    // Same pixels: leave the part alone (it may have been moved on purpose), unless the layer itself
+    // moved in the PSD since the last import.
+    if (current && samePixels(current, l.canvas) && (!img.source || !moved)) {
+      img.source ??= { x: l.x, y: l.y };
+      result.unchanged++;
+      continue;
+    }
+    const { width: w, height: h } = l.canvas;
+    const old = { width: img.width, height: img.height };
+    if (source) refitAttachments(doc, name, old, w, h, l.x - source.x, l.y - source.y);
+    else refitAttachments(doc, name, old, w, h, (old.width - w) * 0.5, (old.height - h) * 0.5);
+    const rev = images.nextRev(name);
+    images.insert(name, l.canvas, rev);
+    Object.assign(img, { width: w, height: h, source: { x: l.x, y: l.y } });
+    if (rev) img.rev = rev;
+    result.updated++;
+  }
+  result.missing = doc.images.filter((i) => i.source && !claimed.has(i.name) && used.has(i.name)).map((i) => i.name);
+  info.pixelScale = pixelArtScale(layers.map((l) => ({ ...rgbaOf(l.canvas), x: l.x, y: l.y })));
+  return result;
 }
 
 /**
@@ -595,9 +769,8 @@ export async function importAseprite(file, bone, doc, images, info = {}) {
     canvas.width = pic.width;
     canvas.height = pic.height;
     canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pic.data.buffer, pic.data.byteOffset, pic.data.byteLength), pic.width, pic.height), 0, 0);
-    const name = uniqueImageName(doc, images, base);
-    images.insert(name, canvas);
-    doc.images.push({ name, path: null, width: pic.width, height: pic.height });
+    const name = uniqueImageName(doc, base);
+    addImage(doc, images, name, canvas);
     return name;
   });
   // Aseprite art is pixel art, drawn at its real pixel size: keep it sharp at 1 unit per pixel.

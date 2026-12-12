@@ -2582,4 +2582,13 @@ export default {
   "Seconds": "Секунды",
   "Several people in the picture? Drag on the video to box the actor. Nothing is uploaded: the tracking runs on this computer.": "В кадре несколько человек? Обведите актёра рамкой прямо на видео. Ничего не загружается: отслеживание идёт на этом компьютере.",
   "Track the whole picture": "Отслеживать весь кадр",
+  "Reimported {file}: {updated} updated, {unchanged} unchanged": "Повторно импортирован {file}: обновлено {updated}, без изменений {unchanged}",
+  "New parts: {names}": "Новые части: {names}",
+  "Not in the PSD any more (kept): {names}": "Больше нет в PSD (оставлены): {names}",
+  "PSD reimport failed": "Не удалось повторно импортировать PSD",
+  "Every image is in use": "Все изображения используются",
+  "Removed {count} unused image(s)": "Удалено неиспользуемых изображений: {count}",
+  "Reimport PSD…": "Повторный импорт PSD…",
+  "New art from the PSD the parts came from, keeping bones, meshes and animations": "Новая графика из PSD, из которого взяты части. Кости, сетки и анимации сохраняются",
+  "Remove unused images": "Удалить неиспользуемые изображения",
 };

@@ -2584,4 +2584,13 @@ export default {
   "Seconds": "Secondi",
   "Several people in the picture? Drag on the video to box the actor. Nothing is uploaded: the tracking runs on this computer.": "Più persone nell’inquadratura? Trascina sul video per riquadrare l’attore. Nulla viene caricato: il tracciamento avviene su questo computer.",
   "Track the whole picture": "Traccia l’intera immagine",
+  "Reimported {file}: {updated} updated, {unchanged} unchanged": "{file} reimportato: {updated} aggiornate, {unchanged} invariate",
+  "New parts: {names}": "Nuove parti: {names}",
+  "Not in the PSD any more (kept): {names}": "Non più nel PSD (mantenute): {names}",
+  "PSD reimport failed": "Reimportazione del PSD non riuscita",
+  "Every image is in use": "Tutte le immagini sono in uso",
+  "Removed {count} unused image(s)": "Immagini inutilizzate rimosse: {count}",
+  "Reimport PSD…": "Reimporta PSD…",
+  "New art from the PSD the parts came from, keeping bones, meshes and animations": "Nuova grafica dal PSD da cui vengono le parti, mantenendo ossa, mesh e animazioni",
+  "Remove unused images": "Rimuovi immagini inutilizzate",
 };

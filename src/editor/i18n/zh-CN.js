@@ -2583,4 +2583,13 @@ export default {
   "Seconds": "秒",
   "Several people in the picture? Drag on the video to box the actor. Nothing is uploaded: the tracking runs on this computer.": "画面里有好几个人？在视频上拖出一个框圈住演员。不会上传任何内容：追踪在本机运行。",
   "Track the whole picture": "追踪整个画面",
+  "Reimported {file}: {updated} updated, {unchanged} unchanged": "已重新导入 {file}：更新 {updated} 个，未变 {unchanged} 个",
+  "New parts: {names}": "新部件：{names}",
+  "Not in the PSD any more (kept): {names}": "PSD 中已没有（已保留）：{names}",
+  "PSD reimport failed": "PSD 重新导入失败",
+  "Every image is in use": "所有图片都在使用中",
+  "Removed {count} unused image(s)": "已移除 {count} 张未使用的图片",
+  "Reimport PSD…": "重新导入 PSD…",
+  "New art from the PSD the parts came from, keeping bones, meshes and animations": "从部件来源的 PSD 载入新画面，保留骨骼、网格和动画",
+  "Remove unused images": "移除未使用的图片",
 };

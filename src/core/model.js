@@ -113,7 +113,7 @@ export class Skeleton {
     this.events = [];
     /** @type {Animation[]} */
     this.animations = [];
-    /** Source images used by attachments (editor projects): { name, path, width, height }. */
+    /** Source images used by attachments (editor projects): { name, path, width, height, rev?, source? }. */
     this.images = [];
     /** Skeleton header (hash, version, bounds, fps, folders) when imported from skeleton JSON. */
     this.header = null;
@@ -770,6 +770,10 @@ function readSkeleton(o) {
     path: i.path === undefined || i.path === null ? null : str(i.path, undefined, 'path'),
     width: index(i.width, 'width'),
     height: index(i.height, 'height'),
+    // Editor only: the version of its pixels (raised each time a re-import replaces them, so undo
+    // finds the right ones), and where its top-left sat in the PSD it came from (for re-import).
+    ...(Number.isInteger(i.rev) && i.rev > 0 ? { rev: i.rev } : {}),
+    ...(i.source && Number.isFinite(i.source.x) && Number.isFinite(i.source.y) ? { source: { x: i.source.x, y: i.source.y } } : {}),
   }));
   sk.header = raw(o.header) ?? null;
   sk.extra = raw(o.extra) ?? {};
@@ -913,6 +917,8 @@ function writeSkeleton(sk) {
       if (i.path !== null) o.path = i.path;
       o.width = i.width;
       o.height = i.height;
+      if (i.rev > 0) o.rev = i.rev;
+      if (i.source) o.source = { x: i.source.x, y: i.source.y };
       return o;
     });
   }

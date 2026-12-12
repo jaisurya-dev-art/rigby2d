@@ -13,6 +13,7 @@ import { FPS, Mode, selBone, selSlot, snap } from './app.js';
 import { CHANNEL_FIELDS, TRANSFORM_CHANNELS as CHANNELS } from './channels.js';
 import { constraintsKeeping, keepPoseOffsets } from './constraintoffsets.js';
 import { statusMessage, t } from './i18n.js';
+import { dropUnusedImages, usedImages } from './io.js';
 import { renameOnionBone } from './onion.js';
 import { copyPose, duplicateBranch, pastePose } from './rigops.js';
 import { setBoneSetupOnly } from './setupmove.js';
@@ -221,6 +222,9 @@ export function keySelection(app) {
 export function deleteSelection(app) {
   const bones = app.selectedBones();
   const s = selSlot(app.sel);
+  // A deleted part's images go with it (when nothing else shows them), so importing the art again
+  // gets the same names. Undo brings them back.
+  const before = usedImages(app.doc);
   if (bones.length) {
     // Delete by name: removing a bone also removes its descendants and shifts indices.
     const names = bones.filter((b) => b !== 0).map((b) => app.doc.bones[b].name);
@@ -233,6 +237,7 @@ export function deleteSelection(app) {
   } else if (s !== null) {
     app.doc.removeSlot(s);
   }
+  dropUnusedImages(app.doc, before);
   app.deselect();
 }
 
