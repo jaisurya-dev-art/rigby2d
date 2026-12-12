@@ -7,6 +7,7 @@ import { Mode, selBone, selSlot } from './app.js';
 import { CONSTRAINT_LABELS, PHYSICS_HINT, createConstraint, createTransform } from './constraintui.js';
 import { dragBoneRow, dragSlotRow, rootDropTarget } from './bonednd.js';
 import { dragOrderRow } from './draworderdnd.js';
+import { clippedBy } from './slotops.js';
 import { deleteGroup, groupOf, groupSlots, renameGroup, stepGroup, ungroupSlots } from './slotgroups.js';
 import { treeMatches } from './treefind.js';
 import * as edit from './edit.js';
@@ -651,10 +652,18 @@ function drawOrderList(app, select) {
     app.select({ slot: to });
   };
   const pick = (i) => (e) => pickSlot(app, i, e);
+  // Clipping: masks show scissors, and the slots a mask clips a bar in the mask's colour.
+  const clipped = new Map();
+  doc.slots.forEach((_, i) => {
+    for (const c of clippedBy(doc, i)) if (!clipped.has(c)) clipped.set(c, doc.slots[i].name);
+  });
   const slotRow = (i, member) => {
     const name = doc.slots[i].name;
     const picked = orderPicks.has(name) && orderPicks.size > 1;
-    const r = row(label('layers', name), { selected: selected === i || picked, cls: member ? 'in-group' : '', onclick: pick(i), title: t('Drag to reorder. Ctrl+click picks more slots to group') });
+    const isMask = clippedBy(doc, i).length > 0;
+    const by = clipped.get(i);
+    const cls = [member ? 'in-group' : '', by ? 'clipped' : '', isMask ? 'mask' : ''].filter(Boolean).join(' ');
+    const r = row(label(isMask ? 'scissors' : 'layers', name), { selected: selected === i || picked, cls, onclick: pick(i), title: by ? t('Clipped by {mask}. Drag to reorder', { mask: by }) : t('Drag to reorder. Ctrl+click picks more slots to group') });
     dragOrderRow(app, r, i, n);
     withMenu(app, r, { slot: i }, slotMenu);
     return h(
@@ -711,6 +720,7 @@ function drawOrderList(app, select) {
           deleteGroup(doc, g);
           app.changed();
         } },
+        { label: t('Add clipping mask'), disabled: app.mode !== Mode.Setup, title: t('A mask drawn just behind the group that clips only its slots. Shape it in the viewport'), action: () => edit.addGroupMask(app, g) },
         'separator',
         { label: open ? t('Collapse') : t('Expand'), action: fold },
       ]);

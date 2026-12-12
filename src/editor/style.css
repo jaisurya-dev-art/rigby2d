@@ -742,6 +742,13 @@ li {
 .order-row .row.group-row {
   font-weight: 600;
 }
+/* Clipping: the slots a mask clips carry a bar, the mask itself an accent icon. */
+.order-row .row.clipped {
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.order-row .row.mask .row-icon {
+  color: var(--accent);
+}
 .order-row .row.in-group {
   margin-left: 12px;
   border-left: 1px solid var(--border);

@@ -317,6 +317,9 @@ function slotUi(app, s) {
                 app.changed();
               }, { disabled: !setupMode }),
             ),
+            setupMode
+              ? row('', button(t('Trace from art'), { icon: 'wand', title: t('Reshapes the mask to the outline of the art it clips, traced from the image'), onclick: () => edit.traceClipMask(app, s) }))
+              : null,
           )
         : null,
       att.type === 'path'

@@ -2615,4 +2615,11 @@ export default {
   "Rename group": "重命名组",
   "Removes the folder. Its slots stay where they are": "移除文件夹，其插槽保持原位",
   "Group the selected slots into a folder (Ctrl+G). Ctrl+click picks more slots": "将所选插槽编组到文件夹 (Ctrl+G)。按 Ctrl 单击可选取更多插槽",
+  "The slot this mask clips shows no image to trace": "此遮罩裁剪的插槽没有可描摹的图像",
+  "Mask traced from {name}: {count} points": "已从 {name} 描摹遮罩：{count} 个点",
+  "Nothing solid to trace in {name}": "{name} 中没有可描摹的不透明像素",
+  "Trace from art": "从图稿描摹",
+  "Reshapes the mask to the outline of the art it clips, traced from the image": "将遮罩改为其裁剪图稿的轮廓（从图像描摹）",
+  "Clipped by {mask}. Drag to reorder": "被 {mask} 裁剪。拖动以重新排序",
+  "A mask drawn just behind the group that clips only its slots. Shape it in the viewport": "绘制在组正后方、只裁剪组内插槽的遮罩。在视口中调整形状",
 };

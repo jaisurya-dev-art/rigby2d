@@ -17,8 +17,8 @@ import { dropUnusedImages, usedImages } from './io.js';
 import { renameOnionBone } from './onion.js';
 import { copyPose, duplicateBranch, pastePose } from './rigops.js';
 import { setBoneSetupOnly } from './setupmove.js';
-import { newSlot } from './slotops.js';
-import { createGroup, deleteGroup, groupOf, pruneGroups, uniqueGroupName } from './slotgroups.js';
+import { clippedBy, newSlot, traceMask } from './slotops.js';
+import { createGroup, deleteGroup, groupOf, groupSlots as groupSlotsOf, pruneGroups, uniqueGroupName } from './slotgroups.js';
 
 /** Makes sure an animation exists and is selected, creating one if needed. Returns its index. */
 export function ensureAnimation(app) {
@@ -382,6 +382,46 @@ export function ungroupSelection(app) {
   deleteGroup(app.doc, group);
   app.setStatus(statusMessage('Ungrouped {name}', { name: group.name }));
   app.changed();
+}
+
+/**
+ * Reshapes the clipping mask in `slot` to the outline of the art it clips (the first slot it clips),
+ * traced from that image's transparency. Setup mode.
+ */
+export function traceClipMask(app, slot) {
+  const doc = app.doc;
+  const target = clippedBy(doc, slot)[0];
+  const s = target === undefined ? null : doc.slots[target];
+  const art = s?.attachment ? doc.attachment(target, s.attachment) : null;
+  const image = art?.image ?? art?.name;
+  if (!art || app.images.alphaAt(image, 0, 0) === null) {
+    app.setStatus(statusMessage('The slot this mask clips shows no image to trace'));
+    return 0;
+  }
+  const canvas = app.images.get(image);
+  const n = traceMask(doc, slot, target, { width: canvas.width, height: canvas.height, data: app.images.map.get(image).alpha });
+  app.setStatus(n ? statusMessage('Mask traced from {name}: {count} points', { name: s.name, count: n }) : statusMessage('Nothing solid to trace in {name}', { name: s.name }));
+  app.changed();
+  return n;
+}
+
+/**
+ * Adds a clipping mask for a whole slot group: a slot drawn just behind the group's backmost slot,
+ * on its bone, clipping every slot of the group (and only those).
+ */
+export function addGroupMask(app, group) {
+  const doc = app.doc;
+  const members = groupSlotsOf(doc, group);
+  if (!members.length) return null;
+  const back = members[0];
+  const front = members[members.length - 1];
+  const name = doc.slots[front].name;
+  const i = newSlot(doc, { bone: doc.slots[back].bone, behind: back, mask: true, size: 50 / Math.max(0.05, app.view?.zoom ?? 1) });
+  const mask = doc.attachment(i, doc.slots[i].attachment);
+  mask.end = doc.slotIndex(name);
+  app.select({ slot: i });
+  app.changed();
+  return i;
 }
 
 export { selectRelated } from './selection.js';

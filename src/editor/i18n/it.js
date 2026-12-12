@@ -2616,4 +2616,11 @@ export default {
   "Rename group": "Rinomina gruppo",
   "Removes the folder. Its slots stay where they are": "Rimuove la cartella. I suoi slot restano dove sono",
   "Group the selected slots into a folder (Ctrl+G). Ctrl+click picks more slots": "Raggruppa gli slot selezionati in una cartella (Ctrl+G). Ctrl+clic sceglie altri slot",
+  "The slot this mask clips shows no image to trace": "Lo slot ritagliato da questa maschera non mostra un'immagine da ricalcare",
+  "Mask traced from {name}: {count} points": "Maschera ricalcata da {name}: {count} punti",
+  "Nothing solid to trace in {name}": "Niente di opaco da ricalcare in {name}",
+  "Trace from art": "Ricalca dal disegno",
+  "Reshapes the mask to the outline of the art it clips, traced from the image": "Dà alla maschera il contorno del disegno che ritaglia, ricalcato dall'immagine",
+  "Clipped by {mask}. Drag to reorder": "Ritagliato da {mask}. Trascina per riordinare",
+  "A mask drawn just behind the group that clips only its slots. Shape it in the viewport": "Una maschera subito dietro il gruppo che ritaglia solo i suoi slot. Dalle forma nella vista",
 };

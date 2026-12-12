@@ -3,7 +3,7 @@
 // painting weights. Editing happens on the setup pose, in world space; the mesh is written back
 // in the slot bone's space (unweighted) or each bone's space (weighted).
 
-import { edgeRings, paintWeights, uvAt, weightsAt } from '../core/meshgeom.js';
+import { edgeRings, fitAffine, paintWeights, uvAt, weightsAt } from '../core/meshgeom.js';
 import { generateMesh } from '../core/meshgen.js';
 import { makeSlot } from '../core/model.js';
 import { setKey } from '../core/animation.js';
@@ -133,34 +133,6 @@ export function generateFromImage(app, slot, att, options, made = []) {
     names.push(slotName);
   });
   return { ...gen, removed, made: names };
-}
-
-/**
- * The affine map from texture coordinates to world positions that best fits a mesh's vertices
- * (exact for a mesh that has not been warped). Returns a function [u, v] -> [x, y].
- */
-function fitAffine(uvs, points) {
-  // Least squares for x = a u + b v + c (and y the same), via the 3x3 normal equations.
-  const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  const rx = [0, 0, 0];
-  const ry = [0, 0, 0];
-  uvs.forEach(([u, v], i) => {
-    const r = [u, v, 1];
-    for (let a = 0; a < 3; a++) {
-      for (let b = 0; b < 3; b++) m[a][b] += r[a] * r[b];
-      rx[a] += r[a] * points[i][0];
-      ry[a] += r[a] * points[i][1];
-    }
-  });
-  const cx = solve3(m, rx);
-  const cy = solve3(m, ry);
-  return ([u, v]) => [cx[0] * u + cx[1] * v + cx[2], cy[0] * u + cy[1] * v + cy[2]];
-}
-
-function solve3(m, r) {
-  const det = (a) => a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
-  const d = det(m) || 1e-12;
-  return [0, 1, 2].map((k) => det(m.map((row, i) => row.map((v, j) => (j === k ? r[i] : v)))) / d);
 }
 
 function pointInPolygon(p, poly) {

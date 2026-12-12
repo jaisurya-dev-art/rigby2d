@@ -2614,4 +2614,11 @@ export default {
   "Rename group": "Переименовать группу",
   "Removes the folder. Its slots stay where they are": "Удаляет папку. Её слоты остаются на месте",
   "Group the selected slots into a folder (Ctrl+G). Ctrl+click picks more slots": "Сгруппировать выбранные слоты в папку (Ctrl+G). Ctrl+щелчок выбирает ещё слоты",
+  "The slot this mask clips shows no image to trace": "Слот, который обрезает эта маска, не показывает изображения для обводки",
+  "Mask traced from {name}: {count} points": "Маска обведена по {name}: точек {count}",
+  "Nothing solid to trace in {name}": "В {name} нет непрозрачных пикселей для обводки",
+  "Trace from art": "Обвести по рисунку",
+  "Reshapes the mask to the outline of the art it clips, traced from the image": "Придаёт маске форму контура рисунка, который она обрезает, обводя изображение",
+  "Clipped by {mask}. Drag to reorder": "Обрезается маской {mask}. Перетащите, чтобы изменить порядок",
+  "A mask drawn just behind the group that clips only its slots. Shape it in the viewport": "Маска сразу за группой, обрезающая только её слоты. Задайте форму во вьюпорте",
 };
