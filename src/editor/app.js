@@ -171,6 +171,8 @@ export class App {
     this.warpEdit = null;
     /** Shape being edited (bounding box, clipping or path): { slot, name, selected }. */
     this.shapeEdit = null;
+    /** Editing a vector image in the viewport (vectortool.js): { slot, tool, selected: [ids], point }. */
+    this.vectorEdit = null;
     /** Whether the Rig panel is open (rigpanel.js): the tree then leaves skins, constraints and events to it. */
     this.rigPanel = false;
     /** Physics simulation state kept between frames while playing, and the time to simulate. */
@@ -350,6 +352,10 @@ export class App {
 
   /** Marks the app changed. `pose`: only bone transforms changed (a drag), not structure or selection. */
   changed({ pose = false } = {}) {
+    if (this.vectorEdit && (this.mode !== Mode.Setup || selSlot(this.sel) !== this.vectorEdit.slot || this.meshEdit || this.shapeEdit || this.warpEdit)) {
+      this.vectorTool?.reset();
+      this.vectorEdit = null;
+    }
     invalidateConstraints(this.doc);
     FPS = this.doc.settings?.fps ?? 30;
     this.version++;
@@ -394,6 +400,8 @@ export class App {
   loadDocument(doc, path) {
     this.meshEdit = null;
     this.shapeEdit = null;
+    this.vectorTool?.reset();
+    this.vectorEdit = null;
     this.anim = doc.animations.length ? 0 : null;
     this.doc = doc;
     FPS = doc.settings?.fps ?? 30;
@@ -768,6 +776,7 @@ export class App {
   }
 
   restore(json) {
+    this.vectorTool?.reset();
     const before = this.doc;
     this.doc = Skeleton.fromObject(JSON.parse(json));
     // A re-import replaced pixels: show the ones this version of the document had.
@@ -777,6 +786,8 @@ export class App {
     this.docJson = this.baseline = json;
     this.selectedKeys.clear();
     this.sanitize();
+    if (this.vectorEdit && selSlot(this.sel) !== this.vectorEdit.slot) this.vectorEdit = null;
+    this.structureVersion++;
     this.committedVersion = ++this.version;
   }
 
@@ -1492,6 +1503,8 @@ export class App {
       imageGlow: this.imageGlow,
       meshEdit: this.meshEdit,
       shapeEdit: this.shapeEdit,
+      vectorEdit: this.vectorEdit,
+      vectorStyle: this.vectorTool?.style ?? this.vectorStyle,
       // Whether the Rig panel is open (the tree then leaves skins, constraints and events to it).
       rigPanel: this.rigPanel,
       // The dopesheet's armed copy (plain data), so detaching/docking the timeline carries the copy
@@ -1509,7 +1522,7 @@ export class App {
    */
   applyStateSnapshot(s, opts = {}) {
     // What forces a full panel rebuild (vs. just a time-dependent redraw during playback).
-    const struct = () => `${this.anim}|${this.mode}|${this.timelineView}|${this.autoKey}|${this.playing}|${JSON.stringify(this.sel)}|${[...this.multi]}|${JSON.stringify(this.meshEdit)}|${JSON.stringify(this.shapeEdit)}|${this.rigPanel}`;
+    const struct = () => `${this.anim}|${this.mode}|${this.timelineView}|${this.autoKey}|${this.playing}|${JSON.stringify(this.sel)}|${[...this.multi]}|${JSON.stringify(this.meshEdit)}|${JSON.stringify(this.shapeEdit)}|${JSON.stringify(this.vectorEdit)}|${this.rigPanel}`;
     const before = struct();
     const prevHover = this.hoverBone;
     let docChanged = false;
@@ -1561,6 +1574,8 @@ export class App {
     if ('imageGlow' in s) this.imageGlow = s.imageGlow; // shared like hoverBone; read by the viewport each frame
     if ('meshEdit' in s) this.meshEdit = s.meshEdit;
     if ('shapeEdit' in s) this.shapeEdit = s.shapeEdit;
+    if ('vectorEdit' in s) this.vectorEdit = s.vectorEdit;
+    if (s.vectorStyle && !this.vectorTool) this.vectorStyle = s.vectorStyle;
     if (typeof s.rigPanel === 'boolean') this.rigPanel = s.rigPanel;
     this.sanitize();
     // Hover is shared but must not trigger a full panel rebuild (it changes as the cursor sweeps):

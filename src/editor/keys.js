@@ -88,6 +88,7 @@ export function runAction(app, action, ctx) {
     'edit.pasteKeys': () => pasteKeys?.(app),
     'edit.pasteKeysReversed': () => pasteKeys?.(app, { reversed: true }),
     'edit.delete': () => {
+      if (viewport?.vectorTool?.active) return viewport.vectorTool.deleteSelected();
       if (viewport && (viewport.meshTool.deleteSelected() || viewport.shapeTool.deleteSelected())) return;
       if (app.selectedKeys.size) deleteSelectedKeys(app);
       else edit.deleteSelection(app);
@@ -121,6 +122,11 @@ export function runAction(app, action, ctx) {
 export function installKeyboard(app, ctx) {
   const { closeMenu, isMenuOpen, exitSelectModes } = ctx;
   window.addEventListener('keydown', (e) => {
+    // Drawing with the vector pen: Enter or Escape end the path.
+    if (!isTyping(e.target) && ctx.viewport?.vectorTool?.key(e)) {
+      e.preventDefault();
+      return;
+    }
     const combo = comboOf(e);
     if (!combo) return;
     let action = actionFor(app.keymap, combo);

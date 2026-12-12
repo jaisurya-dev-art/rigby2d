@@ -198,6 +198,8 @@ export function themeTokens(theme) {
     '--bg': t.app, '--panel': t.panel, '--widget': t.control, '--widget-hover': t.hover, '--border': t.line,
     '--text': t.text, '--weak': t.textMuted, '--accent': t.accent, '--selected': t.selected,
     // The viewport, timeline and graph canvases (canvascolors.js).
+    '--vector-fill': mix(t.warning, t.text, 0.25), '--vector-stroke': t.app,
+    '--vector-box': alpha(overlay, 0.35), '--vector-handle': alpha(overlay, 0.6), '--vector-eraser': alpha(t.danger, 0.35),
     '--canvas-bg': t.viewport, '--canvas-grid': t.viewportGrid,
     '--checker-a': mix(t.viewport, overlay, 0.04), '--checker-b': t.viewport,
     '--tl-bg': t.app0, '--tl-ruler': t.panel, '--tl-row': t.app, '--tl-row-hi': mix(t.app, t.accent, 0.16),

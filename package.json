@@ -65,6 +65,8 @@
     "ag-psd": "^31.0.3",
     "codemirror": "^6.0.2",
     "lucide": "^1.73.0",
+    "paper": "^0.17.0",
+    "perfect-freehand": "^1.2.3",
     "pyodide": "^314.0.7"
   },
   "devDependencies": {

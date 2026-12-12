@@ -50,6 +50,12 @@
   --code-class: color-mix(in srgb, var(--success) 50%, var(--ui-accent));
   --code-property: color-mix(in srgb, var(--ui-accent) 55%, var(--fg));
   --code-decorator: var(--warning);
+  /* Vector artwork defaults and editing handles. */
+  --vector-fill: #e8a07a;
+  --vector-stroke: #2b2b2b;
+  --vector-box: rgba(255, 255, 255, 0.35);
+  --vector-handle: rgba(255, 255, 255, 0.6);
+  --vector-eraser: rgba(255, 80, 80, 0.35);
   /* The shared bone hover (viewport glow, tree, timeline). */
   --bone-hover: rgba(255, 70, 205, 0.9);
   /* Type: five sizes, three weights. */
@@ -1195,6 +1201,45 @@ input[type='color'] {
   gap: 6px 8px;
   align-items: center;
   margin-bottom: 4px;
+}
+.vector-controls {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.vector-tools,
+.vector-ops {
+  display: flex;
+  gap: var(--space-1);
+}
+.vector-tools {
+  padding: var(--space-1);
+  background: var(--surface-1);
+  border-radius: var(--radius-md);
+}
+.vector-tools > button,
+.vector-ops > button {
+  flex: 1;
+  min-width: 0;
+}
+.vector-controls .ui-fields {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+}
+.vector-controls .ui-field-value {
+  gap: var(--space-1);
+}
+.vector-controls .cp-swatch,
+.vector-controls input.drag {
+  flex: 1;
+  min-width: 22px;
+}
+.vector-controls .cp-swatch {
+  height: var(--control-h);
+}
+.vector-ops + .vector-ops {
+  border-top: 1px solid var(--line);
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
 }
 .grid.three {
   grid-template-columns: auto 1fr auto;

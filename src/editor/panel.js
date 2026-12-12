@@ -163,6 +163,8 @@ const signature = (s, keys) => JSON.stringify({ ...s, docJson: undefined, keys }
 
 // Every shortcut (Delete, Ctrl+Z, K, …) is run by the editor window, which owns the document and
 // the single undo history — so this window forwards the action instead of running it locally.
+// A detached inspector has no viewport. The main window owns the Paper.js drawing.
+app.sendVectorCommand = (vector) => emit(EV_CONTROL, { vector });
 installKeyboard(app, {
   onAction: (action) => emit(EV_CONTROL, { action }),
   // Copy/paste act on this window's own dopesheet overlay, so they run here (not forwarded); the

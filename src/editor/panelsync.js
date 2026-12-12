@@ -9,6 +9,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { emit, listen } from '@tauri-apps/api/event';
 import { EV_SYNC, EV_CONTROL, EV_CLOSED, EV_PLACE, EV_IMAGE, EV_PICK, PANELS, panelLabel } from './dock.js';
+import { addVectorDrawing } from './edit.js';
 import { saveSetting } from './app.js';
 import { keySelectionIndices, applyKeySelection } from './keyorder.js';
 import { byHotkey, layoutHotkeyDigit, loadLayouts } from './layouts.js';
@@ -240,6 +241,11 @@ export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = nul
         broadcastState(true);
         return;
       }
+      if (p.vector?.op === 'new') {
+        if (app.doc.bones[p.vector.bone]) app.select({ bone: p.vector.bone });
+        return void addVectorDrawing(app);
+      }
+      if (p.vector) return void app.vectorTool?.command(p.vector);
       if (p.action) return void runForwardedAction(p.action);
       if (p.needImage) return void sendImage(p.needImage);
       // A detached panel's "pick a bone" button: the click happens here, the answer goes back.

@@ -13,6 +13,7 @@ import { actorSlots } from '../core/scene.js';
 import { actorBounds, actorOfBone, imageKey } from './actors.js';
 import { MeshTool } from './meshtool.js';
 import { ShapeTool } from './shapetool.js';
+import { VectorTool } from './vectortool.js';
 import { WarpTool } from './warptool.js';
 import { GLOW_COLORS } from './draworderdnd.js';
 import { h, popupMenu } from './widgets.js';
@@ -48,6 +49,7 @@ export class Viewport {
     this.glView = glCanvas ? GLView.create(glCanvas) : null;
     this.meshTool = new MeshTool(app, this);
     this.shapeTool = new ShapeTool(app, this);
+    this.vectorTool = new VectorTool(app, this);
     this.warpTool = new WarpTool(app, this);
     this.meshPress = false;
     this.width = 1;
@@ -153,6 +155,7 @@ export class Viewport {
     if (play) this.drawPlay(play);
     this.meshTool.draw(this.ctx);
     this.shapeTool.draw(this.ctx);
+    this.vectorTool.draw(this.ctx);
     this.warpTool.draw(this.ctx);
     if (this.drag?.kind === 'box') {
       const { from, to } = this.drag;
@@ -1322,7 +1325,7 @@ export class Viewport {
   /** Right-click: the tree's menu for the bone or image under the cursor (selecting it first). */
   contextMenu(pos, x, y) {
     const app = this.app;
-    if (app.pick || this.meshTool.active || this.shapeTool.active || this.warpTool.active) return;
+    if (app.pick || this.meshTool.active || this.shapeTool.active || this.warpTool.active || this.vectorTool.active) return;
     const guide = app.guides.enabled ? this.guideAt(pos, { locked: true }) : null;
     if (guide !== null) return this.guideMenu(guide, x, y);
     const hit = this.hitTest(app.pose(), pos);
@@ -1444,7 +1447,7 @@ export class Viewport {
       this.press = null;
       return;
     }
-    const editTool = this.warpTool.active ? this.warpTool : this.meshTool.active ? this.meshTool : this.shapeTool.active ? this.shapeTool : null;
+    const editTool = this.vectorTool.active ? this.vectorTool : this.warpTool.active ? this.warpTool : this.meshTool.active ? this.meshTool : this.shapeTool.active ? this.shapeTool : null;
     // Painting weights: Alt+drag a bone to try a pose (the test pose; the setup pose stays).
     if (e.button === 0 && e.altKey && this.app.testPosing) {
       e.preventDefault();
@@ -1478,6 +1481,7 @@ export class Viewport {
       else if (app.meshEdit?.mode === 'weights') app.changed({ pose: true }); // brush outline and readout follow the cursor
     }
     if (this.meshPress === this.shapeTool && e.buttons & 1) this.shapeTool.move(pos);
+    if (this.meshPress === this.vectorTool && e.buttons & 1) this.vectorTool.move(pos, e);
     if (this.meshPress === this.warpTool && e.buttons & 1) this.warpTool.move(pos);
     if (this.panning) {
       app.view.panX += pos[0] - this.panning[0];
@@ -1493,7 +1497,7 @@ export class Viewport {
       if (this.press.started) this.dragMove(pos, e.shiftKey);
     }
     // Shared bone highlight: light up the bone under the cursor, unless dragging or in a sub-editor.
-    if (!this.panning && !this.press && !this.app.playMode?.on && !this.meshTool.active && !this.shapeTool.active && !this.warpTool.active) {
+    if (!this.panning && !this.press && !this.app.playMode?.on && !this.meshTool.active && !this.shapeTool.active && !this.warpTool.active && !this.vectorTool.active) {
       // The last drawn pose, unless the skeleton changed since (a bone added, an undo, another file).
       const last = this.lastPose;
       const fresh = last && last.world.length === app.doc.bones.length && this.lastPoseDoc === app.doc;

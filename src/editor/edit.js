@@ -5,7 +5,7 @@
 import { Animation, setKey } from '../core/animation.js';
 import { EASE_IN_OUT, LINEAR, STEPPED, cloneCurve } from '../core/curve.js';
 import { toAffine, transform } from '../core/math.js';
-import { makeBone, moveAttachment } from '../core/model.js';
+import { makeAttachment, makeBone, makeSlot, moveAttachment } from '../core/model.js';
 import { keySlotTint } from '../core/keying.js';
 import { renameBoneRefs, renameSlotRefs } from '../core/constraintdata.js';
 import { Pose } from '../core/pose.js';
@@ -13,7 +13,7 @@ import { FPS, Mode, selBone, selSlot, snap } from './app.js';
 import { CHANNEL_FIELDS, TRANSFORM_CHANNELS as CHANNELS } from './channels.js';
 import { constraintsKeeping, keepPoseOffsets } from './constraintoffsets.js';
 import { statusMessage, t } from './i18n.js';
-import { dropUnusedImages, usedImages } from './io.js';
+import { addImage, dropUnusedImages, uniqueImageName as uniqueImageNameIn, usedImages } from './io.js';
 import { renameOnionBone } from './onion.js';
 import { copyPose, duplicateBranch, pastePose } from './rigops.js';
 import { setBoneSetupOnly } from './setupmove.js';
@@ -420,6 +420,40 @@ export function addGroupMask(app, group) {
   const mask = doc.attachment(i, doc.slots[i].attachment);
   mask.end = doc.slotIndex(name);
   app.select({ slot: i });
+  app.changed();
+  return i;
+}
+
+/**
+ * Adds an empty vector drawing: a transparent image with a vector source, in a new slot on the
+ * selected bone (the root without one), centred in the view, and starts drawing in it with the
+ * brush. Its size follows the zoom, so it fills about half the view. Setup mode.
+ */
+export function addVectorDrawing(app) {
+  if (app.mode !== Mode.Setup) return null;
+  if (app.sendVectorCommand) return app.sendVectorCommand({ op: 'new', bone: selBone(app.sel) });
+  app.vectorTool?.finishPen();
+  const doc = app.doc;
+  const zoom = Math.max(0.05, app.view?.zoom ?? 1);
+  const size = Math.min(2048, Math.max(64, Math.round(400 / zoom)));
+  const name = uniqueImageNameIn(doc, 'drawing');
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  addImage(doc, app.images, name, canvas, null);
+  doc.images.find((i) => i.name === name).vector = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" preserveAspectRatio="none"></svg>`;
+  const bone = selBone(app.sel) ?? (selSlot(app.sel) !== null ? doc.slots[selSlot(app.sel)].bone : 0);
+  const center = [-(app.view?.panX ?? 0) / zoom, (app.view?.panY ?? 0) / zoom];
+  const local = new Pose(doc).world[bone].inverse().apply(center);
+  const slot = makeSlot(doc.uniqueSlotName(name), bone, makeAttachment(name, name, transform(local[0], local[1], 0), size, size));
+  doc.slots.push(slot);
+  const i = doc.slots.length - 1;
+  app.select({ slot: i });
+  app.meshEdit = null;
+  app.shapeEdit = null;
+  app.warpEdit = null;
+  app.vectorEdit = { slot: i, tool: 'brush', selected: [], point: null };
+  app.setStatus(statusMessage('New vector drawing: draw with the brush or the pen. Finish in the inspector'));
   app.changed();
   return i;
 }

@@ -15,6 +15,7 @@ import { dragValue, h, select, textField } from './widgets.js';
 import { button, iconButton, section, toggleButton } from './ui.js';
 import { FPS_PRESETS, SIZE_PRESETS, formatFps, hexToRgba, rgbaToHex } from './output.js';
 import { posesUi } from './poseui.js';
+import { vectorUi } from './vectorui.js';
 import { turnUi } from './turnui.js';
 import { warpUi } from './warpui.js';
 import { effectsUi, filmProjectUi, particlesUi } from './filmfxui.js';
@@ -411,6 +412,11 @@ function slotUi(app, s) {
           : null,
       ),
     );
+  }
+  const vector = vectorUi(app, s);
+  if (vector) {
+    if (app.vectorEdit?.slot === s && setupMode) return [vector];
+    out.splice(1, 0, vector);
   }
   if (setupMode) out.push(h('div', { class: 'buttons' }, button(t('Delete slot'), { kind: 'danger', icon: 'trash-2', onclick: () => edit.deleteSelection(app) })));
   out.push(effectsUi(app, { slot: slot.name }));

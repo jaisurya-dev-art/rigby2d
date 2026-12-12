@@ -162,6 +162,10 @@ export function boneMenu(app, bone, x, y) {
     { label: t('Add child bone'), disabled: !setup, action: () => edit.addChildBone(app, bone) },
     { label: t('Add point bone'), disabled: !setup, action: () => edit.addPointBone(app, bone) },
     { label: t('Add slot'), disabled: !setup, title: t('An empty slot on this bone, for a clipping mask, bounding box, point or path'), action: () => edit.addSlot(app, { bone, behind: null }) },
+    { label: t('Add vector drawing'), disabled: !setup, title: t('A new part on this bone to draw in with vector brush and pen tools'), action: () => {
+      app.select({ bone });
+      edit.addVectorDrawing(app);
+    } },
     { label: t('Duplicate bone'), disabled: !setup || bone === 0, action: () => edit.duplicateSelection(app) },
     { label: t('Mirror to the other side'), disabled: !setup || bone === 0, action: () => edit.duplicateSelection(app, { mirror: true }) },
     'separator',
