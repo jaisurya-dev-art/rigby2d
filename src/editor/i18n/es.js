@@ -410,4 +410,12 @@ export default {
   "Choose your Ren'Py project folder (the one with the game folder)": "Elige la carpeta de tu proyecto de Ren'Py (la que tiene la carpeta game)",
   "Installed the Ren'Py runtime into {folder} (game/rigby2d). Show your characters with Rigby().": "Se instaló el runtime de Ren'Py en {folder} (game/rigby2d). Muestra tus personajes con Rigby().",
   "Could not install the Ren'Py runtime: {error}": "No se pudo instalar el runtime de Ren'Py: {error}",
+  "Tools": "Herramientas",
+  "Reimport": "Volver a importar",
+  "JSON version": "Versión JSON",
+  "Photoshop (PSD)…": "Photoshop (PSD)…",
+  "Keyframes": "Fotogramas clave",
+  "Key current tool": "Marcar herramienta actual",
+  "Key all transforms": "Marcar transformaciones",
+  "Paste flipped": "Pegar en espejo",
 };

@@ -410,4 +410,12 @@ export default {
   "Choose your Ren'Py project folder (the one with the game folder)": "Ren'Py のプロジェクトフォルダー（game フォルダーがあるフォルダー）を選んでください",
   "Installed the Ren'Py runtime into {folder} (game/rigby2d). Show your characters with Rigby().": "Ren'Py ランタイムを {folder}（game/rigby2d）にインストールしました。キャラクターは Rigby() で表示します。",
   "Could not install the Ren'Py runtime: {error}": "Ren'Py ランタイムをインストールできませんでした: {error}",
+  "Tools": "ツール",
+  "Reimport": "再インポート",
+  "JSON version": "JSON バージョン",
+  "Photoshop (PSD)…": "Photoshop (PSD)…",
+  "Keyframes": "キーフレーム",
+  "Key current tool": "現在のツールにキーを設定",
+  "Key all transforms": "全変形にキーを設定",
+  "Paste flipped": "反転して貼り付け",
 };

@@ -410,4 +410,12 @@ export default {
   "Choose your Ren'Py project folder (the one with the game folder)": "Ren'Py 프로젝트 폴더(game 폴더가 있는 폴더)를 선택하세요",
   "Installed the Ren'Py runtime into {folder} (game/rigby2d). Show your characters with Rigby().": "Ren'Py 런타임을 {folder}(game/rigby2d)에 설치했습니다. Rigby()로 캐릭터를 표시하세요.",
   "Could not install the Ren'Py runtime: {error}": "Ren'Py 런타임을 설치하지 못했습니다: {error}",
+  "Tools": "도구",
+  "Reimport": "다시 가져오기",
+  "JSON version": "JSON 버전",
+  "Photoshop (PSD)…": "Photoshop (PSD)…",
+  "Keyframes": "키프레임",
+  "Key current tool": "현재 도구에 키 설정",
+  "Key all transforms": "모든 변환에 키 설정",
+  "Paste flipped": "뒤집어 붙여넣기",
 };
