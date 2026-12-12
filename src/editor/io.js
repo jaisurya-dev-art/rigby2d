@@ -534,10 +534,11 @@ export function removeUnusedImages(doc) {
 }
 
 /** Adds an image and a slot showing it on `bone`, placed at `world` position in the setup pose. */
-function addImageSlot(doc, images, base, canvas, bone, world, visible, source = null) {
+function addImageSlot(doc, images, base, canvas, bone, world, visible, source = null, vector = null) {
   const name = uniqueImageName(doc, base);
   const { width: w, height: h } = canvas;
   addImage(doc, images, name, canvas, source);
+  if (vector) doc.images.find((i) => i.name === name).vector = vector;
   const setup = new Pose(doc);
   const local = setup.world[bone].inverse().apply(world);
   const att = makeAttachment(name, name, transform(local[0], local[1], 0), w, h);
@@ -849,20 +850,27 @@ export const SVG_MAX_SIDE = 8192;
  */
 export async function importSvg(file, bone, doc, images, { scale = 1 } = {}) {
   const { parseSvg, drawLayer } = await import('./svgimport.js');
+  const { svgWithView } = await import('./vectorart.js');
   const parsed = parseSvg(new TextDecoder().decode(file.bytes));
   const { size } = parsed;
   const k = Math.min(scale, SVG_MAX_SIDE / Math.max(size.width, size.height));
   const cw = Math.max(1, Math.round(size.width * k));
   const ch = Math.max(1, Math.round(size.height * k));
   let count = 0;
-  const place = (canvas, name, visible) => {
+  const [vx, vy, vw, vh] = size.viewBox;
+  const place = ({ canvas, text }, name, visible) => {
     const bounds = alphaBounds(canvas.getContext('2d').getImageData(0, 0, cw, ch).data, cw, ch);
     if (!bounds) return; // nothing drawn
     const crop = document.createElement('canvas');
     crop.width = bounds.width;
     crop.height = bounds.height;
     crop.getContext('2d').drawImage(canvas, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, bounds.width, bounds.height);
-    addImageSlot(doc, images, name, crop, bone, layerCenter(bounds, cw, ch), visible);
+    // The part keeps its vector source, cropped to the same box, so the editor can draw it sharp
+    // at any zoom and edit it (vectorart.js). Exports use the pixels.
+    const sx = vw / cw;
+    const sy = vh / ch;
+    const vector = svgWithView(text, [vx + bounds.x * sx, vy + bounds.y * sy, bounds.width * sx, bounds.height * sy], bounds.width, bounds.height);
+    addImageSlot(doc, images, name, crop, bone, layerCenter(bounds, cw, ch), visible, null, vector);
     count++;
   };
   // Drawn one at a time, so only one full-size canvas is alive at once.

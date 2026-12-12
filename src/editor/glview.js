@@ -61,7 +61,7 @@ export class GLView {
    * or the project's texture filter changes (`linear` false = nearest, for pixel art).
    */
   lookup(images, name, linear = true) {
-    const canvas = images.get(name);
+    const canvas = images.display?.(name) ?? images.get(name);
     if (!canvas || !canvas.width || !canvas.height) return null;
     const hit = this.textures.get(name);
     if (hit && hit.canvas === canvas && hit.linear === linear) return hit.entry;
@@ -74,7 +74,7 @@ export class GLView {
   /** Drops textures of images no longer in the store. */
   prune(images) {
     for (const [name, hit] of this.textures) {
-      if (images.get(name) !== hit.canvas) {
+      if ((images.display?.(name) ?? images.get(name)) !== hit.canvas) {
         this.renderer.deleteTexture(hit.entry.tex);
         this.textures.delete(name);
       }

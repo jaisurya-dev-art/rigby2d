@@ -81,7 +81,8 @@ function ancestors(el, root) {
 
 /**
  * Draws the drawing on a `width` × `height` canvas with only `keep` shown (null: only what is in no
- * layer). Hidden layers are shown when they are the one kept.
+ * layer). Hidden layers are shown when they are the one kept. Returns { canvas, text }: the pixels
+ * and the SVG text they were drawn from.
  */
 export async function drawLayer({ svg, layers }, keep, width, height, viewBox) {
   const marks = layers.map((l, i) => {
@@ -112,7 +113,8 @@ export async function drawLayer({ svg, layers }, keep, width, height, viewBox) {
   copy.setAttribute('height', String(height));
   copy.setAttribute('viewBox', viewBox.join(' '));
   copy.setAttribute('preserveAspectRatio', 'none');
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
+  const text = new XMLSerializer().serializeToString(copy);
+  const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
   try {
     const img = new Image();
     img.src = url;
@@ -121,7 +123,7 @@ export async function drawLayer({ svg, layers }, keep, width, height, viewBox) {
     canvas.width = width;
     canvas.height = height;
     canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-    return canvas;
+    return { canvas, text };
   } finally {
     URL.revokeObjectURL(url);
   }

@@ -9,11 +9,26 @@ export class Images {
     // so undo and redo can bring back the pixels a re-import or a new import of that name replaced.
     /** @type {Map<string, Map<number, HTMLCanvasElement>>} */
     this.versions = new Map();
+    // Sharper copies of vector images for the screen (vectorart.js), by name: display() gives these.
+    /** @type {Map<string, HTMLCanvasElement>} */
+    this.hires = new Map();
+  }
+
+  /** The canvas to draw `name` with on screen: a sharper copy of a vector image, or the image. */
+  display(name) {
+    return this.hires.get(name) ?? this.map.get(name)?.canvas;
+  }
+
+  /** Sets (or with null, drops) the sharper on-screen copy of `name`. */
+  setDisplay(name, canvas) {
+    if (canvas) this.hires.set(name, canvas);
+    else this.hires.delete(name);
   }
 
   /** Stores `canvas` as `name`, revision `rev` (0 for an image that was never replaced). */
   insert(name, canvas, rev = 0) {
     this.map.set(name, { canvas, alpha: null, tints: new Map(), rev });
+    this.hires.delete(name);
     if (!this.versions.has(name)) this.versions.set(name, new Map());
     this.versions.get(name).set(rev, canvas);
   }
@@ -36,6 +51,7 @@ export class Images {
       const canvas = this.versions.get(img.name)?.get(rev);
       if (!now || now.rev === rev || !canvas) continue;
       this.map.set(img.name, { canvas, alpha: null, tints: new Map(), rev });
+      this.hires.delete(img.name);
       changed = true;
     }
     return changed;
@@ -57,6 +73,7 @@ export class Images {
   clear() {
     this.map.clear();
     this.versions.clear();
+    this.hires.clear();
   }
 
   /** Alpha (0-255) of a pixel, or null if the image is unknown. */

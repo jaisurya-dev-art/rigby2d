@@ -2,6 +2,7 @@
 // Rigby2D: open-source 2D skeletal animation for games, films and interactive experiences.
 // Copyright (c) 2026 jaisurya-dev-art and Rigby2D contributors
 
+import { VectorResolution } from './vectorart.js';
 import { WORKSPACES, has } from './workspaces.js';
 import { emit } from '@tauri-apps/api/event';
 import { Window, getCurrentWindow } from '@tauri-apps/api/window';
@@ -718,6 +719,8 @@ function resetLayout() {
 // ---- main loop --------------------------------------------------------------------------------
 
 const viewport = new Viewport(app, $('#viewport'), $('#viewport-gl'));
+// Vector images are drawn again from their source as sharp as the zoom needs (vectorart.js).
+const vectorRes = new VectorResolution(app);
 app.viewport = viewport;
 // Panel detaching / sync / window layouts, now that the viewport exists (shortcuts forwarded from a
 // detached window run against the authoritative editor App, which owns the undo history).
@@ -864,6 +867,7 @@ function frame(now) {
     lastAnim = app.anim;
   }
 
+  vectorRes.update();
   viewport.draw();
   // Play mode's recording copies the frame just drawn (a WebGL canvas is readable only now).
   playMode.recordFrame();
