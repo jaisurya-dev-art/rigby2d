@@ -21,6 +21,11 @@ namespace Rigby2D
         public double Rest;
         public double Ox, Oy, Ovx, Ovy, Tx, Ty, Tvx, Tvy;
         public double LastOx, LastOy, LastTx, LastTy;
+        // The damping factor of the last step, with the bits of the clamped damping and of the step it
+        // was computed from (Math.Pow is deterministic: same inputs, same result).
+        public double Keep;
+        public long KeepDamping, KeepStep;
+        public bool HasKeep;
     }
 
     /// <summary>A visible region or mesh in draw order (see Pose.Quads).</summary>
@@ -70,9 +75,31 @@ namespace Rigby2D
         readonly SkeletonData sk;
         readonly int[] steps; // >= 0: IK constraint; < 0: ~index of another constraint
         readonly byte[] dirty;
+        /// <summary>
+        /// Lazy world transforms. During UpdateWorld a bone whose world transform is out of date is only
+        /// marked stale (stale[i] = 1) and recomputed the first time something reads it (W) or at the end
+        /// (FlushWorld). Invariant: when a bone is stale, so are all its descendants.
+        /// </summary>
+        /// <remarks>
+        /// The eager version recomputed a whole branch after every constraint that changed a bone, so with
+        /// IK and transform constraints most bones were computed two or three times per frame. A world
+        /// transform is a function of the bone's applied transform, its parent's world transform, the
+        /// placement and the inherit mode, and the constraints never change an applied transform without
+        /// marking it right after (before any read), so computing it later from the same inputs gives the
+        /// same bits as computing it at once.
+        /// </remarks>
+        readonly byte[] stale;
+        /// <summary>No bone below this index is stale (a lower bound, so FlushWorld can skip the start).</summary>
+        int firstStale;
+        /// <summary>The highest index among each bone and its descendants (children always follow their parent).</summary>
+        readonly int[] lastDescendant;
+        // Parent indices are public fields. Check their exact values before using
+        // descendant intervals; callers need not notify the pose of reparenting.
+        readonly int[] previousParents;
         /// <summary>While a slider applies its animation, keys go to Applied instead of Local.</summary>
         bool intoApplied;
         readonly List<double> scratch = new List<double>();
+
         readonly List<double> verts = new List<double>();
         readonly List<KeyValuePair<int, Affine>> desired = new List<KeyValuePair<int, Affine>>();
         readonly double[] targetValues = new double[Props.Count];
@@ -112,6 +139,15 @@ namespace Rigby2D
             }
             physics = new PhysicsSim[sk.Constraints.Count];
             dirty = new byte[nb];
+            stale = new byte[nb];
+            firstStale = nb;
+            lastDescendant = new int[nb];
+            previousParents = new int[nb];
+            RebuildDescendantIntervals();
+            trig = new AxisTrig[nb];
+            // Starting values: any real angle differs from NaN, so the first call computes its sine and
+            // cosine; a NaN angle reuses NaN, which is also what Math.Cos and Math.Sin return for it.
+            for (int i = 0; i < nb; i++) trig[i] = new AxisTrig { X = double.NaN, CosX = double.NaN, SinX = double.NaN, Y = double.NaN, CosY = double.NaN, SinY = double.NaN };
             SetToSetup();
         }
 
@@ -137,7 +173,23 @@ namespace Rigby2D
             }
         }
 
-        static void CopyInto(double[] from, double[] to) => Array.Copy(from, to, Math.Min(from.Length, to.Length));
+        /// <summary>
+        /// Copies the first min(from.Length, to.Length) values of from into to, like Array.Copy (which the
+        /// original called): a short loop is cheaper than its call for the few values of a constraint.
+        /// </summary>
+        /// <param name="from">Source values; null throws the same exception as before (Array.Copy).</param>
+        /// <param name="to">Destination values; null throws the same exception as before.</param>
+        static void CopyInto(double[] from, double[] to)
+        {
+            if (from == null || to == null || ReferenceEquals(from, to))
+            {
+                // Null arguments keep Array.Copy's exceptions; copying an array onto itself changes nothing.
+                Array.Copy(from, to, Math.Min(from.Length, to.Length));
+                return;
+            }
+            int n = from.Length < to.Length ? from.Length : to.Length;
+            for (int k = 0; k < n; k++) to[k] = from[k];
+        }
 
         /// <summary>Resets everything to the setup pose and recomputes world transforms.</summary>
         public void SetToSetup()
@@ -149,14 +201,19 @@ namespace Rigby2D
         /// <summary>Resets local state to the setup pose without computing world transforms.</summary>
         public void Reset()
         {
-            for (int i = 0; i < sk.Bones.Count; i++)
+            // The lists are public and may change between calls, so they are read here every time; within
+            // one call, reading each element once gives the same values as reading it twice.
+            var bones = sk.Bones;
+            for (int i = 0; i < bones.Count; i++)
             {
-                Local[i] = sk.Bones[i].Setup;
-                Inherit[i] = sk.Bones[i].Inherit;
+                var b = bones[i];
+                Local[i] = b.Setup;
+                Inherit[i] = b.Inherit;
             }
-            for (int i = 0; i < sk.Slots.Count; i++)
+            var slots = sk.Slots;
+            for (int i = 0; i < slots.Count; i++)
             {
-                var s = sk.Slots[i];
+                var s = slots[i];
                 Attachment[i] = s.Attachment;
                 Color[i] = s.Color;
                 Dark[i] = s.Dark;
@@ -165,8 +222,12 @@ namespace Rigby2D
                 Sequence[i] = -1;
             }
             // Deform arrays go back to a pool by length, so steady playback allocates none.
-            foreach (var d in Deform.Values) Release(d);
-            Deform.Clear();
+            // An empty dictionary has nothing to release or clear (the common case without deform keys).
+            if (Deform.Count != 0)
+            {
+                foreach (var d in Deform.Values) Release(d);
+                Deform.Clear();
+            }
             for (int i = 0; i < sk.Ik.Count; i++)
             {
                 var c = sk.Ik[i];
@@ -223,6 +284,10 @@ namespace Rigby2D
         void ApplyAnimation(SkeletonAnimation anim, double time, double alpha, bool add = false)
         {
             bool hold = alpha >= 0.5;
+            // Key times and channel lists remain publicly mutable. Use the original
+            // binary-search probe order even for unordered times: a cached cursor can
+            // select a different segment after an edit. Do not silently sort the keys.
+            // Paired channels still share a search and any component-independent easing.
             foreach (var t in anim.Bones)
             {
                 if (t.Bone < 0 || t.Bone >= sk.Bones.Count) continue;
@@ -241,22 +306,25 @@ namespace Rigby2D
                 if (c[Channel.Rotate].Count > 0) rotation = setup.Rotation + SampleComponent(c[Channel.Rotate], time, 0, 0.0);
                 if (c[Channel.Translate].Count > 0)
                 {
-                    x = setup.X + SampleComponent(c[Channel.Translate], time, 0, 0.0);
-                    y = setup.Y + SampleComponent(c[Channel.Translate], time, 1, 0.0);
+                    SamplePair(c[Channel.Translate], time, 0.0, out double tx, out double ty);
+                    x = setup.X + tx;
+                    y = setup.Y + ty;
                 }
                 if (c[Channel.TranslateX].Count > 0) x = setup.X + SampleComponent(c[Channel.TranslateX], time, 0, 0.0);
                 if (c[Channel.TranslateY].Count > 0) y = setup.Y + SampleComponent(c[Channel.TranslateY], time, 0, 0.0);
                 if (c[Channel.Scale].Count > 0)
                 {
-                    sx = setup.ScaleX * SampleComponent(c[Channel.Scale], time, 0, 1.0);
-                    sy = setup.ScaleY * SampleComponent(c[Channel.Scale], time, 1, 1.0);
+                    SamplePair(c[Channel.Scale], time, 1.0, out double fx, out double fy);
+                    sx = setup.ScaleX * fx;
+                    sy = setup.ScaleY * fy;
                 }
                 if (c[Channel.ScaleX].Count > 0) sx = setup.ScaleX * SampleComponent(c[Channel.ScaleX], time, 0, 1.0);
                 if (c[Channel.ScaleY].Count > 0) sy = setup.ScaleY * SampleComponent(c[Channel.ScaleY], time, 0, 1.0);
                 if (c[Channel.Shear].Count > 0)
                 {
-                    hx = setup.ShearX + SampleComponent(c[Channel.Shear], time, 0, 0.0);
-                    hy = setup.ShearY + SampleComponent(c[Channel.Shear], time, 1, 0.0);
+                    SamplePair(c[Channel.Shear], time, 0.0, out double gx, out double gy);
+                    hx = setup.ShearX + gx;
+                    hy = setup.ShearY + gy;
                 }
                 if (c[Channel.ShearX].Count > 0) hx = setup.ShearX + SampleComponent(c[Channel.ShearX], time, 0, 0.0);
                 if (c[Channel.ShearY].Count > 0) hy = setup.ShearY + SampleComponent(c[Channel.ShearY], time, 0, 0.0);
@@ -285,41 +353,68 @@ namespace Rigby2D
                 var color = Color[i];
                 var dark = Dark[i];
                 bool hasDark = HasDark[i];
-                // Before a timeline's first key, the slot shows its setup colors.
-                var setupSlot = sk.Slots[i];
-                if (BeforeFirst(t.Color, time) || BeforeFirst(t.Rgba2, time))
-                    for (int k = 0; k < 4; k++) color[k] = setupSlot.Color[k];
-                if (BeforeFirst(t.Rgb, time) || BeforeFirst(t.Rgb2, time))
-                    for (int k = 0; k < 3; k++) color[k] = setupSlot.Color[k];
-                if (BeforeFirst(t.Alpha, time)) color.A = setupSlot.Color.A;
-                if ((BeforeFirst(t.Rgba2, time) || BeforeFirst(t.Rgb2, time)) && setupSlot.HasDark)
-                {
-                    dark = setupSlot.Dark;
-                    hasDark = true;
-                }
-                var v = scratch;
-                if (SampleInto(t.Color, time, v))
-                    for (int k = 0; k < Math.Min(4, v.Count); k++) color[k] = v[k];
-                // An 8-digit color in an rgb key also sets alpha (as the JavaScript runtime does).
-                if (SampleInto(t.Rgb, time, v))
-                    for (int k = 0; k < Math.Min(4, v.Count); k++) color[k] = v[k];
-                if (SampleInto(t.Alpha, time, v) && v.Count > 0) color.A = v[0];
                 bool newDark = false;
-                if (SampleInto(t.Rgba2, time, v) && v.Count >= 7)
+                // A timeline without color keys (attachments only) changes neither color nor dark here:
+                // every BeforeFirst and SampleInto below would be false.
+                if ((t.Color.Count | t.Rgb.Count | t.Rgba2.Count | t.Rgb2.Count) != 0)
                 {
-                    for (int k = 0; k < 4; k++) color[k] = v[k];
-                    dark = new Color4(v[4], v[5], v[6], 1);
-                    hasDark = newDark = true;
+                    // Before a timeline's first key, the slot shows its setup colors.
+                    var setupSlot = sk.Slots[i];
+                    var setupColor = setupSlot.Color;
+                    if (BeforeFirst(t.Color, time) || BeforeFirst(t.Rgba2, time))
+                    {
+                        color.R = setupColor.R;
+                        color.G = setupColor.G;
+                        color.B = setupColor.B;
+                        color.A = setupColor.A;
+                    }
+                    if (BeforeFirst(t.Rgb, time) || BeforeFirst(t.Rgb2, time))
+                    {
+                        color.R = setupColor.R;
+                        color.G = setupColor.G;
+                        color.B = setupColor.B;
+                    }
+                    if (BeforeFirst(t.Alpha, time)) color.A = setupColor.A;
+                    if ((BeforeFirst(t.Rgba2, time) || BeforeFirst(t.Rgb2, time)) && setupSlot.HasDark)
+                    {
+                        dark = setupSlot.Dark;
+                        hasDark = true;
+                    }
+                    // n: number of sampled components, -1 when the timeline is empty or time is before it.
+                    int n = SampleInto(t.Color, time, ref sampled);
+                    if (n >= 0) CopyColor(sampled, Math.Min(4, n), ref color);
+                    // An 8-digit color in an rgb key also sets alpha (as the JavaScript runtime does).
+                    n = SampleInto(t.Rgb, time, ref sampled);
+                    if (n >= 0) CopyColor(sampled, Math.Min(4, n), ref color);
+                    n = SampleInto(t.Alpha, time, ref sampled);
+                    if (n > 0) color.A = sampled[0];
+                    n = SampleInto(t.Rgba2, time, ref sampled);
+                    if (n >= 7)
+                    {
+                        CopyColor(sampled, 4, ref color);
+                        dark = new Color4(sampled[4], sampled[5], sampled[6], 1);
+                        hasDark = newDark = true;
+                    }
+                    n = SampleInto(t.Rgb2, time, ref sampled);
+                    if (n >= 6)
+                    {
+                        CopyColor(sampled, 3, ref color);
+                        dark = new Color4(sampled[3], sampled[4], sampled[5], 1);
+                        hasDark = newDark = true;
+                    }
                 }
-                if (SampleInto(t.Rgb2, time, v) && v.Count >= 6)
+                else if (t.Alpha.Count != 0)
                 {
-                    for (int k = 0; k < 3; k++) color[k] = v[k];
-                    dark = new Color4(v[3], v[4], v[5], 1);
-                    hasDark = newDark = true;
+                    // With no other color keys, only the alpha target may change.
+                    // A key before the sampling time is not required: the original
+                    // path restores setup alpha before the first key.
+                    color.A = SampleAlphaOnly(t.Alpha, time, i, color.A);
                 }
-                var current = Color[i];
-                for (int k = 0; k < 4; k++) current[k] = MathUtil.Lerp(current[k], color[k], alpha);
-                Color[i] = current;
+                ref var current = ref Color[i];
+                current.R = MathUtil.Lerp(current.R, color.R, alpha);
+                current.G = MathUtil.Lerp(current.G, color.G, alpha);
+                current.B = MathUtil.Lerp(current.B, color.B, alpha);
+                current.A = MathUtil.Lerp(current.A, color.A, alpha);
                 if (hasDark)
                 {
                     var from = HasDark[i] ? Dark[i] : dark;
@@ -490,11 +585,49 @@ namespace Rigby2D
             }
         }
 
+        // The hierarchy is fixed in size for the lifetime of a pose, but its
+        // parent indices can be edited. The supported ordering is unchanged:
+        // a parent precedes its children. Rebuild only on an actual change.
+        void RebuildDescendantIntervals()
+        {
+            for (int i = 0; i < previousParents.Length; i++)
+            {
+                previousParents[i] = sk.Bones[i].Parent;
+                lastDescendant[i] = i;
+            }
+            // Parents precede children, so one reverse pass propagates each subtree
+            // maximum to every ancestor. Intervals can include unrelated siblings;
+            // UpdateBranch still checks each bone's actual parent before marking it.
+            for (int i = previousParents.Length - 1; i >= 0; i--)
+            {
+                int p = previousParents[i];
+                if (p >= 0 && lastDescendant[p] < lastDescendant[i])
+                    lastDescendant[p] = lastDescendant[i];
+            }
+        }
+
+        /// <summary>
+        /// Checks the live parent indices at public world-update boundaries. The linear
+        /// scan allocates nothing and a full interval rebuild is needed only after a
+        /// change. Internal constraint passes reuse the validated intervals. Like the
+        /// rest of pose evaluation, this assumes no concurrent mutation of its inputs.
+        /// </summary>
+        void ValidateDescendantIntervals()
+        {
+            for (int i = 0; i < previousParents.Length; i++)
+                if (previousParents[i] != sk.Bones[i].Parent)
+                {
+                    RebuildDescendantIntervals();
+                    return;
+                }
+        }
+
         /// <summary>Recomputes world transforms from local transforms, then applies constraints in order.</summary>
         public void UpdateWorld()
         {
+            ValidateDescendantIntervals();
             Array.Copy(Local, Applied, Local.Length);
-            ComputeWorld();
+            MarkAllStale();
             double delta = PhysicsDelta;
             PhysicsDelta = 0.0;
             foreach (int step in steps)
@@ -515,16 +648,18 @@ namespace Rigby2D
                         SolveTransform(cd, cd.Transform, i);
                         break;
                     case ConstraintKind.Path:
-                        if (SolvePath(cd, cd.Path, i)) SetWorlds(desired);
+                        if (SolvePath(cd, cd.Path, i)) SetWorldsLazy(desired);
                         break;
                     case ConstraintKind.Slider:
-                        if (SolveSlider(cd.Slider, i)) ComputeWorld();
+                        if (SolveSlider(cd.Slider, i)) MarkAllStale();
                         break;
                     case ConstraintKind.Physics:
-                        if (SolvePhysics(cd.Physics, i, delta)) SetWorlds(desired);
+                        if (SolvePhysics(cd.Physics, i, delta)) SetWorldsLazy(desired);
                         break;
                 }
             }
+            // Readers outside UpdateWorld (MeshBuilder, Scene, the renderers) use World directly.
+            FlushWorld();
         }
 
         bool ConstraintActive(ConstraintData c)
@@ -533,45 +668,174 @@ namespace Rigby2D
             return Skin >= 0 && sk.Skins[Skin].Constraints.Contains(c.Name);
         }
 
-        void ComputeWorld()
+        /// <summary>Marks every bone's world transform out of date (after the applied transforms were reset or a slider changed them).</summary>
+        void MarkAllStale()
         {
-            for (int i = 0; i < sk.Bones.Count; i++) UpdateBone(i);
+            for (int i = 0; i < stale.Length; i++) stale[i] = 1;
+            firstStale = 0;
+        }
+
+        /// <summary>Recomputes every stale world transform, parents before children.</summary>
+        void FlushWorld()
+        {
+            int n = stale.Length;
+            for (int i = firstStale; i < n; i++)
+                if (stale[i] != 0)
+                {
+                    UpdateBone(i);
+                    stale[i] = 0;
+                }
+            firstStale = n;
+        }
+
+        /// <summary>
+        /// Bone i's world transform, brought up to date first if it is stale. Every read of World inside
+        /// UpdateWorld goes through here.
+        /// </summary>
+        /// <param name="i">Bone index.</param>
+        /// <returns>A reference to World[i], valid until the next change to the pose.</returns>
+        ref Affine W(int i)
+        {
+            if (stale[i] != 0) Refresh(i);
+            return ref World[i];
+        }
+
+        /// <summary>Recomputes a stale bone, after its stale ancestors (the chain up to the first fresh one).</summary>
+        void Refresh(int i)
+        {
+            int p = sk.Bones[i].Parent;
+            if (p >= 0 && stale[p] != 0) Refresh(p);
+            UpdateBone(i);
+            stale[i] = 0;
+        }
+
+        /// <summary>
+        /// The sines and cosines of one bone's last axis angles. Most bones keep their angles from one
+        /// call to the next (bones that are not animated, and the bones that IK and transform constraints
+        /// update again after ComputeWorld), so UpdateBone computes them only when an angle changes.
+        /// </summary>
+        struct AxisTrig
+        {
+            public double X, CosX, SinX, Y, CosY, SinY;
+        }
+
+        AxisTrig[] trig;
+
+        /// <summary>
+        /// Applied[i] as a matrix: exactly Transform2.ToAffine (the same angles, the same products), with
+        /// the four trigonometric calls reused while the angles stay the same bit for bit.
+        /// </summary>
+        Affine LocalMatrix(int i)
+        {
+            ref readonly var t = ref Applied[i];
+            ref var c = ref trig[i];
+            double rx = (t.Rotation + t.ShearX) * MathUtil.Deg;
+            double ry = (t.Rotation + 90.0 + t.ShearY) * MathUtil.Deg;
+            if (BitConverter.DoubleToInt64Bits(rx) != BitConverter.DoubleToInt64Bits(c.X))
+            {
+                c.X = rx;
+                c.CosX = Math.Cos(rx);
+                c.SinX = Math.Sin(rx);
+            }
+            if (BitConverter.DoubleToInt64Bits(ry) != BitConverter.DoubleToInt64Bits(c.Y))
+            {
+                c.Y = ry;
+                c.CosY = Math.Cos(ry);
+                c.SinY = Math.Sin(ry);
+            }
+            return new Affine(c.CosX * t.ScaleX, c.SinX * t.ScaleX, c.CosY * t.ScaleY, c.SinY * t.ScaleY, t.X, t.Y);
         }
 
         void UpdateBone(int i)
         {
-            var local = Applied[i].ToAffine();
+            var local = LocalMatrix(i);
             int p = sk.Bones[i].Parent;
             if (p < 0) World[i] = Placement.HasValue ? Placement.Value.Mul(local) : local;
             else World[i] = InheritWorld(World[p], local, Inherit[i]);
         }
 
-        /// <summary>Recomputes the world transform of root and its descendants.</summary>
+        /// <summary>
+        /// Marks the world transform of root and its descendants out of date, after root's applied
+        /// transform changed. They are recomputed when read (W) or at the end of UpdateWorld.
+        /// </summary>
         void UpdateBranch(int root)
         {
-            Array.Clear(dirty, 0, dirty.Length);
-            dirty[root] = 1;
-            UpdateBone(root);
-            for (int i = root + 1; i < sk.Bones.Count; i++)
+            stale[root] = 1;
+            if (root < firstStale) firstStale = root;
+            // Descendants lie between root and lastDescendant[root]. A bone whose parent is stale is a
+            // descendant of root or was already stale (see stale), so marking it is always right.
+            int last = lastDescendant[root];
+            for (int i = root + 1; i <= last; i++)
             {
                 int p = sk.Bones[i].Parent;
-                if (p >= 0 && dirty[p] != 0)
-                {
-                    dirty[i] = 1;
-                    UpdateBone(i);
-                }
+                if (p >= 0 && stale[p] != 0) stale[i] = 1;
             }
         }
 
         /// <summary>Sets the world transforms of some bones, updating their applied local transforms to match and moving their descendants along.</summary>
         public void SetWorlds(List<KeyValuePair<int, Affine>> want)
         {
+            ValidateDescendantIntervals();
+            SetWorldsLazy(want);
+            FlushWorld();
+        }
+
+        /// <summary>
+        /// SetWorlds without the final recomputation: the wanted bones get their world transforms (and
+        /// matching applied transforms) at once, their descendants are only marked stale.
+        /// </summary>
+        /// <remarks>
+        /// Two passes. The first marks every wanted bone and every descendant of one as stale; the second
+        /// sets the wanted bones in index order, so parents before children. The marking must come first:
+        /// setting a wanted bone reads its parent through W, which recomputes the parent and clears its
+        /// stale flag, so in a single pass a later sibling could no longer see that its parent had moved
+        /// and would keep its old world transform (bones [-1, 0, 1, 1] with bones 0 and 2 wanted: bone 3).
+        /// </remarks>
+        /// <param name="want">Bone index and wanted world transform; the last entry wins for a repeated bone.</param>
+        void SetWorldsLazy(List<KeyValuePair<int, Affine>> want)
+        {
+            if (want.Count == 0) return;
+            if (want.Count == 1)
+            {
+                var d = want[0];
+                int i = d.Key;
+                // UpdateBranch marks the selected bone and propagates stale flags
+                // through its descendant interval in parent-before-child order.
+                // This must precede W(p): refreshing a stale parent must not hide
+                // descendants that still depend on the old world transform.
+                UpdateBranch(i);
+                int p = sk.Bones[i].Parent;
+                var w = d.Value;
+                if (p < 0 && Placement.HasValue) Applied[i] = LocalFromWorld(Placement.Value, true, w, Rigby2D.Inherit.Normal);
+                else Applied[i] = p < 0 ? LocalFromWorld(Affine.Identity, false, w, Inherit[i]) : LocalFromWorld(W(p), true, w, Inherit[i]);
+                World[i] = w;
+                stale[i] = 0;
+                return;
+            }
+            // dirty marks the bones that this call sets.
             Array.Clear(dirty, 0, dirty.Length);
-            int first = sk.Bones.Count;
-            foreach (var d in want) first = Math.Min(first, d.Key);
-            for (int i = first; i < sk.Bones.Count; i++)
+            int first = sk.Bones.Count, end = -1;
+            foreach (var d in want)
+            {
+                dirty[d.Key] = 1;
+                first = Math.Min(first, d.Key);
+                end = Math.Max(end, lastDescendant[d.Key]);
+            }
+            if (end < 0) return;
+            // Pass 1: descendants lie between first and end. A bone whose parent is stale descends from
+            // a wanted bone or was stale already (see stale), so marking it is always right.
+            for (int i = first; i <= end; i++)
             {
                 int p = sk.Bones[i].Parent;
+                if (dirty[i] != 0 || (p >= 0 && stale[p] != 0)) stale[i] = 1;
+            }
+            if (first < firstStale) firstStale = first;
+            // Pass 2: W(p) recomputes the parent from its nearest up-to-date ancestor, which is either
+            // untouched by this call or a wanted bone already set (lower index), exactly the values the
+            // eager version had in World at this point.
+            for (int i = first; i <= end; i++)
+            {
+                if (dirty[i] == 0) continue;
                 int found = -1;
                 for (int k = want.Count - 1; k >= 0; k--)
                     if (want[k].Key == i)
@@ -579,19 +843,12 @@ namespace Rigby2D
                         found = k;
                         break;
                     }
-                if (found >= 0)
-                {
-                    var w = want[found].Value;
-                    if (p < 0 && Placement.HasValue) Applied[i] = LocalFromWorld(Placement.Value, true, w, Rigby2D.Inherit.Normal);
-                    else Applied[i] = p < 0 ? LocalFromWorld(Affine.Identity, false, w, Inherit[i]) : LocalFromWorld(World[p], true, w, Inherit[i]);
-                    World[i] = w;
-                    dirty[i] = 1;
-                }
-                else if (p >= 0 && dirty[p] != 0)
-                {
-                    UpdateBone(i);
-                    dirty[i] = 1;
-                }
+                int p = sk.Bones[i].Parent;
+                var w = want[found].Value;
+                if (p < 0 && Placement.HasValue) Applied[i] = LocalFromWorld(Placement.Value, true, w, Rigby2D.Inherit.Normal);
+                else Applied[i] = p < 0 ? LocalFromWorld(Affine.Identity, false, w, Inherit[i]) : LocalFromWorld(W(p), true, w, Inherit[i]);
+                World[i] = w;
+                stale[i] = 0;
             }
         }
 
@@ -600,7 +857,7 @@ namespace Rigby2D
         double ParentSign(int b)
         {
             int p = sk.Bones[b].Parent;
-            return p >= 0 && World[p].Determinant < 0.0 ? -1.0 : 1.0;
+            return p >= 0 && W(p).Determinant < 0.0 ? -1.0 : 1.0;
         }
 
         void Aim(int b, double fx, double fy, double tx, double ty, double gx, double gy, double mix)
@@ -614,11 +871,11 @@ namespace Rigby2D
         {
             double mix = state.Mix;
             if (mix <= 0.0 || c.Bones.Length == 0) return;
-            double gx = World[c.Target].Tx, gy = World[c.Target].Ty;
+            double gx = W(c.Target).Tx, gy = W(c.Target).Ty;
             if (c.Bones.Length == 1)
             {
                 int b = c.Bones[0];
-                var w = World[b];
+                var w = W(b);
                 double ox = w.Tx, oy = w.Ty;
                 w.Apply(1.0, 0.0, out double ax, out double ay);
                 Aim(b, ox, oy, ax, ay, gx, gy, mix);
@@ -634,15 +891,15 @@ namespace Rigby2D
                 return;
             }
             int p = c.Bones[0], ch = c.Bones[1];
-            double ppx = World[p].Tx, ppy = World[p].Ty;
-            double ccx = World[ch].Tx, ccy = World[ch].Ty;
-            World[ch].Apply(sk.Bones[ch].Length, 0.0, out double tipx, out double tipy);
+            double ppx = W(p).Tx, ppy = W(p).Ty;
+            double ccx = W(ch).Tx, ccy = W(ch).Ty;
+            W(ch).Apply(sk.Bones[ch].Length, 0.0, out double tipx, out double tipy);
             double a = MathUtil.Hypot(ccx - ppx, ccy - ppy);
             double bLen = MathUtil.Hypot(tipx - ccx, tipy - ccy);
             if (a < 1e-4 || bLen < 1e-4)
             {
                 double tox = ccx, toy = ccy;
-                if (!(ccx != ppx || ccy != ppy)) World[p].Apply(1.0, 0.0, out tox, out toy);
+                if (!(ccx != ppx || ccy != ppy)) W(p).Apply(1.0, 0.0, out tox, out toy);
                 Aim(p, ppx, ppy, tox, toy, gx, gy, mix);
                 UpdateBranch(p);
                 return;
@@ -667,7 +924,7 @@ namespace Rigby2D
             double cosA = MathUtil.Clamp((a * a + d * d - bLen * bLen) / (2.0 * a * d), -1.0, 1.0);
             double angle = Math.Acos(cosA) / MathUtil.Deg;
             // A mirrored chain bends the other way on screen.
-            double bend = (state.BendPositive ? 1.0 : -1.0) * (World[p].Determinant < 0.0 ? -1.0 : 1.0);
+            double bend = (state.BendPositive ? 1.0 : -1.0) * (W(p).Determinant < 0.0 ? -1.0 : 1.0);
             double want = MathUtil.AngleOf(gx - ppx, gy - ppy) - bend * angle;
             double delta = MathUtil.TurnDegrees(want - MathUtil.AngleOf(ccx - ppx, ccy - ppy));
             Applied[p].Rotation += delta * mix * ParentSign(p);
@@ -677,8 +934,8 @@ namespace Rigby2D
 
         void FinishTwoBone(int ch, double gx, double gy, double mix)
         {
-            double ccx = World[ch].Tx, ccy = World[ch].Ty;
-            World[ch].Apply(Num.Max(sk.Bones[ch].Length, 1e-3), 0.0, out double tipx, out double tipy);
+            double ccx = W(ch).Tx, ccy = W(ch).Ty;
+            W(ch).Apply(Num.Max(sk.Bones[ch].Length, 1e-3), 0.0, out double tipx, out double tipy);
             double delta = MathUtil.TurnDegrees(MathUtil.AngleOf(gx - ccx, gy - ccy) - MathUtil.AngleOf(tipx - ccx, tipy - ccy));
             Applied[ch].Rotation += delta * mix * ParentSign(ch);
             UpdateBranch(ch);
@@ -686,6 +943,11 @@ namespace Rigby2D
 
         // ---- transform constraints -----------------------------------------------------------------
 
+        /// <summary>
+        /// The source bone's properties that the constraint maps (Props order). In world mode only the
+        /// properties some mapping reads (PropMap.From) are computed; the others keep stale values and
+        /// are never read. The computed ones use exactly the same operations as before.
+        /// </summary>
         void SourceValues(TransformData t, double[] o)
         {
             if (t.LocalSource)
@@ -699,15 +961,26 @@ namespace Rigby2D
                 o[5] = a.ShearY;
                 return;
             }
-            var s = World[t.Source];
-            s.Apply(t.Offsets[Props.X], t.Offsets[Props.Y], out double x, out double y);
-            double xAngle = MathUtil.AngleOf(s.A, s.B);
-            o[0] = xAngle;
-            o[1] = x;
-            o[2] = y;
-            o[3] = MathUtil.Hypot(s.A, s.B);
-            o[4] = MathUtil.Hypot(s.C, s.D);
-            o[5] = MathUtil.WrapDegrees(MathUtil.AngleOf(s.C, s.D) - xAngle - 90.0);
+            // Which properties the mappings read: the list is public and may change, so it is read
+            // every time (a few entries).
+            int used = 0;
+            foreach (var p in t.PropMaps)
+                if (p.From >= 0 && p.From < Props.Count) used |= 1 << p.From;
+            var s = W(t.Source);
+            if ((used & (1 << Props.X | 1 << Props.Y)) != 0)
+            {
+                s.Apply(t.Offsets[Props.X], t.Offsets[Props.Y], out double x, out double y);
+                o[1] = x;
+                o[2] = y;
+            }
+            if ((used & (1 << Props.Rotate | 1 << Props.ShearY)) != 0)
+            {
+                double xAngle = MathUtil.AngleOf(s.A, s.B);
+                o[0] = xAngle;
+                if ((used & 1 << Props.ShearY) != 0) o[5] = MathUtil.WrapDegrees(MathUtil.AngleOf(s.C, s.D) - xAngle - 90.0);
+            }
+            if ((used & 1 << Props.ScaleX) != 0) o[3] = MathUtil.Hypot(s.A, s.B);
+            if ((used & 1 << Props.ScaleY) != 0) o[4] = MathUtil.Hypot(s.C, s.D);
         }
 
         readonly double[] sourceValues = new double[Props.Count];
@@ -716,7 +989,7 @@ namespace Rigby2D
         void TargetValues(TransformData t)
         {
             SourceValues(t, sourceValues);
-            bool reflected = !t.LocalSource && World[t.Source].Determinant < 0.0;
+            bool reflected = !t.LocalSource && W(t.Source).Determinant < 0.0;
             for (int i = 0; i < Props.Count; i++)
             {
                 targeted[i] = false;
@@ -780,7 +1053,7 @@ namespace Rigby2D
             desired.Clear();
             foreach (int b in c.Bones)
             {
-                var m = World[b];
+                var m = W(b);
                 if (targeted[Props.Rotate] && mix[Props.Rotate] != 0.0)
                 {
                     double r = t.Additive ? v[Props.Rotate] : MathUtil.WrapDegrees(v[Props.Rotate] - MathUtil.AngleOf(m.A, m.B));
@@ -802,7 +1075,8 @@ namespace Rigby2D
                 }
                 desired.Add(new KeyValuePair<int, Affine>(b, m));
             }
-            SetWorlds(desired);
+            // Lazy, like the path and physics constraints: UpdateWorld recomputes what is still stale.
+            SetWorldsLazy(desired);
         }
 
         static void Scale(ref Affine m, bool additive, double value, double mixValue, bool yAxis)
@@ -841,6 +1115,8 @@ namespace Rigby2D
             if (mixRotate == 0.0 && mixX == 0.0 && mixY == 0.0) return false;
             var att = SlotAttachment(p.Slot);
             if (att == null || att.Kind != AttachmentKind.Path) return false;
+            // WorldVertices reads World directly, possibly for many bones (weighted paths).
+            FlushWorld();
             WorldVertices(p.Slot, att, verts);
             if (!pathCurve.Build(verts, att.Closed, att.ConstantSpeed, att.Lengths)) return false;
             var path = pathCurve;
@@ -857,7 +1133,7 @@ namespace Rigby2D
             for (int i = 0; i < n; i++)
             {
                 int b = c.Bones[i];
-                lens[i] = sk.Bones[b].Length * MathUtil.Hypot(World[b].A, World[b].B);
+                lens[i] = sk.Bones[b].Length * MathUtil.Hypot(W(b).A, W(b).B);
             }
             Array.Clear(spaces, 0, count);
             bool percentSpacing = p.SpacingMode == SpacingMode.Percent;
@@ -897,7 +1173,7 @@ namespace Rigby2D
             for (int i = 0; i < n; i++)
             {
                 int b = c.Bones[i];
-                var m = World[b];
+                var m = W(b);
                 double x = pointsX[i], y = pointsY[i], angle = pointsA[i];
                 m.Tx += (x - m.Tx) * mixX;
                 m.Ty += (y - m.Ty) * mixY;
@@ -935,7 +1211,7 @@ namespace Rigby2D
             const double MinTip = 10.0;
             var st = ConstraintState[index];
             double inertia = st[0], strength = st[1], damping = st[2], mass = st[3], wind = st[4], gravity = st[5], mix = st[6];
-            var m = World[p.Bone];
+            var m = W(p.Bone);
             double h = MathUtil.Hypot(m.A, m.B);
             double axis = h == 0.0 || double.IsNaN(h) ? 1.0 : h;
             // A placed skeleton simulates in its own units (see Placement): positions are divided by the
@@ -966,7 +1242,16 @@ namespace Rigby2D
                     sim.Oy -= (oy - sim.LastOy) * inertia;
                     sim.Ty -= (ty - sim.LastTy) * inertia;
                     double massInv = mass > 0.0 ? 1.0 / mass : 1.0;
-                    double keep = Math.Pow(MathUtil.Clamp(damping, 0.0, 1.0), 60.0 * step);
+                    double clamped = MathUtil.Clamp(damping, 0.0, 1.0);
+                    long dampingBits = BitConverter.DoubleToInt64Bits(clamped), stepBits = BitConverter.DoubleToInt64Bits(step);
+                    if (!sim.HasKeep || sim.KeepDamping != dampingBits || sim.KeepStep != stepBits)
+                    {
+                        sim.Keep = Math.Pow(clamped, 60.0 * step);
+                        sim.KeepDamping = dampingBits;
+                        sim.KeepStep = stepBits;
+                        sim.HasKeep = true;
+                    }
+                    double keep = sim.Keep;
                     double fx = wind * ForceScale, fy = -gravity * ForceScale;
                     long n = Num.ToLong(steps);
                     for (long k = 0; k < n; k++)
@@ -994,9 +1279,9 @@ namespace Rigby2D
                 {
                     // Tilt only the X axis.
                     double r = angle * p.ShearX * mix * MathUtil.Deg;
-                    double a = output.A, b = output.B;
-                    output.A = a * Math.Cos(r) - b * Math.Sin(r);
-                    output.B = a * Math.Sin(r) + b * Math.Cos(r);
+                    double a = output.A, b = output.B, cos = Math.Cos(r), sin = Math.Sin(r);
+                    output.A = a * cos - b * sin;
+                    output.B = a * sin + b * cos;
                 }
                 if (p.ScaleX != 0.0)
                 {
@@ -1036,7 +1321,7 @@ namespace Rigby2D
             double time = stateTime;
             if (s.Bone >= 0)
             {
-                double value = s.Local ? LocalProperty(Applied[s.Bone], s.Property) : WorldProperty(World[s.Bone], s.Property);
+                double value = s.Local ? LocalProperty(Applied[s.Bone], s.Property) : WorldProperty(W(s.Bone), s.Property);
                 time = value * s.Scale + s.Offset;
             }
             double d = anim.Duration;
@@ -1050,7 +1335,11 @@ namespace Rigby2D
 
         // ---- attachments ---------------------------------------------------------------------------
 
-        /// <summary>The attachment a slot shows, resolved through the active skin.</summary>
+        /// <summary>
+        /// Resolves the current attachment through the live skin and slot lists.
+        /// Names and skin indices alone cannot invalidate a cached object when
+        /// an attachment is replaced, removed or inserted under the same name.
+        /// </summary>
         public Attachment SlotAttachment(int slot) => sk.Attachment(slot, Attachment[slot], Skin);
 
         /// <summary>Image an attachment shows in a slot: its image, or the current frame of its sequence.</summary>
@@ -1067,6 +1356,19 @@ namespace Rigby2D
 
         /// <summary>World transform of a region or point attachment.</summary>
         public Affine AttachmentWorld(int slot, in Transform2 offset) => World[sk.Slots[slot].Bone].Mul(offset.ToAffine());
+
+        /// <summary>
+        /// World transform of a region or point attachment, reusing its cached local offset matrix.
+        /// The bone world transform is always read from the current pose; only the attachment-local
+        /// conversion is cached. OffsetMatrix checks the live offset bit for bit before reuse.
+        /// </summary>
+        /// <remarks>
+        /// Keep this helper internal and distinctly named: adding a public Attachment overload to
+        /// AttachmentWorld(int, in Transform2) changes overload resolution for existing calls such
+        /// as AttachmentWorld(slot, default), which previously passed a zero-initialized Transform2.
+        /// The renderer uses the cached path automatically; callers need no new API or invalidation.
+        /// </remarks>
+        internal Affine AttachmentWorldCached(int slot, Attachment att) => World[sk.Slots[slot].Bone].Mul(att.OffsetMatrix());
 
         /// <summary>World positions of a mesh-like attachment's vertices, flat [x, y, ...].</summary>
         public double[] WorldVertices(int slot, Attachment att)
@@ -1168,7 +1470,7 @@ namespace Rigby2D
                 {
                     case AttachmentKind.Region:
                     {
-                        var m = AttachmentWorld(i, att.Offset);
+                        var m = AttachmentWorldCached(i, att);
                         double hw = att.Width * 0.5, hh = att.Height * 0.5;
                         var positions = new double[8];
                         m.Apply(-hw, hh, out positions[0], out positions[1]);
@@ -1255,22 +1557,25 @@ namespace Rigby2D
             if (c[Channel.Rotate].Count > 0) l.Rotation += SampleComponent(c[Channel.Rotate], time, 0, 0.0) * alpha;
             if (c[Channel.Translate].Count > 0)
             {
-                l.X += SampleComponent(c[Channel.Translate], time, 0, 0.0) * alpha;
-                l.Y += SampleComponent(c[Channel.Translate], time, 1, 0.0) * alpha;
+                SamplePair(c[Channel.Translate], time, 0.0, out double tx, out double ty);
+                l.X += tx * alpha;
+                l.Y += ty * alpha;
             }
             if (c[Channel.TranslateX].Count > 0) l.X += SampleComponent(c[Channel.TranslateX], time, 0, 0.0) * alpha;
             if (c[Channel.TranslateY].Count > 0) l.Y += SampleComponent(c[Channel.TranslateY], time, 0, 0.0) * alpha;
             if (c[Channel.Scale].Count > 0)
             {
-                l.ScaleX += setup.ScaleX * (SampleComponent(c[Channel.Scale], time, 0, 1.0) - 1.0) * alpha;
-                l.ScaleY += setup.ScaleY * (SampleComponent(c[Channel.Scale], time, 1, 1.0) - 1.0) * alpha;
+                SamplePair(c[Channel.Scale], time, 1.0, out double sx, out double sy);
+                l.ScaleX += setup.ScaleX * (sx - 1.0) * alpha;
+                l.ScaleY += setup.ScaleY * (sy - 1.0) * alpha;
             }
             if (c[Channel.ScaleX].Count > 0) l.ScaleX += setup.ScaleX * (SampleComponent(c[Channel.ScaleX], time, 0, 1.0) - 1.0) * alpha;
             if (c[Channel.ScaleY].Count > 0) l.ScaleY += setup.ScaleY * (SampleComponent(c[Channel.ScaleY], time, 0, 1.0) - 1.0) * alpha;
             if (c[Channel.Shear].Count > 0)
             {
-                l.ShearX += SampleComponent(c[Channel.Shear], time, 0, 0.0) * alpha;
-                l.ShearY += SampleComponent(c[Channel.Shear], time, 1, 0.0) * alpha;
+                SamplePair(c[Channel.Shear], time, 0.0, out double hx, out double hy);
+                l.ShearX += hx * alpha;
+                l.ShearY += hy * alpha;
             }
             if (c[Channel.ShearX].Count > 0) l.ShearX += SampleComponent(c[Channel.ShearX], time, 0, 0.0) * alpha;
             if (c[Channel.ShearY].Count > 0) l.ShearY += SampleComponent(c[Channel.ShearY], time, 0, 0.0) * alpha;
@@ -1289,28 +1594,118 @@ namespace Rigby2D
             return va + (Comp(b, c) - va) * a.Curve.Ease(span > 0.0 ? (time - a.Time) / span : 1.0, c);
         }
 
-        /// <summary>Samples every component of numeric keys into output; false when there are no keys or
-        /// time is before the first key (where the setup pose shows, see BeforeFirst).</summary>
-        static bool SampleInto(List<Key> keys, double time, List<double> output)
+        /// <summary>
+        /// Components 0 and 1 of numeric keys at time, as two SampleComponent calls would give them, with
+        /// one search for the keys around time and, when both components share one curve (every kind but
+        /// Beziers), one evaluation of the curve.
+        /// </summary>
+        static void SamplePair(List<Key> keys, double time, double rest, out double v0, out double v1)
         {
-            if (keys.Count == 0 || time < keys[0].Time) return false;
-            output.Clear();
+            if (time < keys[0].Time)
+            {
+                v0 = v1 = rest;
+                return;
+            }
             int next = PartitionPoint(keys, time);
             if (next >= keys.Count)
             {
-                output.AddRange(keys[keys.Count - 1].Values);
-                return true;
+                var last = keys[keys.Count - 1];
+                v0 = Comp(last, 0);
+                v1 = Comp(last, 1);
+                return;
             }
             Key a = keys[next - 1], b = keys[next];
             double span = b.Time - a.Time;
             double t = span > 0.0 ? (time - a.Time) / span : 1.0;
-            for (int i = 0; i < a.Values.Length; i++)
+            double e0 = a.Curve.Ease(t, 0);
+            double e1 = a.Curve.Kind == CurveKind.Beziers ? a.Curve.Ease(t, 1) : e0;
+            double a0 = Comp(a, 0), a1 = Comp(a, 1);
+            v0 = a0 + (Comp(b, 0) - a0) * e0;
+            v1 = a1 + (Comp(b, 1) - a1) * e1;
+        }
+
+        /// <summary>Work array of the slot color timelines (see SampleInto), grown as needed.</summary>
+        double[] sampled = new double[8];
+
+        /// <summary>
+        /// Samples only alpha for an alpha-only slot timeline, without copying a key into
+        /// the shared sampling array. Before the first key use setup alpha; an empty
+        /// final key preserves the current alpha. Multi-component segments retain the
+        /// general sampler so extra values and malformed curves are evaluated as before.
+        /// </summary>
+        double SampleAlphaOnly(List<Key> keys, double time, int slot, double current)
+        {
+            if (time < keys[0].Time) return sk.Slots[slot].Color.A;
+            int next = PartitionPoint(keys, time);
+            if (next >= keys.Count)
             {
-                double va = a.Values[i];
-                double vb = i < b.Values.Length ? b.Values[i] : double.NaN;
-                output.Add(MathUtil.Lerp(va, vb, a.Curve.Ease(t, i)));
+                var last = keys[keys.Count - 1].Values;
+                return last.Length > 0 ? last[0] : current;
             }
-            return true;
+            Key a = keys[next - 1], b = keys[next];
+            var av = a.Values;
+            if (av.Length != 1)
+            {
+                int count = SampleInto(keys, time, ref sampled);
+                return count > 0 ? sampled[0] : current;
+            }
+            double span = b.Time - a.Time;
+            double t = span > 0.0 ? (time - a.Time) / span : 1.0;
+            var bv = b.Values;
+            // Keep the original expression and curve evaluation, including NaNs
+            // for missing values and the original treatment of degenerate spans.
+            return MathUtil.Lerp(av[0], bv.Length > 0 ? bv[0] : double.NaN, a.Curve.Ease(t, 0));
+        }
+
+        /// <summary>
+        /// Samples every component of numeric keys into output[0 .. count) and returns count; -1 when
+        /// there are no keys or time is before the first key (where the setup pose shows, see
+        /// BeforeFirst). output is replaced by a larger array when it is too short.
+        /// </summary>
+        /// <remarks>
+        /// After the last key, the last key's values; between two keys, each component interpolated
+        /// along the first key's curve (a missing component in the second key gives NaN). Ease depends
+        /// on the component only for Beziers curves, so for the others it is evaluated once: it is a
+        /// pure function, the value is the same.
+        /// </remarks>
+        static int SampleInto(List<Key> keys, double time, ref double[] output)
+        {
+            if (keys.Count == 0 || time < keys[0].Time) return -1;
+            int next = PartitionPoint(keys, time);
+            if (next >= keys.Count)
+            {
+                var last = keys[keys.Count - 1].Values;
+                if (output.Length < last.Length) output = new double[Math.Max(last.Length, 2 * output.Length)];
+                Array.Copy(last, output, last.Length);
+                return last.Length;
+            }
+            Key a = keys[next - 1], b = keys[next];
+            double span = b.Time - a.Time;
+            double t = span > 0.0 ? (time - a.Time) / span : 1.0;
+            var av = a.Values;
+            var bv = b.Values;
+            int n = av.Length;
+            if (output.Length < n) output = new double[Math.Max(n, 2 * output.Length)];
+            var curve = a.Curve;
+            if (curve.Kind == CurveKind.Beziers)
+                for (int i = 0; i < n; i++)
+                    output[i] = MathUtil.Lerp(av[i], i < bv.Length ? bv[i] : double.NaN, curve.Ease(t, i));
+            else if (n > 0)
+            {
+                double e = curve.Ease(t, 0);
+                for (int i = 0; i < n; i++)
+                    output[i] = MathUtil.Lerp(av[i], i < bv.Length ? bv[i] : double.NaN, e);
+            }
+            return n;
+        }
+
+        /// <summary>Copies the first count (at most 4) sampled values into R, G, B, A.</summary>
+        static void CopyColor(double[] v, int count, ref Color4 color)
+        {
+            if (count > 0) color.R = v[0];
+            if (count > 1) color.G = v[1];
+            if (count > 2) color.B = v[2];
+            if (count > 3) color.A = v[3];
         }
 
         /// <summary>Discrete keys (names, modes): the value of the last key at or before time, or setup
@@ -1516,12 +1911,31 @@ namespace Rigby2D
             if (!hasParent) return world.Decompose();
             parent.Inverse().Apply(world.Tx, world.Ty, out double x, out double y);
             var keep = InheritWorld(parent, Affine.Identity, mode);
-            keep.Tx = 0.0;
-            keep.Ty = 0.0;
-            var linear = keep.Inverse().Mul(new Affine(world.A, world.B, world.C, world.D, 0.0, 0.0));
-            linear.Tx = x;
-            linear.Ty = y;
-            return linear.Decompose();
+            // Only the inverse's linear coefficients contribute to the output.
+            // Match Affine.Inverse's singular fallback exactly; in particular
+            // do not replace the identity product with a copy of world, since
+            // zero products can affect signed zero, infinities and NaNs.
+            double det = keep.Determinant;
+            double a, b, c, d;
+            if (Math.Abs(det) < 1e-12)
+            {
+                a = d = 1.0;
+                b = c = 0.0;
+            }
+            else
+            {
+                double inv = 1.0 / det;
+                a = keep.D * inv;
+                b = -keep.B * inv;
+                c = -keep.C * inv;
+                d = keep.A * inv;
+            }
+            // These are exactly the four expressions in Affine.Mul. Translation
+            // is supplied by the unchanged first inverse/Apply operation above.
+            return new Affine(a * world.A + c * world.B,
+                              b * world.A + d * world.B,
+                              a * world.C + c * world.D,
+                              b * world.C + d * world.D, x, y).Decompose();
         }
 
         /// <summary>Rotates the linear part of m by deg degrees.</summary>
