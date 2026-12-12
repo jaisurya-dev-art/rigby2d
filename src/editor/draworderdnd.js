@@ -36,7 +36,8 @@ export function dragOrderRow(app, handle, from, n, group = null) {
   if (warm && warm.image) app.ensureImage(warm.image);
 
   handle.addEventListener('pointerdown', (e) => {
-    if (drag || e.button !== 0 || n < 2) return;
+    // Pointer capture redirects the click to the row. Leave folder controls to their buttons.
+    if (drag || e.button !== 0 || n < 2 || e.target.closest('button, .twisty')) return;
     drag = { app, from, n, group, handle, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, started: false };
     handle.setPointerCapture(e.pointerId);
   });
@@ -69,7 +70,11 @@ function onUp(e) {
     const doc = d.app.doc;
     const before = doc.slots.map((s) => s.name).join('\n') + JSON.stringify(doc.slotGroups);
     const name = doc.slots[d.from].name;
-    if (!d.group) {
+    if (d.group) {
+      // Moving a nested folder outside its parent promotes it to the root.
+      const moving = doc.slotGroups.find((g) => g.name === d.group);
+      if (moving?.parent) delete moving.parent;
+    } else {
       // Dropped among a group's slots: it joins that group; anywhere else: it leaves its group.
       const join = drop.join ? doc.slotGroups.find((g) => g.name === drop.join) : null;
       if (groupOf(doc, d.from) !== join) {

@@ -817,7 +817,8 @@ function readSlotGroups(list) {
   for (const g of list) {
     if (!g || typeof g.name !== 'string' || !g.name || seen.has(g.name) || !Array.isArray(g.slots)) continue;
     seen.add(g.name);
-    out.push({ name: g.name, slots: [...new Set(g.slots.filter((n) => typeof n === 'string'))] });
+    out.push({ name: g.name, slots: [...new Set(g.slots.filter((n) => typeof n === 'string'))],
+      ...(typeof g.parent === 'string' && g.parent !== g.name ? { parent: g.parent } : {}) });
   }
   return out;
 }

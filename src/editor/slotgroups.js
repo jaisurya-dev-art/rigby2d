@@ -13,6 +13,14 @@ export function groupOf(doc, slot) {
 /** A group's slot indices, back to front. */
 export function groupSlots(doc, group) {
   const names = new Set(group.slots);
+  const included = new Set([group.name]);
+  for (const parent of included) {
+    for (const child of doc.slotGroups) {
+      if (child.parent !== parent || included.has(child.name)) continue;
+      included.add(child.name);
+      for (const name of child.slots) names.add(name);
+    }
+  }
   const out = [];
   doc.slots.forEach((s, i) => names.has(s.name) && out.push(i));
   return out;
@@ -22,7 +30,7 @@ export function groupSlots(doc, group) {
 export function pruneGroups(doc) {
   const names = new Set(doc.slots.map((s) => s.name));
   for (const g of doc.slotGroups) g.slots = g.slots.filter((n) => names.has(n));
-  doc.slotGroups = doc.slotGroups.filter((g) => g.slots.length);
+  doc.slotGroups = doc.slotGroups.filter((g) => g.slots.length || groupSlots(doc, g).length);
 }
 
 /** A group name not used yet: `base`, `base 2`, `base 3`... */
@@ -95,6 +103,11 @@ export function addToGroup(doc, slot, group) {
 
 /** Removes a group, leaving its slots where they are. */
 export function deleteGroup(doc, group) {
+  for (const child of doc.slotGroups) {
+    if (child.parent !== group.name) continue;
+    if (group.parent) child.parent = group.parent;
+    else delete child.parent;
+  }
   doc.slotGroups = doc.slotGroups.filter((g) => g !== group);
 }
 
@@ -102,6 +115,7 @@ export function deleteGroup(doc, group) {
 export function renameGroup(doc, group, name) {
   name = name.trim();
   if (!name || doc.slotGroups.some((g) => g !== group && g.name === name)) return false;
+  for (const child of doc.slotGroups) if (child.parent === group.name) child.parent = name;
   group.name = name;
   return true;
 }
@@ -116,9 +130,20 @@ export function stepGroup(doc, group, dir) {
   const front = members[members.length - 1];
   const back = members[0];
   const span = (i) => {
-    const g = groupOf(doc, i);
-    return g ? groupSlots(doc, g) : [i];
+    // Cross the adjacent sibling as a unit, without splitting its descendants.
+    const seen = new Set();
+    let g = groupOf(doc, i);
+    while (g?.parent && g.parent !== group.parent && !seen.has(g)) {
+      seen.add(g);
+      g = doc.slotGroups.find((candidate) => candidate.name === g.parent);
+    }
+    return g && g !== group && g.name !== group.parent ? groupSlots(doc, g) : [i];
   };
+  if (group.parent) {
+    const parent = doc.slotGroups.find((g) => g.name === group.parent);
+    const neighbor = dir > 0 ? front + 1 : back - 1;
+    if (parent && !groupSlots(doc, parent).includes(neighbor)) return;
+  }
   if (dir > 0) {
     if (front + 1 >= doc.slots.length) return;
     const next = span(front + 1);

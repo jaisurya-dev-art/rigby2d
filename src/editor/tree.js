@@ -15,7 +15,7 @@ import { onionBonePanel, rgbCss } from './onionui.js';
 import { createEvent, createSkin } from './skineventui.js';
 import { h, popupMenu } from './widgets.js';
 import { button, iconButton, uiIcon } from './ui.js';
-import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked, toggleBone, toggleSlot } from './visibility.js';
+import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked, setViewState, toggleBone, toggleSlot } from './visibility.js';
 import { has } from './workspaces.js';
 import { askText } from './resultui.js';
 import { addActorMenu, sceneRows } from './sceneui.js';
@@ -682,7 +682,7 @@ function drawOrderList(app, select) {
     const toggles = ['hidden', 'locked'].map((kind) => {
       const on = kind === 'hidden' ? hidden : all(isSlotLocked);
       return viewToggle(kind, on, () => {
-        for (const i of members) if ((kind === 'hidden' ? isSlotHidden(doc, i) : isSlotLocked(doc, i)) === on) toggleSlot(doc, kind, i);
+        setViewState(doc, kind, { slots: members }, !on);
         app.changed();
       }, false);
     });
@@ -738,18 +738,31 @@ function drawOrderList(app, select) {
     );
   };
   const order = [];
+  const groups = new Map(doc.slotGroups.map((g) => [g.name, g]));
   const shown = new Set();
+  // Follow the slot's folder chain in draw order, guarding against circular work-file data.
   for (let i = n - 1; i >= 0; i--) {
-    const g = groupOf(doc, i);
-    if (!g) {
-      order.push(slotRow(i, null));
-      continue;
+    const group = groupOf(doc, i);
+    const chain = [];
+    for (let g = group; g && !chain.includes(g); g = groups.get(g.parent)) chain.unshift(g);
+    let visible = true;
+    for (const [depth, g] of chain.entries()) {
+      if (!shown.has(g)) {
+        const folder = folderRow(g, groupSlots(doc, g));
+        if (depth) folder.style.paddingLeft = Math.min(depth, 6) * 12 + 'px';
+        order.push(folder);
+        shown.add(g);
+      }
+      if (collapsed.has('group:' + g.name)) {
+        visible = false;
+        break;
+      }
     }
-    if (shown.has(g)) continue;
-    shown.add(g);
-    const members = groupSlots(doc, g);
-    order.push(folderRow(g, members));
-    if (!collapsed.has(`group:${g.name}`)) for (let k = members.length - 1; k >= 0; k--) order.push(slotRow(members[k], g.name));
+    if (visible) {
+      const item = slotRow(i, group?.name ?? null);
+      if (chain.length > 1) item.style.paddingLeft = Math.min(chain.length - 1, 6) * 12 + 'px';
+      order.push(item);
+    }
   }
   const picks = [...orderPicks].map((name) => doc.slotIndex(name)).filter((i) => i !== null);
   const groupButton = iconButton('folder-plus', {
