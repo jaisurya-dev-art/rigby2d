@@ -16,6 +16,7 @@ import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, me
 import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
+import { uniqueGroupName } from './slotgroups.js';
 import { stageImages } from './playstage.js';
 
 const IMAGE_DIR = 'images';
@@ -498,7 +499,7 @@ function imagesInUse(doc) {
   return new Set([...doc.images.map((i) => i.name), ...usedImages(doc), ...(doc.film?.emitters ?? []).map((e) => e.image).filter(Boolean), ...stageImages(doc.playStage)]);
 }
 
-function uniqueImageName(doc, base) {
+export function uniqueImageName(doc, base) {
   base = base.trim() || 'image';
   const taken = imagesInUse(doc);
   return uniqueName(base, (n) => taken.has(n));
@@ -508,7 +509,7 @@ function uniqueImageName(doc, base) {
  * Adds `canvas` to the project as image `name`. A name a deleted part used before keeps its old
  * pixels as an earlier revision, so undoing back to that part shows them again.
  */
-function addImage(doc, images, name, canvas, source = null) {
+export function addImage(doc, images, name, canvas, source = null) {
   const rev = images.nextRev(name);
   images.insert(name, canvas, rev);
   doc.images.push({ name, path: null, width: canvas.width, height: canvas.height, ...(rev ? { rev } : {}), ...(source ? { source } : {}) });
@@ -754,6 +755,8 @@ export function refitAttachments(doc, name, old, w, h, dx, dy) {
       att.width *= w / old.width;
       att.height *= h / old.height;
     } else if (att.type === 'mesh' && att.uvs) {
+      // Pose caches UV pairs by array identity. Invalidate them when the crop changes.
+      att.uvs = att.uvs.slice();
       for (let i = 0; i + 1 < att.uvs.length; i += 2) {
         att.uvs[i] = (att.uvs[i] * old.width - dx) / w;
         att.uvs[i + 1] = (att.uvs[i + 1] * old.height - dy) / h;
@@ -858,7 +861,9 @@ export async function importSvg(file, bone, doc, images, { scale = 1 } = {}) {
   const ch = Math.max(1, Math.round(size.height * k));
   let count = 0;
   const [vx, vy, vw, vh] = size.viewBox;
-  const place = ({ canvas, text }, name, visible) => {
+  const folders = new Map();
+  const imported = [];
+  const place = ({ canvas, text }, layer) => {
     const bounds = alphaBounds(canvas.getContext('2d').getImageData(0, 0, cw, ch).data, cw, ch);
     if (!bounds) return; // nothing drawn
     const crop = document.createElement('canvas');
@@ -870,15 +875,83 @@ export async function importSvg(file, bone, doc, images, { scale = 1 } = {}) {
     const sx = vw / cw;
     const sy = vh / ch;
     const vector = svgWithView(text, [vx + bounds.x * sx, vy + bounds.y * sy, bounds.width * sx, bounds.height * sy], bounds.width, bounds.height);
-    addImageSlot(doc, images, name, crop, bone, layerCenter(bounds, cw, ch), visible, null, vector);
-    count++;
+    imported.push({ layer, vector, crop, bounds });
   };
-  // Drawn one at a time, so only one full-size canvas is alive at once.
-  place(await drawLayer(parsed, null, cw, ch, size.viewBox), 'background', true);
-  for (const layer of parsed.layers) place(await drawLayer(parsed, layer, cw, ch, size.viewBox), layer.name, !layer.hidden);
-  if (count === 0) throw new Error('nothing is drawn in this SVG');
+  // Decode first. A bad layer must not leave a partially imported rig.
+  for (const layer of parsed.layers) place(await drawLayer(parsed, layer, cw, ch, size.viewBox), layer);
+  if (!imported.length) throw new Error('nothing is drawn in this SVG');
+  const fileName = basename(file.name);
+  for (const { layer, vector, crop, bounds } of imported) {
+    addImageSlot(doc, images, layer.name, crop, bone, layerCenter(bounds, cw, ch), !layer.hidden, null, vector);
+    doc.images.at(-1).svgSource = { file: fileName, key: layer.key, scale, x: bounds.x - cw / 2, y: bounds.y - ch };
+    let parent = null;
+    for (const folder of layer.folders) {
+      if (!folders.has(folder.el)) {
+        const g = { name: uniqueGroupName(doc, folder.name), slots: [], ...(parent ? { parent: parent.name } : {}) };
+        doc.slotGroups.push(g);
+        folders.set(folder.el, g);
+      }
+      parent = folders.get(folder.el);
+    }
+    if (parent) parent.slots.push(doc.slots.at(-1).name);
+    count++;
+  }
   if (doc.name === 'untitled') doc.name = stem(file.name);
   return count;
+}
+
+/**
+ * Replace only unambiguous matches from this file. Never delete unmatched parts,
+ * replace hand-edited paths or rebuild the skeleton. Refit UVs around the old vertices.
+ */
+export function updateSvgParts(doc, images, incoming, pixels, file) {
+  const previous = doc.images.filter((i) => i.svgSource?.file === file);
+  const result = { updated: 0, skipped: 0 };
+  for (const old of previous) {
+    const src = old.svgSource;
+    const matches = incoming.images.filter((img) => img.svgSource?.key === src.key);
+    if (src.edited || matches.length !== 1 || previous.some((i) => i !== old && i.svgSource.key === src.key)) {
+      result.skipped++;
+      continue;
+    }
+    const fresh = matches[0];
+    const canvas = pixels.get(fresh.name);
+    if (!canvas) {
+      result.skipped++;
+      continue;
+    }
+    const { width, height, svgSource, vector } = fresh;
+    const dx = svgSource.x - src.x;
+    const dy = svgSource.y - src.y;
+    if (!dx && !dy && old.vector === vector) continue;
+    if (dx || dy || width !== old.width || height !== old.height) refitAttachments(doc, old.name, old, width, height, dx, dy);
+    const rev = images.nextRev(old.name);
+    images.insert(old.name, canvas, rev);
+    Object.assign(old, { width, height, rev, svgSource, vector });
+    result.updated++;
+  }
+  result.skipped += incoming.images.filter((img) => !previous.some((i) => i.svgSource.key === img.svgSource.key)).length;
+  return result;
+}
+
+/** Older PSD imports only have bitmaps. They can still be matched by layer name.
+ * SVG refresh requires an original source key and skips local edits. */
+export function reimportFormats(doc) {
+  return {
+    psd: doc.images.some((img) => img.source || (!img.vector && !img.svgSource)),
+    svg: doc.images.some((img) => img.svgSource && !img.svgSource.edited),
+  };
+}
+
+export async function reimportSvg(file, doc, images) {
+  const name = basename(file.name);
+  const source = doc.images.find((i) => i.svgSource?.file === name)?.svgSource;
+  if (!source) return null;
+  const fresh = new Skeleton();
+  const { Images } = await import('./images.js');
+  const pixels = new Images();
+  await importSvg(file, 0, fresh, pixels, { scale: source.scale });
+  return updateSvgParts(doc, images, fresh, pixels, name);
 }
 
 /**

@@ -187,6 +187,11 @@ function pickWithInput({ accept, multiple = false, directory = false }) {
     if (directory) input.webkitdirectory = true;
     input.addEventListener('change', () => resolve([...input.files]));
     input.addEventListener('cancel', () => resolve([]));
+    // Keep the picker attached until the browser has returned the selected files.
+    input.hidden = true;
+    document.body.append(input);
+    input.addEventListener('change', () => input.remove());
+    input.addEventListener('cancel', () => input.remove());
     input.click();
   });
 }

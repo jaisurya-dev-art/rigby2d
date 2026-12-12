@@ -776,6 +776,8 @@ function readSkeleton(o) {
     // finds the right ones), and where its top-left sat in the PSD it came from (for re-import).
     ...(Number.isInteger(i.rev) && i.rev > 0 ? { rev: i.rev } : {}),
     ...(i.source && Number.isFinite(i.source.x) && Number.isFinite(i.source.y) ? { source: { x: i.source.x, y: i.source.y } } : {}),
+    ...(i.svgSource && typeof i.svgSource.file === 'string' && typeof i.svgSource.key === 'string' &&
+      [i.svgSource.x, i.svgSource.y, i.svgSource.scale].every(Number.isFinite) && i.svgSource.scale > 0 ? { svgSource: raw(i.svgSource) } : {}),
     ...(typeof i.vector === 'string' && i.vector ? { vector: i.vector } : {}),
   }));
   sk.header = raw(o.header) ?? null;
@@ -937,6 +939,7 @@ function writeSkeleton(sk) {
       o.height = i.height;
       if (i.rev > 0) o.rev = i.rev;
       if (i.source) o.source = { x: i.source.x, y: i.source.y };
+      if (i.svgSource) o.svgSource = raw(i.svgSource);
       if (i.vector) o.vector = i.vector;
       return o;
     });

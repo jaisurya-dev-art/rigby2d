@@ -1234,6 +1234,23 @@ export class App {
     }
   }
 
+  async reimportSvg() {
+    const [file] = (await this.guard(() => platform.pickImportFiles('SVG', ['svg'], false))) ?? [];
+    if (!file) return;
+    try {
+      this.vectorTool?.finishPen();
+      const result = await io.reimportSvg(file, this.doc, this.images);
+      if (!result) return this.setStatus(statusMessage('Choose the original SVG file with the same name'));
+      this.vectorTool?.reset();
+      this.vectorEdit = null;
+      this.changed();
+      this.commitHistory();
+      this.setStatus(statusMessage('SVG layers updated: {updated}. Skipped: {skipped}', result));
+    } catch (e) {
+      showResult(this, { ok: false, title: statusMessage('SVG import failed'), detail: errorText(e) });
+    }
+  }
+
   /** Imports an SVG drawing (Inkscape, Affinity…): each layer becomes a part, placed where it was drawn. */
   async importSvg() {
     const [file] = (await this.guard(() => platform.pickImportFiles('SVG drawing', ['svg'], false))) ?? [];

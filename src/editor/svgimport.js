@@ -53,24 +53,32 @@ const drawn = (el) => el.nodeType === 1 && !NOT_DRAWN.has(el.localName) && !NOT_
 const isInkscapeLayer = (el) => el.localName === 'g' && el.getAttributeNS(INKSCAPE, 'groupmode') === 'layer';
 const hiddenStyle = (el) => el.getAttribute('display') === 'none' || /(^|;)\s*display\s*:\s*none/.test(el.getAttribute('style') ?? '');
 
-/**
- * The parts to import: Inkscape's innermost layers (sublayers are parts of their own); otherwise the
- * drawing's top-level groups and shapes, looking inside a single group that wraps everything.
- */
+// Ordinary groups with subgroups become folders. Do not split compositing groups:
+// opacity, filters, masks and clipping apply to the combined artwork.
 function findLayers(svg) {
-  const all = [...svg.getElementsByTagName('*')].filter(isInkscapeLayer);
-  let picked = all.filter((g) => ![...g.getElementsByTagName('*')].some(isInkscapeLayer));
-  if (!picked.length) {
-    let items = [...svg.children].filter(drawn);
-    while (items.length === 1 && items[0].localName === 'g') items = [...items[0].children].filter(drawn);
-    picked = items;
-  }
-  return picked.map((el, i) => ({
-    el,
-    name: layerLabel({ label: el.getAttributeNS(INKSCAPE, 'label'), serif: el.getAttributeNS(SERIF, 'id'), id: el.getAttribute('id') }, i),
-    // Hidden in the drawing (it or a group around it): imported, but hidden in Rigby2D too.
-    hidden: ancestors(el, svg).some(hiddenStyle),
-  }));
+  const out = [];
+  const label = (el, i) => layerLabel({ label: el.getAttributeNS(INKSCAPE, 'label'), serif: el.getAttributeNS(SERIF, 'id'), id: el.getAttribute('id') }, i);
+  const visit = (parent, folders) => {
+    const children = [...parent.children].filter(drawn);
+    for (const [index, el] of children.entries()) {
+      const nested = [...el.children].filter(drawn);
+      const composite = ['opacity', 'filter', 'mask', 'clip-path'].some((attr) => el.hasAttribute(attr)) ||
+        /(?:opacity|filter|mask|clip-path|mix-blend-mode)\s*:/.test(el.getAttribute('style') ?? '');
+      const folder = el.localName === 'g' && !composite && nested.length &&
+        (nested.some((c) => c.localName === 'g') || (parent === svg && children.length === 1 && !isInkscapeLayer(el)));
+      if (folder) {
+        const name = label(el, index);
+        const named = el.hasAttribute('id') || el.hasAttributeNS(INKSCAPE, 'label') || el.hasAttributeNS(SERIF, 'id');
+        visit(el, named ? [...folders, { el, name }] : folders);
+      } else {
+        const name = label(el, out.length);
+        const key = el.id ? 'id:' + el.id : 'path:' + JSON.stringify([...folders.map((f) => f.name), name]);
+        out.push({ el, name, key, folders, hidden: ancestors(el, svg).some(hiddenStyle) });
+      }
+    }
+  };
+  visit(svg, []);
+  return out;
 }
 
 function ancestors(el, root) {
