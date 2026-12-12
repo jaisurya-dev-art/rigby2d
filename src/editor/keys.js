@@ -4,6 +4,7 @@
 // in both without being listed twice.
 
 import { REPEATING, actionFor, actionsFor, comboOf } from './keymap.js';
+import { Mode } from './app.js';
 import * as edit from './edit.js';
 import { statusMessage } from './i18n.js';
 
@@ -101,6 +102,7 @@ export function runAction(app, action, ctx) {
     'app.preferences': () => ctx.openPreferences?.(),
     'app.commands': () => ctx.openCommands?.(),
     'edit.duplicate': () => edit.duplicateSelection(app),
+    'edit.addSlot': () => app.mode === Mode.Setup ? edit.addSlot(app) : app.setStatus(statusMessage('Slots are added in Setup mode')),
     'edit.mirrorDuplicate': () => edit.duplicateSelection(app, { mirror: true }),
     'pose.copy': () => edit.copyPoseOfSelection(app),
     'pose.paste': () => edit.pastePoseHere(app),

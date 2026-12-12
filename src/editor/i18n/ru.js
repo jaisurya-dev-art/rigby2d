@@ -2591,4 +2591,12 @@ export default {
   "Reimport PSD…": "Повторный импорт PSD…",
   "New art from the PSD the parts came from, keeping bones, meshes and animations": "Новая графика из PSD, из которого взяты части. Кости, сетки и анимации сохраняются",
   "Remove unused images": "Удалить неиспользуемые изображения",
+  "Add an empty slot (for a clipping mask, bounding box, point or path)": "Добавить пустой слот (для маски обрезки, ограничивающей рамки, точки или пути)",
+  "Slots are added in Setup mode": "Слоты добавляются в режиме настройки",
+  "An empty slot on this bone, for a clipping mask, bounding box, point or path": "Пустой слот на этой кости для маски обрезки, ограничивающей рамки, точки или пути",
+  "Add clipping mask": "Добавить маску обрезки",
+  "A mask drawn just behind this slot that clips only this slot. Shape it in the viewport": "Маска сразу за этим слотом, обрезающая только его. Форму задайте во вьюпорте",
+  "Add slot behind": "Добавить слот позади",
+  "An empty slot on the same bone, drawn just behind this one": "Пустой слот на той же кости, рисуется сразу за этим",
+  "Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path": "Добавить пустой слот на выбранной кости (или за выбранным слотом) для маски обрезки, ограничивающей рамки, точки или пути",
 };

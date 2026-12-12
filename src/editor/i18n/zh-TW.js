@@ -2595,4 +2595,12 @@ export default {
   "Reimport PSD…": "重新匯入 PSD…",
   "New art from the PSD the parts came from, keeping bones, meshes and animations": "從部件來源的 PSD 載入新圖稿，保留骨骼、網格和動畫",
   "Remove unused images": "移除未使用的圖片",
+  "Add an empty slot (for a clipping mask, bounding box, point or path)": "新增空插槽（用於裁切遮罩、包圍盒、點或路徑）",
+  "Slots are added in Setup mode": "插槽需在設定模式中新增",
+  "An empty slot on this bone, for a clipping mask, bounding box, point or path": "在此骨骼上新增空插槽，用於裁切遮罩、包圍盒、點或路徑",
+  "Add clipping mask": "新增裁切遮罩",
+  "A mask drawn just behind this slot that clips only this slot. Shape it in the viewport": "在此插槽正後方新增一個只裁切此插槽的遮罩。可在視埠中調整形狀",
+  "Add slot behind": "在後方新增插槽",
+  "An empty slot on the same bone, drawn just behind this one": "同一骨骼上的空插槽，繪製在此插槽正後方",
+  "Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path": "在所選骨骼上（或所選插槽後方）新增空插槽，用於裁切遮罩、包圍盒、點或路徑",
 };

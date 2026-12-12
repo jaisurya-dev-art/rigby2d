@@ -17,6 +17,7 @@ import { dropUnusedImages, usedImages } from './io.js';
 import { renameOnionBone } from './onion.js';
 import { copyPose, duplicateBranch, pastePose } from './rigops.js';
 import { setBoneSetupOnly } from './setupmove.js';
+import { newSlot } from './slotops.js';
 
 /** Makes sure an animation exists and is selected, creating one if needed. Returns its index. */
 export function ensureAnimation(app) {
@@ -269,6 +270,18 @@ export function addPointBone(app, parent, world = null) {
   }
   const i = app.doc.addBone(makeBone(name, parent, setup, 0));
   app.select({ bone: i });
+  return i;
+}
+
+/**
+ * Adds an empty slot (Setup mode): see slotops.js newSlot. By default on the selected slot's bone,
+ * just behind it, or else on the selected bone, in front. Selects it and returns its index.
+ */
+export function addSlot(app, { bone = null, behind = selSlot(app.sel), mask = false } = {}) {
+  bone ??= behind !== null ? app.doc.slots[behind].bone : (selBone(app.sel) ?? 0);
+  const i = newSlot(app.doc, { bone, behind, mask, size: 50 / Math.max(0.05, app.view?.zoom ?? 1) });
+  app.select({ slot: i });
+  app.changed();
   return i;
 }
 

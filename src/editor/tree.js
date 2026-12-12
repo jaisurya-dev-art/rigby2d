@@ -157,6 +157,7 @@ export function boneMenu(app, bone, x, y) {
     { label: t('Rename…'), disabled: !setup, title: setup ? null : t('In Setup mode'), action: () => renameRow(app, t('Rename bone'), name, (n) => edit.renameBone(app, bone, n)) },
     { label: t('Add child bone'), disabled: !setup, action: () => edit.addChildBone(app, bone) },
     { label: t('Add point bone'), disabled: !setup, action: () => edit.addPointBone(app, bone) },
+    { label: t('Add slot'), disabled: !setup, title: t('An empty slot on this bone, for a clipping mask, bounding box, point or path'), action: () => edit.addSlot(app, { bone, behind: null }) },
     { label: t('Duplicate bone'), disabled: !setup || bone === 0, action: () => edit.duplicateSelection(app) },
     { label: t('Mirror to the other side'), disabled: !setup || bone === 0, action: () => edit.duplicateSelection(app, { mirror: true }) },
     'separator',
@@ -187,6 +188,8 @@ export function slotMenu(app, slot, x, y) {
   };
   popupMenu(x, y, [
     { label: t('Rename…'), disabled: !setup, title: setup ? null : t('In Setup mode'), action: () => renameRow(app, t('Rename slot'), name, (n) => edit.renameSlot(app, slot, n)) },
+    { label: t('Add clipping mask'), disabled: !setup, title: t('A mask drawn just behind this slot that clips only this slot. Shape it in the viewport'), action: () => edit.addSlot(app, { behind: slot, mask: true }) },
+    { label: t('Add slot behind'), disabled: !setup, title: t('An empty slot on the same bone, drawn just behind this one'), action: () => edit.addSlot(app, { behind: slot }) },
     'separator',
     { label: isSlotHidden(doc, slot) ? t('Show') : t('Hide'), action: view('hidden') },
     { label: isSlotLocked(doc, slot) ? t('Unlock') : t('Lock'), action: view('locked') },
@@ -506,6 +509,11 @@ export function render(app, el) {
   };
   if (!keep || keep.has(0)) visit(0, []);
   const addBone = addButton(t('Bone'), { disabled: app.mode !== Mode.Setup, title: t('Add a child bone to the selected bone'), onclick: () => edit.addChildBone(app, selBone(app.sel) ?? 0) });
+  const addSlot = addButton(t('Slot'), {
+    disabled: app.mode !== Mode.Setup,
+    title: t('Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path'),
+    onclick: () => edit.addSlot(app),
+  });
   const addPoint = addButton(t('Point'), {
     disabled: app.mode !== Mode.Setup,
     title: t('Add a point bone (a pivot or anchor) at the tip of the selected bone'),
@@ -601,7 +609,7 @@ export function render(app, el) {
       has(app, 'scene') || doc.scene?.actors.length
         ? section(app, 'scene', t('Scene'), doc.scene?.actors.length ?? 0, doc.scene?.actors.length ? sceneRows(app, row) : [h('div', { class: 'small weak pad' }, t('Characters acting together: + Actor adds one (File ▸ New ▸ Scene starts a stage with a camera).'))], addButton(t('Actor'), { title: t('Add a character to the scene'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); addActorMenu(app, r.left, r.bottom); } }))
         : null,
-      rootDropTarget(section(app, 'skeleton', doc.name || t('Skeleton'), doc.bones.length, skeletonBody, [collapseAll, expandAll, addBone, addPoint])),
+      rootDropTarget(section(app, 'skeleton', doc.name || t('Skeleton'), doc.bones.length, skeletonBody, [collapseAll, expandAll, addBone, addPoint, addSlot])),
       section(app, 'draworder', t('Draw order'), n, orderList),
       // With the Rig panel open (rigpanel.js), skins, constraints and events are listed there instead.
       app.rigPanel ? null : skinsSection(app),

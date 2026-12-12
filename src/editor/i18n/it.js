@@ -2593,4 +2593,12 @@ export default {
   "Reimport PSD…": "Reimporta PSD…",
   "New art from the PSD the parts came from, keeping bones, meshes and animations": "Nuova grafica dal PSD da cui vengono le parti, mantenendo ossa, mesh e animazioni",
   "Remove unused images": "Rimuovi immagini inutilizzate",
+  "Add an empty slot (for a clipping mask, bounding box, point or path)": "Aggiungi uno slot vuoto (per una maschera di clipping, un riquadro di delimitazione, un punto o un tracciato)",
+  "Slots are added in Setup mode": "Gli slot si aggiungono in modalità Setup",
+  "An empty slot on this bone, for a clipping mask, bounding box, point or path": "Uno slot vuoto su questo osso, per una maschera di clipping, un riquadro di delimitazione, un punto o un tracciato",
+  "Add clipping mask": "Aggiungi maschera di clipping",
+  "A mask drawn just behind this slot that clips only this slot. Shape it in the viewport": "Una maschera subito dietro questo slot che ritaglia solo questo slot. Modellala nella vista",
+  "Add slot behind": "Aggiungi slot dietro",
+  "An empty slot on the same bone, drawn just behind this one": "Uno slot vuoto sullo stesso osso, disegnato subito dietro questo",
+  "Add an empty slot on the selected bone (or behind the selected slot), for a clipping mask, bounding box, point or path": "Aggiungi uno slot vuoto sull’osso selezionato (o dietro lo slot selezionato), per una maschera di clipping, un riquadro di delimitazione, un punto o un tracciato",
 };

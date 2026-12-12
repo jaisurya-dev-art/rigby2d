@@ -4879,6 +4879,18 @@ body.drop-open::after {
 .tree-heading .actions .ui-btn-sm:hover:not(:disabled) {
   color: var(--fg);
 }
+/* A narrow tree: the add buttons drop their plus icons, so Bone, Point and Slot still fit. */
+.tree-heading {
+  container-type: inline-size;
+}
+@container (max-width: 330px) {
+  .tree-heading .actions .ui-btn-sm > svg {
+    display: none;
+  }
+  .tree-heading .actions .ui-btn-sm {
+    padding: 0 5px;
+  }
+}
 .twisty {
   display: inline-flex;
   align-items: center;
