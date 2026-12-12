@@ -403,6 +403,107 @@ static class GoldenTests
             failures.Add("clipping: folded or collapsed mask emitted unexpected geometry");
     }
 
+    static void CheckRandomClipping(List<string> failures)
+    {
+        const int seed = 3813, samples = 10000;
+        const double tolerance = 1e-8;
+        var random = new Random(seed);
+        var clipper = new Clipper();
+        var triangle = new List<double>(6);
+        var tri = new[] { 0, 1, 2 };
+        var mask = new List<double>();
+        var uv = new List<double>();
+        var positions = new List<double>();
+        var uvs = new List<double>();
+        var indices = new List<int>();
+
+        // An affine UV map must still hold at every interpolated vertex.
+        double U(double x, double y) => 0.5 + 0.2 * x - 0.05 * y;
+        double V(double x, double y) => 0.5 + 0.05 * x + 0.2 * y;
+
+        (double area, double momentX, double momentY) Clip(List<double> polygon, List<double> mesh, int[] triangles)
+        {
+            uv.Clear();
+            for (int i = 0; i < mesh.Count; i += 2)
+            {
+                uv.Add(U(mesh[i], mesh[i + 1]));
+                uv.Add(V(mesh[i], mesh[i + 1]));
+            }
+            positions.Clear();
+            uvs.Clear();
+            indices.Clear();
+            clipper.SetPolygon(polygon);
+            clipper.Clip(mesh, uv, triangles, triangles.Length, positions, uvs, indices);
+            if (positions.Count % 2 != 0 || uvs.Count != positions.Count || indices.Count % 3 != 0)
+                throw new InvalidOperationException("incomplete clipping output");
+            for (int i = 0; i < positions.Count; i += 2)
+            {
+                double x = positions[i], y = positions[i + 1];
+                if (!(Math.Abs(uvs[i] - U(x, y)) <= tolerance && Math.Abs(uvs[i + 1] - V(x, y)) <= tolerance))
+                    throw new InvalidOperationException($"incorrect UV at vertex {i / 2}");
+            }
+
+            // Merging changes the triangulation. Compare coverage and its first moments.
+            double area = 0, momentX = 0, momentY = 0;
+            for (int i = 0; i < indices.Count; i += 3)
+            {
+                int a = 2 * indices[i], b = 2 * indices[i + 1], c = 2 * indices[i + 2];
+                double d = ((positions[b] - positions[a]) * (positions[c + 1] - positions[a + 1]) -
+                            (positions[c] - positions[a]) * (positions[b + 1] - positions[a + 1])) * 0.5;
+                if (d < -tolerance) throw new InvalidOperationException("reversed clipping triangle");
+                area += d;
+                momentX += d * (positions[a] + positions[b] + positions[c]) / 3;
+                momentY += d * (positions[a + 1] + positions[b + 1] + positions[c + 1]) / 3;
+            }
+            return (area, momentX, momentY);
+        }
+
+        for (int sample = 0; sample < samples; sample++)
+        {
+            int n = random.Next(5, 17);
+            double phase = random.NextDouble() * 2 * Math.PI;
+            double step = (sample % 2 == 0 ? 1 : -1) * 2 * Math.PI / n;
+            bool concave = sample % 4 >= 2;
+            mask.Clear();
+            var fan = new int[n * 3];
+            for (int i = 0; i < n; i++)
+            {
+                // Pull one corner inside its neighbours' chord and vary the remaining radii.
+                double radius = 1;
+                if (concave && i == 1) radius = 0.1 + 0.15 * random.NextDouble();
+                if (concave && i > 2) radius = 0.2 + 0.8 * random.NextDouble();
+                double angle = phase + i * step;
+                mask.Add(radius * Math.Cos(angle));
+                mask.Add(radius * Math.Sin(angle));
+                fan[3 * i] = n;
+                fan[3 * i + 1] = i;
+                fan[3 * i + 2] = (i + 1) % n;
+            }
+            triangle.Clear();
+            for (int i = 0; i < 6; i++) triangle.Add(4 * random.NextDouble() - 2);
+
+            try
+            {
+                var actual = Clip(mask, triangle, tri);
+                // Reverse the intersection. Radial masks form a fan about the origin,
+                // and a single triangle as the clip polygon has no pieces to merge.
+                mask.Add(0);
+                mask.Add(0);
+                var expected = Clip(triangle, mask, fan);
+                if (Math.Abs(actual.area - expected.area) <= tolerance &&
+                    Math.Abs(actual.momentX - expected.momentX) <= tolerance &&
+                    Math.Abs(actual.momentY - expected.momentY) <= tolerance) continue;
+                failures.Add($"clipping seed {seed}, sample {sample}: expected {expected}, got {actual}");
+            }
+            catch (Exception e)
+            {
+                failures.Add($"clipping seed {seed}, sample {sample}: {e}");
+            }
+            return;
+        }
+        Console.WriteLine($"clipping: {samples} randomized intersections passed (seed {seed})");
+    }
+
     static int Main(string[] args)
     {
         if (args.Length >= 2 && args[0] == "--bench") return Bench.Run(args[1], args.Length > 2 ? args[2] : null);
@@ -413,6 +514,7 @@ static class GoldenTests
         if (!string.IsNullOrEmpty(extra)) files.AddRange(Directory.GetFiles(extra, "*.golden.json"));
         var failures = new List<string>();
         CheckMaskPieces(failures);
+        CheckRandomClipping(failures);
         int machines = 0;
         foreach (var file in files)
         {
