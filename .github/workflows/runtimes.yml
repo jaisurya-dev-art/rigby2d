@@ -72,6 +72,12 @@ jobs:
         run: |
           dotnet build runtimes/csharp/Rigby2D.Core -c Release
           dotnet pack runtimes/csharp/Rigby2D.Core -c Release --no-build -o "$RUNNER_TEMP/nuget"
+      - name: C# FNA runtime
+        # FNA is not on NuGet: build against a fixed release tag. The tests need no graphics device.
+        run: |
+          git clone --depth 1 --recursive --shallow-submodules --branch 26.12 https://github.com/FNA-XNA/FNA.git "$RUNNER_TEMP/FNA"
+          dotnet build runtimes/fna/Rigby2D.FNA.Demo -c Release -p:FnaPath="$RUNNER_TEMP/FNA"
+          dotnet run -c Release --project runtimes/fna/Rigby2D.FNA.Tests -p:FnaPath="$RUNNER_TEMP/FNA"
 
   # The Godot node through its own API: the RigbySkeleton2D tests (playback, events, scenes and a
   # state machine replaying machine.golden.json), in a headless Godot 4.3, then the same through the

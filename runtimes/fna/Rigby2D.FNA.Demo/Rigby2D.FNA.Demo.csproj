@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!--
+  A small FNA player for Rigby2D exports. Without arguments it plays Rigbytron from
+  branding/rigbytron/export. FNA's native libraries (fnalibs) are copied next to the program from
+  FnaLibsPath, for example -p:FnaLibsPath=C:\fnalibs\x64 (see README.md).
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rigby2D.FNA/Rigby2D.FNA.csproj" />
+    <ProjectReference Include="$(FnaDir)FNA.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(FnaLibsPath)' != ''">
+    <None Include="$([MSBuild]::EnsureTrailingSlash('$(FnaLibsPath)'))*.dll;$([MSBuild]::EnsureTrailingSlash('$(FnaLibsPath)'))*.so*;$([MSBuild]::EnsureTrailingSlash('$(FnaLibsPath)'))*.dylib"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

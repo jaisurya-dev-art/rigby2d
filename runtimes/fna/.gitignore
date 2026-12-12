@@ -1,0 +1,4 @@
+bin/
+obj/
+# A local FNA checkout (see README.md); never committed.
+/FNA/
