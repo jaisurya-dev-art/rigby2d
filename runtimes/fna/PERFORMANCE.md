@@ -1,4 +1,4 @@
-﻿# Performance and validation
+# Performance and validation
 
 This document describes the FNA runtime's performance model, measured results and ways
 to reproduce them. It describes a development snapshot, not a production performance
@@ -186,16 +186,71 @@ all graphics paths.
 
 ## Remaining validation
 
-- Interactive visual inspection, input controls, resizing and extended playback.
-- Re-run the suite after integrating the contribution with the current upstream core.
+- Physical keyboard / manual visual inspection and window dragging remain to be checked; see the scripted input and resize validation below.
+- Full cross-platform CI after integration; local C# and FNA suites were re-run (see below).
 - Additional graphics profiles, devices, drivers and operating systems; Linux, macOS,
   OpenGL and Metal have not been verified by this demo campaign.
 - Device-reset recovery for persistent buffers remains application-managed.
 - The normal FNA loader premultiplies straight atlas pages. A cold-start D3D11 case with
   externally supplied straight-alpha textures has been identified separately; use
-  premultiplied atlas pages for the recommended path until that issue has been reviewed.
-- Scene parallax allocation reduction and other core-level changes require separate
+  premultiplied atlas pages for broad compatibility. The consolidated shader fix is validated on the sampled Windows drivers below.
+- Scene parallax allocation reduction and other core-level changes received separate
   correctness and performance review. No automatic optimization or approximate solver
   is introduced by this scene adapter.
 
 Update this document with actual results when any of those gates are completed.
+
+
+## Consolidated optional CPU plans and straight-alpha fix
+
+Local Windows / .NET 8 / RTX 2060 validation. CPU timings below cover pose
+evaluation and MeshBuilder.Build for 100 independent staggered instances.
+Single mode uses Reset/Apply/UpdateWorld/Build; mixed mode exercises track
+transitions, partial alpha, additive layers and geometry. Both variants use
+the original compiled bone plan; the second adds a setup snapshot and exact
+Bezier sharing. 180 warmup frames, 120 measured frames, three paired passes,
+order alternated every frame; tiered compilation disabled. Values are median
+per-pass times and median paired percent changes (not the ratio of independent
+medians).
+
+| Public export | Mode | Original compiled ms | Both options ms | Paired total delta |
+|---|---|---:|---:|---:|
+| Rigbytron / release | single | 0.2732 | 0.2541 | -6.98% |
+| Rigbytron / release | mixed | 0.7649 | 0.6386 | -14.53% |
+| NILA / idle | single | 3.1604 | 3.2445 | -0.09% |
+| NILA / idle | mixed | 4.7664 | 4.5400 | -4.75% |
+| Mammoth / walk_reference | single | 5.0053 | 5.0304 | -0.16% |
+| Mammoth / walk_reference | mixed | 9.4760 | 9.3917 | -0.88% |
+
+All paired final geometry fingerprints matched. These are supplementary
+checks, not a substitute for exact differential tests. Single playback
+allocated zero bytes per measured frame; mixed scheduling and event handling
+allocated equally in each pair (Rigbytron 4806.3, NILA 4466.3, Mammoth 4726.3
+bytes/frame for all 100 characters). Separate plan-retention probes (100 poses)
+measured approximately +2.6/+12.7/+7.4 KB shared for both options combined;
+additional per-pose retention ~184/313/0 bytes respectively. Capture costs
+vary, particularly with cold JIT. Mammoth had zero shareable Bezier groups;
+do not enable by default. Near-zero results are noise-level. Cross-process
+comparisons showed substantial variance, so no universal speedup is claimed.
+
+Cinematic scene (two actors, 1280x720, 180 warmup frames, two seconds per
+run): core allocation dropped from 264 to 0 B/frame on both drivers.
+D3D11 core/mesh/submit us per frame: 25.499/43.547/36.651 before,
+27.541/50.718/39.397 after. Vulkan 33.926/55.090/77.960 before,
+39.077/63.311/94.588 after. These short sequential runs are noisy; the CPU
+phase timings did not establish a speedup. Draw counts remained 3-4, max
+1058 vertices. Use --demo scene --bench 2 --driver D3D11 (or Vulkan) to sample.
+
+Cold straight-alpha: after the vertex-stage uniform fix, 865 checks per
+backend on the consolidated binary passed, and the isolated shader candidate
+matched 180 previously correctly rendered RGBA targets exactly (13,824,000
+pixels). Additive alpha contract unchanged.
+
+Consolidated release core/FNA/demo builds and core package succeeded.
+851300 compiled differential checks (including 425423 additional combined
+checks), 268 mutable checks, parallax duplicate ordering/child transforms and
+1000 zero-allocation frames, 141105 FNA checks. Seven golden files passed
+with both options disabled and enabled in a separate test harness. VB.NET
+Option Strict On passed. See the [demo validation notes](Rigby2D.FNA.Demo/README.md#validation-on-windows).
+Physical keyboard/manual resize inspection, Unity Editor/IL2CPP, full CI,
+additional drivers/OS remain outside verified scope.

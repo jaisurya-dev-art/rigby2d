@@ -224,3 +224,16 @@ See also [TRADEMARKS.md](../../../TRADEMARKS.md).
 The examples reference existing exports under branding/ and runtimes/godot/demo/scene/.
 They do not grant any additional right to redistribute that artwork or use it in a shipped
 product. NILA / Rigbytron (c) Rigby2D, from the Rigby2D demo projects.
+
+
+## Validation on Windows
+
+Action, gallery and cinematic scene examples ran on an RTX 2060 with D3D11
+and SDL_GPU Vulkan. Deterministic screenshots at 45, 60 and 180 frames
+matched across both drivers (640x360). The cinematic scene also completed
+720 frames at 1280x720, including looping, with matching captures. A separate
+scripted test harness exercised the actual update handlers (selection, clip
+switch, attack/queued return and event, mirroring, movement, pause/resume,
+reset/restart) and real backbuffer changes 640x360 -> 800x600 -> 1280x720
+on each driver. This is a scripted handler test, not a physical keyboard
+or manual window-drag test. No other OS or graphics backend is implied.

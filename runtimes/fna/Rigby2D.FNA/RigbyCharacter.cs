@@ -43,6 +43,8 @@ namespace Rigby2D.Fna
             // The pose shares the plan but owns its independent evaluation state.
             var plan = skeleton.CompiledBones;
             if (plan != null) Pose.SetCompiledBones(plan);
+            var setup = skeleton.CompiledSetup;
+            if (setup != null) Pose.SetCompiledSetup(setup);
         }
 
         /// <summary>

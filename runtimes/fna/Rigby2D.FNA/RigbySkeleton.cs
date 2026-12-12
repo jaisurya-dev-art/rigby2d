@@ -59,6 +59,21 @@ namespace Rigby2D.Fna
         /// </summary>
         public void ClearCompiledBoneAnimations() => CompiledBones = null;
 
+        /// <summary>Capture bone timelines, optionally sharing exact Bezier inversions.
+        /// Opt in only for assets that benefit; the parameterless overload remains unchanged.</summary>
+        public CompiledBoneAnimations CompileBoneAnimations(bool compileBezier)
+            => CompiledBones = new CompiledBoneAnimations(Data, compileBezier);
+
+        /// <summary>Optional shared reset snapshot for future characters.</summary>
+        public CompiledSetupPose CompiledSetup { get; private set; }
+
+        /// <summary>Capture stable setup values independently of bone timelines.
+        /// Existing characters retain their snapshots. Recapture after setup edits.</summary>
+        public CompiledSetupPose CompileSetupPose() => CompiledSetup = new CompiledSetupPose(Data);
+
+        /// <summary>Future characters use live setup values. Existing poses must detach explicitly.</summary>
+        public void ClearCompiledSetupPose() => CompiledSetup = null;
+
         /// <summary>
         /// Wraps loaded data. pages must follow atlas.Pages; when ownsPages is true, Dispose disposes
         /// them too (pass false for textures that are shared with something else).

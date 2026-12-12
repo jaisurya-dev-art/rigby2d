@@ -443,3 +443,34 @@ vertex words and triangle order, lifecycle and steady-state allocations without 
 Before contributing, see [CONTRIBUTING.md](../../CONTRIBUTING.md) and run the applicable
 runtime and repository checks. The measured results describe this development snapshot,
 not an upstream release or a completed cross-platform certification.
+
+
+## Optional setup snapshots and exact Bezier sharing
+
+For stable loaded assets:
+
+```csharp
+skeleton.CompileBoneAnimations(true); // optional exact Bezier sharing
+skeleton.CompileSetupPose();          // optional shared reset snapshot
+var character = new RigbyCharacter(skeleton);
+```
+
+```vbnet
+skeleton.CompileBoneAnimations(True)
+skeleton.CompileSetupPose()
+Dim character As New RigbyCharacter(skeleton)
+```
+
+Neither option is automatic. New characters inherit asset defaults; existing
+characters retain their plan references. Use ClearCompiledBoneAnimations()
+and ClearCompiledSetupPose() for future characters, and
+character.Pose.SetCompiledBones(null) / SetCompiledSetup(null) (Nothing in
+VB.NET) to detach existing ones. Recapture after edits, outside updates.
+See the [core capture contract](../csharp/README.md#optional-setup-snapshots-and-exact-bezier-sharing).
+Bezier sharing trades loading cost and memory for CPU time; profile each
+asset. The scene adapter does not implicitly opt in.
+
+Straight-alpha pages: the embedded effect forwards the alpha-mode value
+from the vertex stage to the pixel stage, including the first draw. Cold
+checks on Windows D3D11 and Vulkan cover externally supplied straight and
+premultiplied textures; additive blend semantics are unchanged.

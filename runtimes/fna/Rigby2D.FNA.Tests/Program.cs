@@ -80,11 +80,15 @@ static class Program
         using var asset = new RigbySkeleton(skeleton.Data, skeleton.Atlas, skeleton.Pages, false);
         var live = Posed(asset, 0);
         Check(live.Pose.CompiledBones == null && asset.CompiledBones == null, "compiled mode is opt-in");
-        var plan = asset.CompileBoneAnimations();
+        var plan = asset.CompileBoneAnimations(true);
+        var setup = asset.CompileSetupPose();
         var a = Posed(asset, 0);
         var b = Posed(asset, .35);
         Check(ReferenceEquals(a.Pose.CompiledBones, plan) && ReferenceEquals(b.Pose.CompiledBones, plan), "characters share one captured plan");
         Check(live.Pose.CompiledBones == null, "compilation does not change existing characters");
+        Check(ReferenceEquals(a.Pose.CompiledSetup, setup) && ReferenceEquals(b.Pose.CompiledSetup, setup),
+            "characters share one setup snapshot");
+        Check(live.Pose.CompiledSetup == null, "existing live setup remains live");
         for (int frame = 0; frame < 180; frame++)
         {
             live.Update(1.0 / 60);
@@ -120,6 +124,11 @@ static class Program
         Check(ReferenceEquals(a.Pose.CompiledBones, next), "clear does not alter existing poses");
         a.Pose.SetCompiledBones(null);
         Check(a.Pose.CompiledBones == null, "detach restores live evaluation");
+        asset.ClearCompiledSetupPose();
+        Check(new RigbyCharacter(asset).Pose.CompiledSetup == null, "future character uses live setup");
+        Check(ReferenceEquals(a.Pose.CompiledSetup, setup), "existing character retains setup snapshot");
+        a.Pose.SetCompiledSetup(null);
+        Check(a.Pose.CompiledSetup == null, "explicit setup detach");
     }
 
     static void Run(string name, Action test)
