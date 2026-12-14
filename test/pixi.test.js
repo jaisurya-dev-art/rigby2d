@@ -213,9 +213,15 @@ test('skeleton and atlas load through PixiJS Assets (aliases, bundles) and getRi
   const atlas = read('rigbytron/export/rigbytron.atlas');
   const previous = PIXI.DOMAdapter.get();
   PIXI.DOMAdapter.set({ ...previous, getBaseUrl: () => 'http://localhost/', fetch: async (url) => new Response(String(url).endsWith('.atlas') ? atlas : json) });
-  const load = PIXI.Assets.load.bind(PIXI.Assets);
-  // Page images: no network here, so give back a texture for them.
-  PIXI.Assets.load = (input) => (input && typeof input === 'object' && 'src' in input ? Promise.resolve(PIXI.Texture.WHITE) : load(input));
+  const pageUrl = 'http://localhost/assets/rigbytron.png';
+  // Substitute image decoding while keeping PixiJS's real load, cache and unload flow.
+  const pageLoader = {
+    extension: { type: PIXI.ExtensionType.LoadParser, priority: PIXI.LoaderParserPriority.High + 1, name: 'test-atlas-page' },
+    name: 'test-atlas-page',
+    test: (url) => url === pageUrl,
+    load: async () => PIXI.Texture.WHITE,
+  };
+  PIXI.extensions.add(pageLoader);
   try {
     await PIXI.Assets.init({ skipDetections: true });
     PIXI.Assets.addBundle('bot', [
@@ -229,12 +235,15 @@ test('skeleton and atlas load through PixiJS Assets (aliases, bundles) and getRi
     assert.equal(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'shared per pair');
     assert.ok(new RigbySkeleton(data, { autoUpdate: false }));
     assert.equal(await rigby.loadRigby('bot-skeleton', 'bot-atlas'), data, 'loadRigby gives the same data');
+    assert.equal(PIXI.Cache.get(pageUrl), PIXI.Texture.WHITE, 'atlas page is cached');
     await PIXI.Assets.unloadBundle('bot');
+    assert.equal(PIXI.Cache.has(pageUrl), false, 'unloading removes the atlas page from the cache');
     assert.throws(() => rigby.getRigby('bot-skeleton', 'bot-atlas'), /not loaded/, 'unloading drops the data');
     await PIXI.Assets.loadBundle('bot');
     assert.notEqual(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'reloading gives fresh data');
+    await PIXI.Assets.unloadBundle('bot');
   } finally {
-    PIXI.Assets.load = load;
+    PIXI.extensions.remove(pageLoader);
     PIXI.DOMAdapter.set(previous);
   }
 });

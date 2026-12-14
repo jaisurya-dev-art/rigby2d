@@ -142,6 +142,22 @@ hero.play('run', true, 0.2);                         // crossfade over 0.2 s
 hero.attachToBone('hand_r', sword);                  // any display object follows a bone
 ```
 
+If you preload assets with PixiJS bundles, initialize the runtime before loading the bundle.
+Then pass the loaded aliases to `getRigby`:
+
+```js
+const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
+
+PIXI.Assets.addBundle('scene', [
+  { alias: 'hero-skeleton', src: 'assets/hero.skel' },
+  { alias: 'hero-atlas', src: 'assets/hero.atlas', parser: 'rigby-atlas' },
+]);
+await PIXI.Assets.loadBundle('scene');
+
+const hero = new RigbySkeleton(getRigby('hero-skeleton', 'hero-atlas'), { animation: 'idle' });
+app.stage.addChild(hero);
+```
+
 The runtime is typed (`RigbySkeleton`, `RigbyData`, `TrackEntry`, `SkeletonEvent` and more) and also
 builds as the npm package `@rigby2d/pixi-js` (`npm install pixi.js @rigby2d/pixi-js`; `pixi.js` is a
 peer dependency). See the

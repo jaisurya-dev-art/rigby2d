@@ -189,7 +189,7 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
   }
 
   /** What `Assets.load` gives for a `.atlas`: its text and the loaded page textures. */
-  type AtlasAsset = { text: string; pages: Map<string, Texture> };
+  type AtlasAsset = { text: string; pages: Map<string, Texture>; pageUrls: Set<string> };
   const isAtlasAsset = (v: unknown): v is AtlasAsset => !!v && typeof v === 'object' && 'text' in v && 'pages' in v;
   const urlPath = (url: string): string => url.split(/[?#]/)[0].toLowerCase();
   const fetchOk = async (url: string): Promise<Response> => {
@@ -224,19 +224,25 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
           const text = await (await fetchOk(url)).text();
           const base = new URL(folderOf(url) || './', globalThis.location?.href ?? 'http://localhost/');
           const pages = new Map<string, Texture>();
+          const pageUrls = new Set<string>();
           await Promise.all(
             parseAtlas(text).pages.map(async (page) => {
               const nearest = (page.filter?.[1] ?? page.filter?.[0] ?? 'Linear').toLowerCase().startsWith('nearest');
+              const src = new URL(page.name, base).href;
+              pageUrls.add(src);
               pages.set(
                 page.name,
                 await Assets.load<Texture>({
-                  src: new URL(page.name, base).href,
+                  src,
                   data: { alphaMode: page.pma ? 'premultiplied-alpha' : 'premultiply-alpha-on-upload', scaleMode: nearest ? 'nearest' : 'linear' },
                 }),
               );
             }),
           );
-          return { text, pages };
+          return { text, pages, pageUrls };
+        },
+        unload: async ({ pageUrls }: AtlasAsset) => {
+          await Assets.unload([...pageUrls]);
         },
       } as never,
     );
