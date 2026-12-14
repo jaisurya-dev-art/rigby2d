@@ -109,8 +109,8 @@ impl RenderOutput {
             let att = pose.slot_attachment(sk, i);
             if let Some(att) = att {
                 match &att.kind {
-                    AttachmentKind::Clipping { end, .. } => {
-                        clipper = Some(Clipper::new(&pose.world_vertices(sk, i, att)));
+                    AttachmentKind::Clipping { end, inverse, .. } => {
+                        clipper = Some(Clipper::new(&pose.world_vertices(sk, i, att), *inverse));
                         clip_end = if *end == Some(i) { None } else { *end }; // ending at its own slot: to the end
                     }
                     AttachmentKind::Region { .. } | AttachmentKind::Mesh { .. } | AttachmentKind::LinkedMesh { .. } => {

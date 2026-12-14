@@ -26,6 +26,52 @@ static int failures = 0;
         }                                     \
     } while (0)
 
+/// Area of a clipped triangle; checks that UVs follow positions (u = x / 100, v = y / 100).
+static double clipped_area(const Clipper& c, const std::vector<double>& p) {
+    std::vector<double> uv(6), op, ouv;
+    std::vector<uint32_t> ot;
+    for (int i = 0; i < 6; i++) uv[(size_t)i] = p[(size_t)i] / 100.0;
+    const uint32_t tri[3] = {0, 1, 2};
+    c.clip(p, uv, tri, 3, op, ouv, ot);
+    for (size_t i = 0; i < op.size(); i++) CHECK(std::fabs(ouv[i] - op[i] / 100.0) < 1e-9, "clipped UV");
+    double area = 0;
+    for (size_t k = 0; k + 2 < ot.size(); k += 3) {
+        const double* a = &op[2 * ot[k]];
+        const double* b = &op[2 * ot[k + 1]];
+        const double* d = &op[2 * ot[k + 2]];
+        area += std::fabs((b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1])) / 2;
+    }
+    return area;
+}
+
+/// An inverse mask keeps exactly what a normal mask cuts away, for random masks and triangles.
+static void check_inverse_clipping() {
+    uint64_t seed = 7;
+    auto rand01 = [&seed]() {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return (double)seed / 2147483648.0;
+    };
+    for (int run = 0; run < 300; run++) {
+        double cx = rand01() * 40, cy = rand01() * 40;
+        int n = 3 + (int)(rand01() * 9);
+        bool dent = rand01() < 0.5;
+        std::vector<double> mask;
+        for (int i = 0; i < n; i++) {
+            double a = (double)i / n * 2 * 3.14159265358979323846;
+            double r = 20 + rand01() * 30 * (dent && i % 2 ? 0.3 : 1);
+            mask.push_back(cx + std::cos(a) * r);
+            mask.push_back(cy + std::sin(a) * r);
+        }
+        std::vector<double> p(6);
+        for (int i = 0; i < 6; i++) p[(size_t)i] = rand01() * 80 - 20;
+        double whole = std::fabs((p[2] - p[0]) * (p[5] - p[1]) - (p[4] - p[0]) * (p[3] - p[1])) / 2;
+        double inside = clipped_area(Clipper(mask), p), outside = clipped_area(Clipper(mask, true), p);
+        CHECK(std::fabs(inside + outside - whole) <= 1e-6 * std::fmax(1.0, whole), "inverse clipping, run %d: %g + %g != %g", run, inside, outside, whole);
+    }
+    std::vector<double> square = {20, 20, 40, 20, 40, 40, 20, 40}, tri = {0, 0, 100, 0, 0, 100};
+    CHECK(std::fabs(clipped_area(Clipper(square, true), tri) - 4600) < 1e-6, "inverse clipping: square hole");
+}
+
 static std::vector<uint8_t> read_file(const std::string& p) {
     std::ifstream f(p, std::ios::binary);
     return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
@@ -83,6 +129,7 @@ int main(int argc, char** argv) {
         vertices += v.size();
     }
     std::printf("%zu batches, %zu vertices\n", out.count(), vertices);
+    check_inverse_clipping();
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return 1;

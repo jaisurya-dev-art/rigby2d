@@ -363,7 +363,16 @@ bool read_physics(Reader& r, const std::string& name, const std::vector<Json>& b
         if (flags & bits[i]) {
             double v;
             TRY(r.real(v));
-            c.set(keys[i], num(v));
+            // scaleX also carries the scaleY mode (4.3): below -2 volume, below 0 uniform.
+            if (i == 3 && v < -2.0) {
+                c.set("scaleX", num(-2.0 - v));
+                c.set("scaleY", str("volume"));
+            } else if (i == 3 && v < 0.0) {
+                c.set("scaleX", num(-1.0 - v));
+                c.set("scaleY", str("uniform"));
+            } else {
+                c.set(keys[i], num(v));
+            }
         }
     }
     if (flags & 0x40) {
@@ -543,7 +552,9 @@ bool read_attachment(Reader& r, uint8_t flags, const std::string& key, bool none
     unsigned kind = flags & 0x07;
     a = Json::object();
     if (kind == 1 || kind == 6) {
-        if ((flags & ~0x10) != kind) return r.unsupported(fmt_flags("Attachment options", flags, key));
+        // Clipping options (4.3): 0x20 convex, 0x40 inverse.
+        unsigned options = kind == 6 ? 0x10 | 0x20 | 0x40 : 0x10;
+        if ((flags & ~options) != kind) return r.unsupported(fmt_flags("Attachment options", flags, key));
         const char* t = kind == 6 ? "clipping" : "boundingbox";
         a.set("type", str(t));
         if (kind == 6) {
@@ -552,6 +563,8 @@ bool read_attachment(Reader& r, uint8_t flags, const std::string& key, bool none
             std::string end;
             TRY(r.slot_name(i, end));
             a.set("end", str(end));
+            if (flags & 0x40) a.set("inverse", Json::boolean(true));
+            if (flags & 0x20) a.set("convex", Json::boolean(true));
         }
         size_t count;
         TRY(read_vertices(r, a, (flags & 0x10) != 0, count));
@@ -852,7 +865,7 @@ bool constraint_name(Reader& r, const std::vector<Json>& constraints, uint32_t i
 }
 
 bool read_animation(Reader& r, const std::vector<Json>& bones, const std::vector<Json>& slots, const std::vector<Json>& constraints, const std::vector<Json>& skins,
-                    const Json& events, const std::vector<std::string>& event_names, Json& anim) {
+                    const Json& events, const std::vector<std::string>& event_names, bool nonessential, Json& anim) {
     anim = Json::object();
     uint32_t total;
     TRY(r.varint(total));  // total timeline count
@@ -1058,7 +1071,8 @@ bool read_animation(Reader& r, const std::vector<Json>& bones, const std::vector
         for (uint32_t t = 0; t < tn; t++) {
             uint8_t code;
             TRY(r.byte(code));
-            if (code != 5) {
+            const char* kind = code == 0 ? "inertia" : code == 1 ? "strength" : code == 2 ? "damping" : code == 4 ? "mass" : code == 5 ? "wind" : code == 6 ? "gravity" : code == 7 ? "mix" : nullptr;
+            if (!kind) {
                 char buf[48];
                 snprintf(buf, sizeof buf, "Physics key type %u", code);
                 return r.unsupported(buf);
@@ -1069,7 +1083,7 @@ bool read_animation(Reader& r, const std::vector<Json>& bones, const std::vector
             double def = 0.0;
             Json keys;
             TRY(read_curve_keys(r, frames, one_value, &def, keys));
-            entry.set("wind", keys);
+            entry.set(kind, keys);
         }
         physics.set(name, entry);
     }
@@ -1284,8 +1298,11 @@ bool read_animation(Reader& r, const std::vector<Json>& bones, const std::vector
         ev.arr.push_back(key);
     }
     if (!ev.arr.empty()) anim.set("events", ev);
-    std::string color;
-    TRY(r.color(color));
+    // The animation's colour is editor data: only in files exported with nonessential data.
+    if (nonessential) {
+        std::string color;
+        TRY(r.color(color));
+    }
     return true;
 }
 
@@ -2129,7 +2146,7 @@ bool read_skeleton_binary(const uint8_t* bytes, size_t size, Json& out, std::str
         CHECK(r.string(name_opt));
         std::string name = name_opt.value_or("");
         Json anim;
-        CHECK(read_animation(r, bones, slots, constraints, skins, events, event_names, anim));
+        CHECK(read_animation(r, bones, slots, constraints, skins, events, event_names, nonessential, anim));
         animations.set(name, anim);
         animation_names.push_back(name);
     }

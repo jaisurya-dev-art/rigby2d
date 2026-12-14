@@ -2703,4 +2703,6 @@ export default {
   "When the art is pixel art, the pixel grid is turned on and textures stay sharp.": "Se la grafica è pixel art, la griglia dei pixel si attiva e le texture restano nitide.",
   "Import options…": "Opzioni di importazione…",
   "How PSDs and other art come in: clipped and hidden layers, groups, pixel art": "Come entrano i PSD e altre grafiche: livelli ritagliati e nascosti, gruppi, pixel art",
+  "Inverse": "Inverso",
+  "Shows only what lies outside the mask, cutting a hole in the art it clips": "Mostra solo ciò che sta fuori dalla maschera, ritagliando un foro nella grafica",
 };

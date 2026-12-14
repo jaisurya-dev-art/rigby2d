@@ -106,7 +106,7 @@ class Attachment(object):
         "offset", "width", "height",
         "uvs", "triangles", "hull", "vertices",
         "parent", "skin", "deform",
-        "closed", "constant_speed", "lengths", "end",
+        "closed", "constant_speed", "lengths", "end", "inverse",
     )
 
     def __init__(self, name, image, color, kind):
@@ -129,6 +129,7 @@ class Attachment(object):
         self.constant_speed = True
         self.lengths = None
         self.end = None
+        self.inverse = False  # clipping (4.3): keep what is outside the polygon
 
     def deform_len(self):
         v = self.vertices

@@ -1003,6 +1003,11 @@ namespace Rigby2D
                     double f = (MathUtil.Hypot(toX, toY) / len - 1.0) * p.ScaleX * mix + 1.0;
                     output.A *= f;
                     output.B *= f;
+                    // Volume: the reciprocal of the stretch, eased into a line below 0.7 so a squash stays finite.
+                    double v = Math.Abs(f);
+                    double k = p.ScaleY == ScaleYMode.Uniform ? f : p.ScaleY == ScaleYMode.Volume ? (v >= 0.7 ? 1.0 / v : 4.0 - 3.67347 * v) : 1.0;
+                    output.C *= k;
+                    output.D *= k;
                 }
             }
             desired.Clear();

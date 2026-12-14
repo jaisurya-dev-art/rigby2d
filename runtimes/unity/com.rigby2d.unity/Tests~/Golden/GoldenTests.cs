@@ -486,7 +486,7 @@ static class GoldenTests
         double U(double x, double y) => 0.5 + 0.2 * x - 0.05 * y;
         double V(double x, double y) => 0.5 + 0.05 * x + 0.2 * y;
 
-        (double area, double momentX, double momentY) Clip(List<double> polygon, List<double> mesh, int[] triangles)
+        (double area, double momentX, double momentY) Clip(List<double> polygon, List<double> mesh, int[] triangles, bool inverse = false)
         {
             uv.Clear();
             for (int i = 0; i < mesh.Count; i += 2)
@@ -497,7 +497,7 @@ static class GoldenTests
             positions.Clear();
             uvs.Clear();
             indices.Clear();
-            clipper.SetPolygon(polygon);
+            clipper.SetPolygon(polygon, inverse);
             clipper.Clip(mesh, uv, triangles, triangles.Length, positions, uvs, indices);
             if (positions.Count % 2 != 0 || uvs.Count != positions.Count || indices.Count % 3 != 0)
                 throw new InvalidOperationException("incomplete clipping output");
@@ -550,6 +550,17 @@ static class GoldenTests
             try
             {
                 var actual = Clip(mask, triangle, tri);
+                // An inverse mask keeps exactly the rest of the triangle.
+                var outside = Clip(mask, triangle, tri, true);
+                double whole = Math.Abs((triangle[2] - triangle[0]) * (triangle[5] - triangle[1]) - (triangle[4] - triangle[0]) * (triangle[3] - triangle[1])) * 0.5;
+                double wholeX = whole * (triangle[0] + triangle[2] + triangle[4]) / 3, wholeY = whole * (triangle[1] + triangle[3] + triangle[5]) / 3;
+                if (!(Math.Abs(actual.area + outside.area - whole) <= tolerance &&
+                      Math.Abs(actual.momentX + outside.momentX - wholeX) <= tolerance &&
+                      Math.Abs(actual.momentY + outside.momentY - wholeY) <= tolerance))
+                {
+                    failures.Add($"inverse clipping seed {seed}, sample {sample}: {actual} + {outside} != {(whole, wholeX, wholeY)}");
+                    return;
+                }
                 // Reverse the intersection. Radial masks form a fan about the origin,
                 // and a single triangle as the clip polygon has no pieces to merge.
                 mask.Add(0);
@@ -566,7 +577,7 @@ static class GoldenTests
             }
             return;
         }
-        Console.WriteLine($"clipping: {samples} randomized intersections passed (seed {seed})");
+        Console.WriteLine($"clipping: {samples} randomized intersections and inverse masks passed (seed {seed})");
     }
 
     static int Main(string[] args)

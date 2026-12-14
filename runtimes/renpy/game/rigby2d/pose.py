@@ -829,6 +829,15 @@ class Pose(object):
                 f = (_hypot(to[0], to[1]) / length - 1.0) * p["scale_x"] * mix + 1.0
                 oa *= f
                 ob *= f
+                if p["scale_y"] == "uniform":
+                    oc *= f
+                    od *= f
+                elif p["scale_y"] == "volume":
+                    # The reciprocal of the stretch, eased into a line below 0.7 so a squash stays finite.
+                    v = abs(f)
+                    k = 1.0 / v if v >= 0.7 else 4.0 - 3.67347 * v
+                    oc *= k
+                    od *= k
         return _WORLD, [(p["bone"], (oa, ob, oc, od, otx, oty))]
 
     # ---- slider ----------------------------------------------------------------------------------------------

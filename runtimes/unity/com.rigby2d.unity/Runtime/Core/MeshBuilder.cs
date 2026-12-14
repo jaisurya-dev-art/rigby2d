@@ -155,7 +155,7 @@ namespace Rigby2D
                                 !pose.Deform.ContainsKey(SkeletonPose.DeformKey(i, att.Name));
                             scratchP.Select(rigid ? vertices.Plain : null);
                             pose.WorldVertices(i, att, scratchP);
-                            clipper.SetPolygon(scratchP);
+                            clipper.SetPolygon(scratchP, att.Inverse);
                             clipping = true;
                             clipEnd = att.End == i ? -1 : att.End; // ending at its own slot: to the end
                             break;

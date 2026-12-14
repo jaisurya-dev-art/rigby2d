@@ -247,6 +247,7 @@ bool read_attachment(SkeletonData& sk, const Ctx& ctx, const std::string& key, c
             att.lengths = nums(a.get("lengths"));
         } else {
             att.kind = AttClipping;
+            att.inverse = a.truthy("inverse");
             if (!a.get("end").is_null()) {
                 size_t end;
                 if (!ctx.slot(a.get("end"), end)) return false;
@@ -437,6 +438,8 @@ void compile_constraints(SkeletonData& sk, const Json& obj, const Ctx& ctx, cons
             p.y = d.num("y", 0.0);
             p.rotate = d.num("rotate", 0.0);
             p.scale_x = d.num("scaleX", 0.0);
+            std::string scale_y = d.str_or("scaleY", "none");
+            p.scale_y = scale_y == "uniform" ? ScaleYUniform : scale_y == "volume" ? ScaleYVolume : ScaleYNone;
             p.shear_x = d.num("shearX", 0.0);
             p.limit = d.num("limit", 5000.0);
             p.fps = d.num("fps", 60.0);

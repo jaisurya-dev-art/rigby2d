@@ -411,6 +411,7 @@ def read_attachment(ctx, key, a):
             att.lengths = nums(_get(a, "lengths"))
         elif kind == "clipping":
             att.end = None if _get(a, "end") is None else ctx.slot(_get(a, "end"))
+            att.inverse = truthy(a, "inverse")
     else:
         raise LoadError("unknown attachment type '%s' ('%s')" % (kind, key))
     seq = _get(a, "sequence")
@@ -480,7 +481,9 @@ def compile_constraints(sk, obj, ctx, animation_names):
                 continue
             data = {
                 "bone": bone, "x": num(d, "x", 0.0), "y": num(d, "y", 0.0), "rotate": num(d, "rotate", 0.0),
-                "scale_x": num(d, "scaleX", 0.0), "shear_x": num(d, "shearX", 0.0), "limit": num(d, "limit", 5000.0),
+                "scale_x": num(d, "scaleX", 0.0), "shear_x": num(d, "shearX", 0.0),
+                # What the Y axis does when scaleX stretches the X axis (4.3): none, uniform or volume.
+                "scale_y": _get(d, "scaleY") if _get(d, "scaleY") in ("uniform", "volume") else "none", "limit": num(d, "limit", 5000.0),
                 "fps": num(d, "fps", 60.0), "globals": [truthy(d, k + "Global") for k in M.PHYSICS_VALUES],
                 "setup": [num(d, "inertia", 0.5), num(d, "strength", 100.0), num(d, "damping", 0.85), num(d, "mass", 1.0),
                           num(d, "wind", 0.0), num(d, "gravity", 0.0), num(d, "mix", 1.0)],

@@ -151,7 +151,7 @@ Use **Edit shape** to adjust the points.
 | **Mesh** | An image with vertices that can bend, bound to one or more bones with weights. | **Convert to mesh** on an image. See [Meshes](meshes.md). |
 | **Linked mesh** | Another image sharing a mesh's shape and weights (and optionally its deform keys). | **Linked mesh with image…** on a mesh. |
 | **Bounding box** | A polygon for hit testing in games. | **Add shape… ▸ Bounding box** |
-| **Clipping** | A polygon that masks the slots drawn after it, up to **Clip until**. | **Add shape… ▸ Clipping** |
+| **Clipping** | A polygon that masks the slots drawn after it, up to **Clip until**. Option: *Inverse* shows only what lies outside the polygon, cutting a hole instead. | **Add shape… ▸ Clipping** |
 | **Path** | A curve other bones can follow with a [path constraint](constraints.md#path). Options: *Closed*, *Constant speed*. | **Add shape… ▸ Path** |
 | **Point** | A position and rotation, for spawning effects or attaching items in a game. | **Add shape… ▸ Point** |
 

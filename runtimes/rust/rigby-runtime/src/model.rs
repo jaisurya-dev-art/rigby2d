@@ -117,7 +117,8 @@ pub enum AttachmentKind {
     LinkedMesh { parent: NameId, skin: Option<String>, deform: bool, width: f64, height: f64 },
     BoundingBox { vertices: Vertices },
     Path { vertices: Vertices, closed: bool, constant_speed: bool, lengths: Vec<f64> },
-    Clipping { vertices: Vertices, end: Option<usize> },
+    /// `inverse` (4.3): keep what is outside the polygon.
+    Clipping { vertices: Vertices, end: Option<usize>, inverse: bool },
     Point { offset: Transform },
 }
 
@@ -243,12 +244,24 @@ pub struct PhysicsData {
     pub y: f64,
     pub rotate: f64,
     pub scale_x: f64,
+    /// What the Y axis does when scaleX stretches the X axis (4.3).
+    pub scale_y: ScaleYMode,
     pub shear_x: f64,
     pub limit: f64,
     pub fps: f64,
     pub globals: [bool; 7],
     /// inertia, strength, damping, mass, wind, gravity, mix.
     pub setup: [f64; 7],
+}
+
+/// A physics constraint's Y axis when scaleX stretches the X axis: unchanged, scaled the same, or
+/// scaled to keep the area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ScaleYMode {
+    #[default]
+    None,
+    Uniform,
+    Volume,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -407,7 +407,7 @@ fn read_attachment(sk: &mut SkeletonData, ctx: &Ctx, key: &str, a: &Json) -> Res
                     constant_speed: a.flag("constantSpeed", true),
                     lengths: nums(a.get("lengths")),
                 },
-                _ => AttachmentKind::Clipping { vertices, end: if a.get("end").is_null() { None } else { Some(ctx.slot(a.get("end"))?) } },
+                _ => AttachmentKind::Clipping { vertices, end: if a.get("end").is_null() { None } else { Some(ctx.slot(a.get("end"))?) }, inverse: a.truthy("inverse") },
             }
         }
         other => return err(format!("unknown attachment type '{other}' ('{key}')")),
@@ -507,6 +507,11 @@ fn compile_constraints(sk: &mut SkeletonData, obj: &Json, ctx: &Ctx, animation_n
                         y: d.num("y", 0.0),
                         rotate: d.num("rotate", 0.0),
                         scale_x: d.num("scaleX", 0.0),
+                        scale_y: match d.get("scaleY").as_str() {
+                            Some("uniform") => ScaleYMode::Uniform,
+                            Some("volume") => ScaleYMode::Volume,
+                            _ => ScaleYMode::None,
+                        },
                         shear_x: d.num("shearX", 0.0),
                         limit: d.num("limit", 5000.0),
                         fps: d.num("fps", 60.0),

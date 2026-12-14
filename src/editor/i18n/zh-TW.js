@@ -2705,4 +2705,6 @@ export default {
   "When the art is pixel art, the pixel grid is turned on and textures stay sharp.": "當美術是像素畫時，會開啟像素格線，紋理保持清晰。",
   "Import options…": "匯入選項…",
   "How PSDs and other art come in: clipped and hidden layers, groups, pixel art": "PSD 和其他美術的匯入方式：剪裁和隱藏圖層、群組、像素畫",
+  "Inverse": "反向",
+  "Shows only what lies outside the mask, cutting a hole in the art it clips": "只顯示遮罩外的部分，在被裁切的圖稿上挖出一個洞",
 };

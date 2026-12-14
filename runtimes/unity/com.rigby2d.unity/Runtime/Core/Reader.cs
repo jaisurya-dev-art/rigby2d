@@ -407,6 +407,7 @@ namespace Rigby2D
                     {
                         att.Kind = AttachmentKind.Clipping;
                         att.End = a["end"].IsNull ? -1 : ctx.Slot(a["end"]);
+                        att.Inverse = a["inverse"].AsBool == true;
                     }
                     break;
                 }
@@ -521,6 +522,7 @@ namespace Rigby2D
                             Y = d.Num("y", 0),
                             Rotate = d.Num("rotate", 0),
                             ScaleX = d.Num("scaleX", 0),
+                            ScaleY = d["scaleY"].AsString == "uniform" ? ScaleYMode.Uniform : d["scaleY"].AsString == "volume" ? ScaleYMode.Volume : ScaleYMode.None,
                             ShearX = d.Num("shearX", 0),
                             Limit = d.Num("limit", 5000),
                             Fps = d.Num("fps", 60),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Ordinary clipping masks are partitioned into convex pieces and clipped in world space.
+// Clipping masks are partitioned into convex pieces and clipped in world space. An inverse mask (4.3)
+// keeps what is outside the polygon: each convex piece is cut out of what is left of a drawn triangle.
 
 using System;
 using System.Collections.Generic;
@@ -55,9 +56,13 @@ namespace Rigby2D
 
         public int TriangleCount => indices.Count / 3;
 
-        /// <summary>Sets an ordinary, possibly concave clip polygon (flat world positions).</summary>
-        public void SetPolygon(IList<double> polygon)
+        /// <summary>True when the mask keeps what is outside its polygon.</summary>
+        public bool Inverse { get; private set; }
+
+        /// <summary>Sets a possibly concave clip polygon (flat world positions); `inverse` keeps what is outside it.</summary>
+        public void SetPolygon(IList<double> polygon, bool inverse = false)
         {
+            Inverse = inverse;
             edges.Clear();
             pieces.Clear();
             indices.Clear();
@@ -311,12 +316,19 @@ namespace Rigby2D
             var input = poly;
             poly = tmp;
             tmp = input;
-            poly.Clear();
+            Split(input, edge, 1, poly);
+        }
+
+        // The part of `input` inside the edge (sign 1) or outside it (sign -1), points on the edge included.
+        static void Split(List<V> input, Edge edge, double sign, List<V> output)
+        {
+            output.Clear();
+            var poly = output;
             var p = input[input.Count - 1];
-            double sp = edge.Side(p.X, p.Y);
+            double sp = sign * edge.Side(p.X, p.Y);
             foreach (var q in input)
             {
-                double sq = edge.Side(q.X, q.Y);
+                double sq = sign * edge.Side(q.X, q.Y);
                 if ((sp < 0 && sq > 0) || (sp > 0 && sq < 0))
                 {
                     double f = sp / (sp - sq);
@@ -366,11 +378,65 @@ namespace Rigby2D
                 if (area == 0) continue;
                 if (area < 0) (b, c) = (c, b);
 
+                if (Inverse)
+                {
+                    Subtract(a, b, c, outP, outUv, outT);
+                    continue;
+                }
                 foreach (var piece in pieces)
                 {
                     ClipConvex(a, b, c, piece.Start, piece.End, outP, outUv, outT);
                 }
             }
+        }
+
+        List<List<V>> keep = new List<List<V>>(), next = new List<List<V>>();
+        readonly Stack<List<V>> spare = new Stack<List<V>>();
+
+        List<V> Take()
+        {
+            var list = spare.Count > 0 ? spare.Pop() : new List<V>(9);
+            list.Clear();
+            return list;
+        }
+
+        // Inverse: cut every convex piece of the mask out of the triangle. Outside the first edge of a
+        // piece is kept, then outside the second of what is inside the first, and so on: convex parts
+        // that don't overlap.
+        void Subtract(V a, V b, V c, List<double> outP, List<double> outUv, List<int> outT)
+        {
+            var first = Take();
+            first.Add(a);
+            first.Add(b);
+            first.Add(c);
+            keep.Add(first);
+            foreach (var piece in pieces)
+            {
+                foreach (var part in keep)
+                {
+                    var inside = part;
+                    for (int i = piece.Start; i < piece.End && inside.Count >= 3; i++)
+                    {
+                        var outside = Take();
+                        Split(inside, edges[i], -1, outside);
+                        if (outside.Count >= 3) next.Add(outside);
+                        else spare.Push(outside);
+                        var rest = Take();
+                        Split(inside, edges[i], 1, rest);
+                        spare.Push(inside);
+                        inside = rest;
+                    }
+                    spare.Push(inside);
+                }
+                keep.Clear();
+                (keep, next) = (next, keep);
+            }
+            foreach (var part in keep)
+            {
+                Emit(part, outP, outUv, outT);
+                spare.Push(part);
+            }
+            keep.Clear();
         }
 
         void ClipConvex(V a, V b, V c, int start, int end, List<double> outP, List<double> outUv, List<int> outT)

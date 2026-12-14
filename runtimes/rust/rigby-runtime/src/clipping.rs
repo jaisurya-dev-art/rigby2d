@@ -72,6 +72,28 @@ struct V {
     v: f64,
 }
 
+/// The part of convex `poly` on one side of the line through edge `e` of a counter-clockwise
+/// triangle: its inside (left, the edge included) or, with `outside`, the rest.
+fn clip_edge(poly: &[V], tri: &[f64; 6], e: usize, outside: bool, out: &mut Vec<V>) {
+    out.clear();
+    let (ax, ay) = (tri[2 * e], tri[2 * e + 1]);
+    let (bx, by) = (tri[(2 * e + 2) % 6], tri[(2 * e + 3) % 6]);
+    let side = |p: &V| (bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax);
+    let keep = |s: f64| if outside { s < 0.0 } else { s >= 0.0 };
+    for i in 0..poly.len() {
+        let p = poly[i];
+        let q = poly[(i + 1) % poly.len()];
+        let (sp, sq) = (side(&p), side(&q));
+        if keep(sp) {
+            out.push(p);
+        }
+        if keep(sp) != keep(sq) {
+            let t = sp / (sp - sq);
+            out.push(V { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, u: p.u + (q.u - p.u) * t, v: p.v + (q.v - p.v) * t });
+        }
+    }
+}
+
 /// Clips a convex polygon against a counter-clockwise triangle (Sutherland-Hodgman).
 fn clip_convex(poly: &[V], tri: &[f64; 6], out: &mut Vec<V>, tmp: &mut Vec<V>) {
     out.clear();
@@ -80,34 +102,39 @@ fn clip_convex(poly: &[V], tri: &[f64; 6], out: &mut Vec<V>, tmp: &mut Vec<V>) {
         if out.is_empty() {
             break;
         }
-        let (ax, ay) = (tri[2 * e], tri[2 * e + 1]);
-        let (bx, by) = (tri[(2 * e + 2) % 6], tri[(2 * e + 3) % 6]);
-        let side = |p: &V| (bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax);
         std::mem::swap(out, tmp);
-        out.clear();
-        for i in 0..tmp.len() {
-            let p = tmp[i];
-            let q = tmp[(i + 1) % tmp.len()];
-            let (sp, sq) = (side(&p), side(&q));
-            if sp >= 0.0 {
-                out.push(p);
-            }
-            if (sp >= 0.0) != (sq >= 0.0) {
-                let t = sp / (sp - sq);
-                out.push(V { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, u: p.u + (q.u - p.u) * t, v: p.v + (q.v - p.v) * t });
-            }
-        }
+        clip_edge(tmp, tri, e, false, out);
     }
 }
 
-/// An active clipping region: triangles of the clip polygon in world space.
+/// The parts of convex `poly` outside a counter-clockwise triangle, as convex polygons that don't
+/// overlap: outside the first edge, then outside the second of what is inside the first, and so on.
+fn subtract_triangle(poly: &[V], tri: &[f64; 6], pieces: &mut Vec<Vec<V>>) {
+    let mut inside = poly.to_vec();
+    let mut part = Vec::new();
+    for e in 0..3 {
+        if inside.len() < 3 {
+            break;
+        }
+        clip_edge(&inside, tri, e, true, &mut part);
+        if part.len() >= 3 {
+            pieces.push(part.clone());
+        }
+        clip_edge(&inside, tri, e, false, &mut part);
+        std::mem::swap(&mut inside, &mut part);
+    }
+}
+
+/// An active clipping region: triangles of the clip polygon in world space. An inverse region keeps
+/// what is outside the polygon: each of its triangles is cut out of what is left of a drawn one.
 pub struct Clipper {
     triangles: Vec<[f64; 6]>,
+    inverse: bool,
 }
 
 impl Clipper {
-    pub fn new(polygon: &[f64]) -> Clipper {
-        Clipper { triangles: triangulate(polygon) }
+    pub fn new(polygon: &[f64], inverse: bool) -> Clipper {
+        Clipper { triangles: triangulate(polygon), inverse }
     }
 
     /// Clips a triangle mesh (flat positions and UVs, vertex indices), appending the result.
@@ -124,18 +151,35 @@ impl Clipper {
             if area < 0.0 {
                 tri.swap(1, 2);
             }
-            for clip in &self.triangles {
-                clip_convex(&tri, clip, &mut poly, &mut tmp);
+            let mut emit = |poly: &[V]| {
                 if poly.len() < 3 {
-                    continue;
+                    return;
                 }
                 let base = (out_p.len() / 2) as u32;
-                for p in &poly {
+                for p in poly {
                     out_p.extend_from_slice(&[p.x, p.y]);
                     out_uv.extend_from_slice(&[p.u, p.v]);
                 }
                 for k in 1..poly.len() as u32 - 1 {
                     out_t.extend_from_slice(&[base, base + k, base + k + 1]);
+                }
+            };
+            if self.inverse {
+                let mut pieces = vec![tri.to_vec()];
+                for clip in &self.triangles {
+                    let mut next = Vec::new();
+                    for piece in &pieces {
+                        subtract_triangle(piece, clip, &mut next);
+                    }
+                    pieces = next;
+                }
+                for piece in &pieces {
+                    emit(piece);
+                }
+            } else {
+                for clip in &self.triangles {
+                    clip_convex(&tri, clip, &mut poly, &mut tmp);
+                    emit(&poly);
                 }
             }
         }

@@ -427,7 +427,7 @@ pub fn read_skeleton_binary(bytes: &[u8]) -> Result<Json, LoadError> {
     let mut animation_names = Vec::new();
     for _ in 0..r.varint()? {
         let name = r.string()?.unwrap_or_default();
-        let anim = read_animation(&mut r, &bones, &slots, &constraints, &skins, &events, &event_names)?;
+        let anim = read_animation(&mut r, &bones, &slots, &constraints, &skins, &events, &event_names, nonessential)?;
         animations.set(&name, anim);
         animation_names.push(name);
     }
@@ -587,7 +587,16 @@ fn read_physics(r: &mut Reader, name: &str, bones: &[Json]) -> Result<Json, Load
     for (bit, key) in [(0x02, "x"), (0x04, "y"), (0x08, "rotate"), (0x10, "scaleX"), (0x20, "shearX")] {
         if flags & bit != 0 {
             let v = r.float()?;
-            c.set(key, num(v));
+            // scaleX also carries the scaleY mode (4.3): below -2 volume, below 0 uniform.
+            if key == "scaleX" && v < -2.0 {
+                c.set("scaleX", num(-2.0 - v));
+                c.set("scaleY", s("volume"));
+            } else if key == "scaleX" && v < 0.0 {
+                c.set("scaleX", num(-1.0 - v));
+                c.set("scaleY", s("uniform"));
+            } else {
+                c.set(key, num(v));
+            }
         }
     }
     if flags & 0x40 != 0 {
@@ -792,7 +801,9 @@ fn read_attachment(r: &mut Reader, flags: u8, key: &str, nonessential: bool) -> 
     let mut a = Json::obj();
     match kind {
         1 | 6 => {
-            if flags & !0x10 != kind {
+            // Clipping options (4.3): 0x20 convex, 0x40 inverse.
+            let options = if kind == 6 { 0x10 | 0x20 | 0x40 } else { 0x10 };
+            if flags & !options != kind {
                 return unsupported(format!("Attachment options (flags 0x{flags:x}) on '{key}'"));
             }
             let t = if kind == 6 { "clipping" } else { "boundingbox" };
@@ -801,6 +812,12 @@ fn read_attachment(r: &mut Reader, flags: u8, key: &str, nonessential: bool) -> 
                 let i = r.varint()? as usize;
                 let end = r.slot_name(i)?;
                 a.set("end", s(&end));
+                if flags & 0x40 != 0 {
+                    a.set("inverse", Json::Bool(true));
+                }
+                if flags & 0x20 != 0 {
+                    a.set("convex", Json::Bool(true));
+                }
             }
             read_vertices(r, &mut a, flags & 0x10 != 0)?;
             if nonessential {
@@ -1008,7 +1025,7 @@ fn one_value(def: f64) -> impl FnMut(&mut Reader, &mut Json) -> Result<usize, Lo
 }
 
 #[allow(clippy::too_many_arguments)]
-fn read_animation(r: &mut Reader, bones: &[Json], slots: &[Json], constraints: &[Json], skins: &[Json], events: &Json, event_names: &[String]) -> Result<Json, LoadError> {
+fn read_animation(r: &mut Reader, bones: &[Json], slots: &[Json], constraints: &[Json], skins: &[Json], events: &Json, event_names: &[String], nonessential: bool) -> Result<Json, LoadError> {
     let mut anim = Json::obj();
     r.varint()?; // total timeline count
 
@@ -1215,13 +1232,20 @@ fn read_animation(r: &mut Reader, bones: &[Json], slots: &[Json], constraints: &
         }
         for _ in 0..r.varint()? {
             let code = r.byte()?;
-            if code != 5 {
-                return unsupported(format!("Physics key type {code}"));
-            }
+            let kind = match code {
+                0 => "inertia",
+                1 => "strength",
+                2 => "damping",
+                4 => "mass",
+                5 => "wind",
+                6 => "gravity",
+                7 => "mix",
+                _ => return unsupported(format!("Physics key type {code}")),
+            };
             let frames = r.varint()?;
             r.varint()?;
             let keys = read_curve_keys(r, frames, one_value(0.0))?;
-            entry.set("wind", Json::Arr(keys));
+            entry.set(kind, Json::Arr(keys));
         }
         physics.set(&name, entry);
     }
@@ -1378,7 +1402,10 @@ fn read_animation(r: &mut Reader, bones: &[Json], slots: &[Json], constraints: &
     if !ev.is_empty() {
         anim.set("events", Json::Arr(ev));
     }
-    r.color()?;
+    // The animation's colour is editor data: only in files exported with nonessential data.
+    if nonessential {
+        r.color()?;
+    }
     Ok(anim)
 }
 

@@ -53,6 +53,56 @@ void clip_convex(const V* poly, size_t count, const std::vector<double>& tri, st
     }
 }
 
+/// The part of convex `poly` on one side of the line through edge `e` of a counter-clockwise
+/// triangle: its inside (left, the edge included) or, with `outside`, the rest.
+void clip_edge(const std::vector<V>& poly, const std::vector<double>& tri, int e, bool outside, std::vector<V>& out) {
+    out.clear();
+    double ax = tri[(size_t)(2 * e)], ay = tri[(size_t)(2 * e + 1)];
+    double bx = tri[(size_t)((2 * e + 2) % 6)], by = tri[(size_t)((2 * e + 3) % 6)];
+    for (size_t i = 0; i < poly.size(); i++) {
+        const V p = poly[i];
+        const V q = poly[(i + 1) % poly.size()];
+        double sp = (bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax);
+        double sq = (bx - ax) * (q.y - ay) - (by - ay) * (q.x - ax);
+        bool kp = outside ? sp < 0.0 : sp >= 0.0;
+        bool kq = outside ? sq < 0.0 : sq >= 0.0;
+        if (kp) out.push_back(p);
+        if (kp != kq) {
+            double t = sp / (sp - sq);
+            V r = {p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.u + (q.u - p.u) * t, p.v + (q.v - p.v) * t};
+            out.push_back(r);
+        }
+    }
+}
+
+/// The parts of convex `poly` outside a counter-clockwise triangle, as convex polygons that don't
+/// overlap: outside the first edge, then outside the second of what is inside the first, and so on.
+void subtract_triangle(const std::vector<V>& poly, const std::vector<double>& tri, std::vector<std::vector<V> >& pieces) {
+    std::vector<V> inside = poly, part;
+    for (int e = 0; e < 3 && inside.size() >= 3; e++) {
+        clip_edge(inside, tri, e, true, part);
+        if (part.size() >= 3) pieces.push_back(part);
+        clip_edge(inside, tri, e, false, part);
+        std::swap(inside, part);
+    }
+}
+
+void emit_polygon(const std::vector<V>& poly, std::vector<double>& out_p, std::vector<double>& out_uv, std::vector<uint32_t>& out_t) {
+    if (poly.size() < 3) return;
+    uint32_t base = (uint32_t)(out_p.size() / 2);
+    for (size_t k = 0; k < poly.size(); k++) {
+        out_p.push_back(poly[k].x);
+        out_p.push_back(poly[k].y);
+        out_uv.push_back(poly[k].u);
+        out_uv.push_back(poly[k].v);
+    }
+    for (uint32_t k = 1; k < (uint32_t)poly.size() - 1; k++) {
+        out_t.push_back(base);
+        out_t.push_back(base + k);
+        out_t.push_back(base + k + 1);
+    }
+}
+
 const uint32_t QUAD[6] = {0, 1, 2, 0, 2, 3};
 
 }  // namespace
@@ -111,7 +161,7 @@ std::vector<std::vector<double> > triangulate(const std::vector<double>& polygon
     return out;
 }
 
-Clipper::Clipper(const std::vector<double>& polygon) : triangles_(triangulate(polygon)) {}
+Clipper::Clipper(const std::vector<double>& polygon, bool inverse) : triangles_(triangulate(polygon)), inverse_(inverse) {}
 
 void Clipper::clip(const std::vector<double>& positions, const std::vector<double>& uvs, const uint32_t* triangles, size_t count,
                    std::vector<double>& out_p, std::vector<double>& out_uv, std::vector<uint32_t>& out_t) const {
@@ -128,21 +178,20 @@ void Clipper::clip(const std::vector<double>& positions, const std::vector<doubl
         // Counter-clockwise, so "inside" is on the left of every edge.
         double area = (tri[1].x - tri[0].x) * (tri[2].y - tri[0].y) - (tri[1].y - tri[0].y) * (tri[2].x - tri[0].x);
         if (area < 0.0) std::swap(tri[1], tri[2]);
+        if (inverse_) {
+            // Cut each triangle of the mask out of what is left of the drawn one.
+            std::vector<std::vector<V> > pieces(1, std::vector<V>(tri, tri + 3)), next;
+            for (size_t c = 0; c < triangles_.size(); c++) {
+                next.clear();
+                for (size_t k = 0; k < pieces.size(); k++) subtract_triangle(pieces[k], triangles_[c], next);
+                std::swap(pieces, next);
+            }
+            for (size_t k = 0; k < pieces.size(); k++) emit_polygon(pieces[k], out_p, out_uv, out_t);
+            continue;
+        }
         for (size_t c = 0; c < triangles_.size(); c++) {
             clip_convex(tri, 3, triangles_[c], poly, tmp);
-            if (poly.size() < 3) continue;
-            uint32_t base = (uint32_t)(out_p.size() / 2);
-            for (size_t k = 0; k < poly.size(); k++) {
-                out_p.push_back(poly[k].x);
-                out_p.push_back(poly[k].y);
-                out_uv.push_back(poly[k].u);
-                out_uv.push_back(poly[k].v);
-            }
-            for (uint32_t k = 1; k < (uint32_t)poly.size() - 1; k++) {
-                out_t.push_back(base);
-                out_t.push_back(base + k);
-                out_t.push_back(base + k + 1);
-            }
+            emit_polygon(poly, out_p, out_uv, out_t);
         }
     }
 }
@@ -206,7 +255,7 @@ void RenderOutput::append(const SkeletonData& sk, const Pose& pose, const Region
         if (att) {
             if (att->kind == AttClipping) {
                 pose.world_vertices(sk, i, *att, clip_vertices);
-                clipper.reset(new Clipper(clip_vertices));
+                clipper.reset(new Clipper(clip_vertices, att->inverse));
                 clip_end = att->end == (int)i ? NONE : att->end;  // ending at its own slot: to the end
             } else if (att->kind == AttRegion || att->kind == AttMesh || att->kind == AttLinkedMesh) {
                 draw_attachment(sk, pose, i, *att, lookup, tint, clipper.get());

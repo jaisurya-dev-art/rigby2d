@@ -1221,6 +1221,11 @@ Pose::Solved Pose::solve_physics(const SkeletonData& sk, const PhysicsData& p, s
             double f = (std::hypot(to[0], to[1]) / len - 1.0) * p.scale_x * mix + 1.0;
             r.a *= f;
             r.b *= f;
+            // Volume: the reciprocal of the stretch, eased into a line below 0.7 so a squash stays finite.
+            double v = std::fabs(f);
+            double k = p.scale_y == ScaleYUniform ? f : p.scale_y == ScaleYVolume ? (v >= 0.7 ? 1.0 / v : 4.0 - 3.67347 * v) : 1.0;
+            r.c *= k;
+            r.d *= k;
         }
     }
     out.type = Solved::SolvedWorld;

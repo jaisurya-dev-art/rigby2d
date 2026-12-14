@@ -381,7 +381,7 @@ namespace Rigby2D
             for (uint i = 0, n = r.Varint(); i < n; i++)
             {
                 string name = r.String() ?? "";
-                animations.Set(name, ReadAnimation(r, bones, slots, constraints, skins, events, eventNames));
+                animations.Set(name, ReadAnimation(r, bones, slots, constraints, skins, events, eventNames, nonessential));
                 animationNames.Add(name);
             }
             // Slider constraints name their animation after the animations.
@@ -483,7 +483,14 @@ namespace Rigby2D
             byte flags = r.Byte();
             if ((flags & 0x01) != 0) c.Set("skin", Json.Bool(true));
             foreach (var (bit, key) in new[] { (0x02, "x"), (0x04, "y"), (0x08, "rotate"), (0x10, "scaleX"), (0x20, "shearX") })
-                if ((flags & bit) != 0) c.Set(key, N(r.Float()));
+            {
+                if ((flags & bit) == 0) continue;
+                double v = r.Float();
+                // scaleX also carries the scaleY mode (4.3): below -2 volume, below 0 uniform.
+                if (key == "scaleX" && v < -2) { c.Set("scaleX", N(-2 - v)); c.Set("scaleY", S("volume")); }
+                else if (key == "scaleX" && v < 0) { c.Set("scaleX", N(-1 - v)); c.Set("scaleY", S("uniform")); }
+                else c.Set(key, N(v));
+            }
             if ((flags & 0x40) != 0) c.Set("limit", N(r.Float()));
             double fps = r.Byte();
             if (fps != 60.0) c.Set("fps", N(fps));
@@ -639,10 +646,17 @@ namespace Rigby2D
                 case 1:
                 case 6:
                 {
-                    if ((flags & ~0x10) != kind) throw Unsupported($"Attachment options (flags 0x{flags:x}) on '{key}'");
+                    // Clipping options (4.3): 0x20 convex, 0x40 inverse.
+                    int options = kind == 6 ? 0x10 | 0x20 | 0x40 : 0x10;
+                    if ((flags & ~options) != kind) throw Unsupported($"Attachment options (flags 0x{flags:x}) on '{key}'");
                     string t = kind == 6 ? "clipping" : "boundingbox";
                     a.Set("type", S(t));
-                    if (kind == 6) a.Set("end", S(r.SlotName(r.Varint())));
+                    if (kind == 6)
+                    {
+                        a.Set("end", S(r.SlotName(r.Varint())));
+                        if ((flags & 0x40) != 0) a.Set("inverse", Json.Bool(true));
+                        if ((flags & 0x20) != 0) a.Set("convex", Json.Bool(true));
+                    }
                     ReadVertices(r, a, (flags & 0x10) != 0);
                     if (nonessential) SetColor(a, t, r.Color());
                     return a;
@@ -807,7 +821,7 @@ namespace Rigby2D
             return v;
         }
 
-        static Json ReadAnimation(R r, List<Json> bones, List<Json> slots, List<Json> constraints, List<Json> skins, Json events, List<string> eventNames)
+        static Json ReadAnimation(R r, List<Json> bones, List<Json> slots, List<Json> constraints, List<Json> skins, Json events, List<string> eventNames, bool nonessential)
         {
             var anim = Json.Obj();
             r.Varint(); // total timeline count
@@ -979,10 +993,14 @@ namespace Rigby2D
                 for (uint j = 0, m = r.Varint(); j < m; j++)
                 {
                     byte code = r.Byte();
-                    if (code != 5) throw Unsupported($"Physics key type {code}");
+                    string kind = code switch
+                    {
+                        0 => "inertia", 1 => "strength", 2 => "damping", 4 => "mass", 5 => "wind", 6 => "gravity", 7 => "mix",
+                        _ => throw Unsupported($"Physics key type {code}"),
+                    };
                     uint frames = r.Varint();
                     r.Varint();
-                    entry.Set("wind", Json.Arr(ReadCurveKeys(r, frames, OneValue(0.0))));
+                    entry.Set(kind, Json.Arr(ReadCurveKeys(r, frames, OneValue(0.0))));
                 }
             }
             if (physics.Entries.Count > 0) anim.Set("physics", physics);
@@ -1145,7 +1163,8 @@ namespace Rigby2D
                 ev.Add(key);
             }
             if (ev.Count > 0) anim.Set("events", Json.Arr(ev));
-            r.Color();
+            // The animation's colour is editor data: only in files exported with nonessential data.
+            if (nonessential) r.Color();
             return anim;
         }
     }

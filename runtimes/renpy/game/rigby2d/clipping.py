@@ -65,6 +65,41 @@ def triangulate(polygon):
     return out
 
 
+def _clip_edge(poly, tri, e, outside):
+    """The part of convex ``poly`` on one side of the line through edge ``e`` of a counter-clockwise
+    triangle: its inside (left, the edge included) or, with ``outside``, the rest."""
+    ax, ay = tri[2 * e], tri[2 * e + 1]
+    bx, by = tri[(2 * e + 2) % 6], tri[(2 * e + 3) % 6]
+    out = []
+    n = len(poly)
+    for i in range(n):
+        p = poly[i]
+        q = poly[(i + 1) % n]
+        sp = (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax)
+        sq = (bx - ax) * (q[1] - ay) - (by - ay) * (q[0] - ax)
+        kp = sp < 0.0 if outside else sp >= 0.0
+        kq = sq < 0.0 if outside else sq >= 0.0
+        if kp:
+            out.append(p)
+        if kp != kq:
+            t = sp / (sp - sq)
+            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, p[3] + (q[3] - p[3]) * t))
+    return out
+
+
+def _subtract_triangle(poly, tri, pieces):
+    """Appends the parts of convex ``poly`` outside a counter-clockwise triangle, as convex polygons that
+    don't overlap: outside the first edge, then outside the second of what is inside the first, and so on."""
+    inside = poly
+    for e in range(3):
+        if len(inside) < 3:
+            break
+        part = _clip_edge(inside, tri, e, True)
+        if len(part) >= 3:
+            pieces.append(part)
+        inside = _clip_edge(inside, tri, e, False)
+
+
 def _clip_convex(poly, tri):
     """Clips a convex polygon of (x, y, u, v) against a counter-clockwise triangle (Sutherland-Hodgman)."""
     out = list(poly)
@@ -90,10 +125,12 @@ def _clip_convex(poly, tri):
 
 
 class Clipper(object):
-    """An active clipping region: triangles of the clip polygon in world space."""
+    """An active clipping region: triangles of the clip polygon in world space. An inverse region keeps
+    what is outside the polygon: each of its triangles is cut out of what is left of a drawn one."""
 
-    def __init__(self, polygon):
+    def __init__(self, polygon, inverse=False):
         self.triangles = triangulate(polygon)
+        self.inverse = inverse
 
     def clip(self, positions, uvs, triangles):
         """Clips a triangle mesh (flat positions and UVs, vertex indices); returns (positions, uvs, indices)."""
@@ -110,8 +147,16 @@ class Clipper(object):
             area = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0])
             if area < 0.0:
                 tri[1], tri[2] = tri[2], tri[1]
-            for clip in self.triangles:
-                poly = _clip_convex(tri, clip)
+            if self.inverse:
+                polys = [tri]
+                for clip in self.triangles:
+                    rest = []
+                    for piece in polys:
+                        _subtract_triangle(piece, clip, rest)
+                    polys = rest
+            else:
+                polys = [_clip_convex(tri, clip) for clip in self.triangles]
+            for poly in polys:
                 if len(poly) < 3:
                     continue
                 base = len(out_p) // 2

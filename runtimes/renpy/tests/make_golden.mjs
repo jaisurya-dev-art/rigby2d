@@ -25,6 +25,7 @@ const small = [
   'test/fixtures/turn-rig.json',
   'test/fixtures/ik-stretch.json',
   'test/fixtures/first-key.json',
+  'test/fixtures/clip-inverse.json',
   'runtimes/godot/demo/scene/scene.json',
 ];
 for (const f of small) run(generate, [path.join(golden, `${path.basename(f, '.json')}.golden.json`), f]);

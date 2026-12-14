@@ -187,8 +187,9 @@ namespace Rigby2D
         // Path
         public bool Closed, ConstantSpeed;
         public double[] Lengths;
-        // Clipping: slot index where clipping ends, or -1.
+        // Clipping: slot index where clipping ends, or -1. Inverse (4.3) keeps what is outside the polygon.
         public int End = -1;
+        public bool Inverse;
     }
 
     public sealed class SkinData
@@ -260,6 +261,10 @@ namespace Rigby2D
         public PathState Setup;
     }
 
+    /// <summary>A physics constraint's Y axis when scaleX stretches the X axis: unchanged, scaled the
+    /// same, or scaled to keep the area.</summary>
+    public enum ScaleYMode { None, Uniform, Volume }
+
     public sealed class PhysicsData
     {
         /// <summary>Physics values keys can animate, in this order.</summary>
@@ -268,6 +273,8 @@ namespace Rigby2D
         public int Bone;
         /// <summary>Weights of x, y, rotate, scaleX, shearX.</summary>
         public double X, Y, Rotate, ScaleX, ShearX;
+        /// <summary>What the Y axis does when scaleX stretches the X axis (4.3).</summary>
+        public ScaleYMode ScaleY;
         public double Limit, Fps;
         public bool[] Globals = new bool[7];
         /// <summary>inertia, strength, damping, mass, wind, gravity, mix.</summary>

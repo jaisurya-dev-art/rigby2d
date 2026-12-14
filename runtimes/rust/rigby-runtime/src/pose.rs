@@ -1037,6 +1037,15 @@ impl Pose {
                 let f = (to[0].hypot(to[1]) / len - 1.0) * p.scale_x * mix + 1.0;
                 out.a *= f;
                 out.b *= f;
+                // Volume: the reciprocal of the stretch, eased into a line below 0.7 so a squash stays finite.
+                let v = f.abs();
+                let k = match p.scale_y {
+                    ScaleYMode::None => 1.0,
+                    ScaleYMode::Uniform => f,
+                    ScaleYMode::Volume => if v >= 0.7 { 1.0 / v } else { 4.0 - 3.67347 * v },
+                };
+                out.c *= k;
+                out.d *= k;
             }
         }
         Solved::World(vec![(p.bone, out)])

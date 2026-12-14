@@ -318,6 +318,24 @@ function slotUi(app, s) {
                 app.changed();
               }, { disabled: !setupMode }),
             ),
+            row(
+              '',
+              h(
+                'label',
+                { class: 'check', title: t('Shows only what lies outside the mask, cutting a hole in the art it clips') },
+                h('input', {
+                  type: 'checkbox',
+                  disabled: !setupMode,
+                  checked: !!att.inverse,
+                  onchange: (e) => {
+                    if (e.target.checked) att.inverse = true;
+                    else delete att.inverse;
+                    app.changed();
+                  },
+                }),
+                ' ' + t('Inverse'),
+              ),
+            ),
             setupMode
               ? row('', button(t('Trace from art'), { icon: 'wand', title: t('Reshapes the mask to the outline of the art it clips, traced from the image'), onclick: () => edit.traceClipMask(app, s) }))
               : null,

@@ -2701,4 +2701,6 @@ export default {
   "When the art is pixel art, the pixel grid is turned on and textures stay sharp.": "Если это пиксель-арт, включается пиксельная сетка и текстуры остаются чёткими.",
   "Import options…": "Параметры импорта…",
   "How PSDs and other art come in: clipped and hidden layers, groups, pixel art": "Как импортируются PSD и другая графика: обтравочные и скрытые слои, группы, пиксель-арт",
+  "Inverse": "Инвертировать",
+  "Shows only what lies outside the mask, cutting a hole in the art it clips": "Показывает только то, что вне маски, вырезая отверстие в графике",
 };

@@ -79,7 +79,7 @@ class RenderOutput(object):
             if att is not None:
                 kind = att.kind
                 if kind == M.CLIPPING:
-                    clipper = Clipper(pose.world_vertices(i, att))
+                    clipper = Clipper(pose.world_vertices(i, att), att.inverse)
                     clip_end = None if att.end == i else att.end  # ending at its own slot: to the end
                 elif kind in (M.REGION, M.MESH, M.LINKED_MESH):
                     self._draw_attachment(sk, pose, i, att, lookup, tint, clipper)

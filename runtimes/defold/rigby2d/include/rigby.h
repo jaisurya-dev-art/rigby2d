@@ -232,11 +232,12 @@ struct Attachment {
     // Path.
     bool closed, constant_speed;
     std::vector<double> lengths;
-    // Clipping: end slot, or NONE.
+    // Clipping: end slot, or NONE. Inverse (4.3) keeps what is outside the polygon.
     int end;
+    bool inverse;
     bool has_sequence;
     Sequence sequence;
-    Attachment() : name(NO_NAME), image(NO_NAME), kind(AttRegion), width(0), height(0), hull(0), parent(NO_NAME), deform(true), closed(false), constant_speed(true), end(NONE), has_sequence(false) {
+    Attachment() : name(NO_NAME), image(NO_NAME), kind(AttRegion), width(0), height(0), hull(0), parent(NO_NAME), deform(true), closed(false), constant_speed(true), end(NONE), inverse(false), has_sequence(false) {
         color[0] = color[1] = color[2] = color[3] = 1;
     }
     bool is_mesh_like() const { return kind == AttMesh || kind == AttBoundingBox || kind == AttPath || kind == AttClipping; }
@@ -313,10 +314,15 @@ struct PathData {
     PathState setup;
 };
 
+/// A physics constraint's Y axis when scaleX stretches the X axis: unchanged, scaled the same, or
+/// scaled to keep the area (4.3).
+enum ScaleYMode { ScaleYNone, ScaleYUniform, ScaleYVolume };
+
 struct PhysicsData {
     size_t bone;
     /// Weights of x, y, rotate, scaleX, shearX.
     double x, y, rotate, scale_x, shear_x;
+    ScaleYMode scale_y;
     double limit, fps;
     bool globals[7];
     /// inertia, strength, damping, mass, wind, gravity, mix.
@@ -692,13 +698,15 @@ std::vector<std::vector<double> > triangulate(const std::vector<double>& polygon
 /// An active clipping region: triangles of the clip polygon in world space.
 class Clipper {
 public:
-    explicit Clipper(const std::vector<double>& polygon);
+    /// `inverse` keeps what is outside the polygon.
+    explicit Clipper(const std::vector<double>& polygon, bool inverse = false);
     /// Clips a triangle mesh (flat positions and UVs, vertex indices), appending the result.
     void clip(const std::vector<double>& positions, const std::vector<double>& uvs, const uint32_t* triangles, size_t count,
               std::vector<double>& out_p, std::vector<double>& out_uv, std::vector<uint32_t>& out_t) const;
 
 private:
     std::vector<std::vector<double> > triangles_;
+    bool inverse_;
 };
 
 /// Atlas regions by skeleton image name id.
