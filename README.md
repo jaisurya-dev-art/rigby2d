@@ -187,7 +187,8 @@ and the first 20 monthly supporters are Founding Supporters.
 ## Contributing
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup,
-coding style and pull request process.
+coding style and pull request process. [GOVERNANCE.md](GOVERNANCE.md) says how decisions are made.
+To report a security problem, see [SECURITY.md](SECURITY.md): please don't open a public issue.
 
 ## License
 

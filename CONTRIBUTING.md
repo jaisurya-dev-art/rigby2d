@@ -11,6 +11,10 @@ code are all welcome.
 - **Suggest a feature**: open an issue describing the problem you want solved before starting
   on a large change, so we can agree on the approach.
 - **Send a pull request**: fixes, features, tests and docs.
+- **Report a security problem** privately, as [SECURITY.md](SECURITY.md) explains, never in a
+  public issue.
+
+How decisions are made and who reviews what is in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Development setup
 
