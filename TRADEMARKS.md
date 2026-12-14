@@ -37,8 +37,8 @@ demo download.
 - Refer to Rigby2D by name in articles, tutorials, reviews and discussions.
 - Use the unmodified logo to link to the official Rigby2D project.
 - Show the unmodified "Made with Rigby2D" badge, splash screen or credit line (on
-  [rigby2d.com/brand](https://rigby2d.com/brand/)) in any project made with Rigby2D, free or
-  commercial, without asking. Using them is never required.
+  [rigby2d.com/brand](https://rigby2d.com/brand/)) in anything made with Rigby2D,
+  without asking. Using them is never required.
 
 ## What needs permission
 

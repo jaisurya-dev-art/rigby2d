@@ -35,7 +35,7 @@ The name is written **Rigby2D**: one word, a capital R and D. The wordmark is se
 
 - Use the logo to point to Rigby2D: in an article, a video, a tutorial, or the credits of a game
   made with it.
-- Projects made with Rigby2D, free or commercial, may show the Made with Rigby2D badge, splash
+- Anything made with Rigby2D may show the Made with Rigby2D badge, splash
   screen or credit line, unchanged, without asking. Using them is never required.
 - Keep a clear space around it of at least a quarter of the R's height.
 - Use the version made for your background. On photos or busy art, use the white or black R.
