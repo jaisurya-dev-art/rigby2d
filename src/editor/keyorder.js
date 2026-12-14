@@ -105,6 +105,18 @@ export function shownTracks(app, anim) {
   return all.filter(({ track }) => (track.bone !== undefined && track.channel ? bones.has(track.bone) : track.slot !== undefined && slots.has(track.slot)));
 }
 
+/**
+ * The key list a copied track pastes into, creating bone and slot timelines as needed. Other track
+ * kinds (deform, IK, constraints, sequences, draw order, events) paste only where they exist. Deform
+ * tracks also name their slot, so they are matched before slot channels (#58).
+ */
+export function resolveTrackKeys(anim, track) {
+  if (track.raw || track.sequence || track.deform !== undefined || track.ik !== undefined) return trackKeys(anim, track) ?? null;
+  if (track.bone !== undefined && track.channel) return anim.boneTimelineMut(track.bone)[track.channel];
+  if (track.slot !== undefined) return anim.slotTimelineMut(track.slot)[track.channel ?? 'attachment'];
+  return trackKeys(anim, track) ?? null;
+}
+
 export function trackKeys(anim, track) {
   if (track.raw) return channelKeys(anim, track.raw.type, track.raw.name, track.raw.channel);
   if (track.sequence) {

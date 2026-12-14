@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { Animation, makeKey } from '../src/core/animation.js';
-import { applyKeySelection, keySelectionIndices, orderedKeys, shownTracks, tracks, tweenSpans, tweens } from '../src/editor/keyorder.js';
+import { applyKeySelection, keySelectionIndices, orderedKeys, resolveTrackKeys, shownTracks, tracks, tweenSpans, tweens } from '../src/editor/keyorder.js';
 
 /** A document + animation with keys on several bone channels and some events. */
 function fixture() {
@@ -113,4 +113,17 @@ test('Selected only shows the rows of the selection; the key order across window
   app.selectedBones = () => [];
   app.sel = null;
   assert.equal(shownTracks(app, anim).length, tracks(app, anim).length, 'nothing selected shows every row');
+});
+
+test('copied deform keys paste into the deform track, not the slot attachment track (#58)', () => {
+  const anim = new Animation('warp', 1);
+  const keys = [makeKey(0, [0, 0, 1, 1]), makeKey(0.5, [2, 0, 1, 3])];
+  anim.deform.push({ skin: null, slot: 2, attachment: 'grid', keys });
+  // Deform tracks name their slot too: they must still resolve to the deform keys.
+  assert.equal(resolveTrackKeys(anim, { deform: 0, slot: 2 }), keys);
+  assert.equal(anim.slotTimeline(2), undefined, 'no attachment timeline is created for the slot');
+  // A slot channel still pastes into the slot, created when missing.
+  const colour = resolveTrackKeys(anim, { slot: 2, channel: 'color' });
+  assert.ok(Array.isArray(colour));
+  assert.equal(resolveTrackKeys(anim, { slot: 2 }), anim.slotTimeline(2).attachment);
 });
