@@ -7,9 +7,8 @@
 //
 //   import * as PIXI from 'pixi.js';
 //   import { rigbyPixi } from './rigby-pixi.ts';
-//   const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
-//   await PIXI.Assets.load(['nila.skel', 'nila.atlas']);
-//   const nila = new RigbySkeleton(getRigby('nila.skel', 'nila.atlas'), { animation: 'idle' });
+//   const { loadRigby, RigbySkeleton } = rigbyPixi(PIXI);
+//   const nila = new RigbySkeleton(await loadRigby('nila.skel', 'nila.atlas'), { animation: 'idle' });
 //   app.stage.addChild(nila);
 //
 // See runtimes/pixi/README.md.
@@ -121,7 +120,7 @@ interface Follower {
 
 /**
  * Creates the runtime for a PixiJS namespace (`import * as PIXI from 'pixi.js'`, or the `PIXI`
- * global of the script build). Returns { getRigby, parseRigby, loadRigby (deprecated), RigbySkeleton, RigbyData }.
+ * global of the script build). Returns { loadRigby, getRigby, parseRigby, RigbySkeleton, RigbyData }.
  */
 export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiNamespace }).PIXI as PixiNamespace, { wasm = null }: RigbyPixiOptions = {}): RigbyPixiRuntime {
   if (!PIXI?.Mesh || !PIXI?.MeshGeometry || !PIXI?.Container) throw new Error('Rigby2D: pass the PixiJS namespace (PixiJS 8): rigbyPixi(PIXI)');
@@ -257,8 +256,9 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
   }
 
   /**
-   * Loads a skeleton, its atlas and the atlas pages with `Assets.load`, then returns the data.
-   * @deprecated Load the skeleton and the atlas with `Assets.load` (or a bundle), then call `getRigby`.
+   * Loads a skeleton, its atlas and the atlas pages with `Assets.load`, then returns the data:
+   * `await loadRigby(s, a)` is `await Assets.load([s, a]); getRigby(s, a)`. Use `getRigby` when the
+   * skeleton and the atlas are loaded by your own `Assets` flow (manifest, bundles).
    */
   async function loadRigby(skeleton: string, atlas: string): Promise<RigbyData> {
     await Assets.load([skeleton, atlas]);

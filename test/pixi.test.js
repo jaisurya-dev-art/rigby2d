@@ -228,7 +228,7 @@ test('skeleton and atlas load through PixiJS Assets (aliases, bundles) and getRi
     assert.ok(data instanceof rigby.RigbyData);
     assert.equal(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'shared per pair');
     assert.ok(new RigbySkeleton(data, { autoUpdate: false }));
-    assert.equal(await rigby.loadRigby('bot-skeleton', 'bot-atlas'), data, 'deprecated loadRigby gives the same data');
+    assert.equal(await rigby.loadRigby('bot-skeleton', 'bot-atlas'), data, 'loadRigby gives the same data');
     await PIXI.Assets.unloadBundle('bot');
     assert.throws(() => rigby.getRigby('bot-skeleton', 'bot-atlas'), /not loaded/, 'unloading drops the data');
     await PIXI.Assets.loadBundle('bot');

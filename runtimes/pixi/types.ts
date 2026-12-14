@@ -462,8 +462,8 @@ export interface RigbyPixiRuntime {
    */
   getRigby(skeleton: string, atlas: string): RigbyData;
   /**
-   * Loads a skeleton, its `.atlas` and the atlas pages with `Assets.load`, then returns the data.
-   * @deprecated Use `Assets.load([skeleton, atlas])` (or a bundle) and then `getRigby(skeleton, atlas)`.
+   * Loads a skeleton, its `.atlas` and the atlas pages with `Assets.load`, then returns the data:
+   * `await loadRigby(s, a)` is `await Assets.load([s, a]); getRigby(s, a)`.
    */
   loadRigby(skeleton: string, atlas: string): Promise<RigbyData>;
   /** Builds skeleton data from what is already in memory. */
