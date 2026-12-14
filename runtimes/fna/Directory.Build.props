@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!--
+  Shared settings for the FNA runtime projects. FNA is not on NuGet, so the projects build against
+  a local FNA checkout (26.12 or newer): clone it into runtimes/fna/FNA (see README.md), or pass
+  -p:FnaPath=<folder>.
+-->
+<Project>
+  <PropertyGroup>
+    <FnaPath Condition="'$(FnaPath)' == ''">$(MSBuildThisFileDirectory)FNA</FnaPath>
+    <FnaDir>$([MSBuild]::EnsureTrailingSlash('$(FnaPath)'))</FnaDir>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <Target Name="RigbyCheckFna" BeforeTargets="ResolveProjectReferences;CollectPackageReferences">
+    <Error Condition="!Exists('$(FnaDir)FNA.NetStandard.csproj')"
+           Text="FNA was not found in '$(FnaPath)'. Clone it with: git clone --recursive --branch 26.12 https://github.com/FNA-XNA/FNA runtimes/fna/FNA (or pass -p:FnaPath=&lt;your FNA folder&gt;)." />
+  </Target>
+</Project>

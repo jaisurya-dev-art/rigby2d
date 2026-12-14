@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!--
+  CPU tests of the FNA runtime (no graphics device): vertex layout, the copy of the core's
+  interleaved buffer, transforms, batching, 16- and 32-bit indices, samplers and allocations.
+  An executable with no test framework, like the core's golden tests; README.md shows how to run it.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rigby2D.FNA/Rigby2D.FNA.csproj" />
+    <ProjectReference Include="$(FnaDir)FNA.Core.csproj" />
+  </ItemGroup>
+</Project>
