@@ -16,9 +16,10 @@ import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, me
 import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
-import { uniqueGroupName } from './slotgroups.js';
+import { addToGroup, groupOf, uniqueGroupName } from './slotgroups.js';
 import { stageImages } from './playstage.js';
 import { bakeClipped, bakesExactly, clipBases } from './psdparts.js';
+import { traceMask } from './slotops.js';
 
 const IMAGE_DIR = 'images';
 
@@ -570,9 +571,10 @@ export function applyPixelArt(doc, hadImages, scale) {
 /**
  * Flattens PSD layer groups into pixel layers, bottom-most first, with what their groups add: hidden,
  * opacity, the innermost group's name, and a group's blend mode (pass through keeps the layer's own).
- * Layers clipped to the one below are listed in its `clipped` (to be baked into it), not on their own.
+ * Layers clipped to the one below are listed in its `clipped` (to be baked into it), not on their own,
+ * unless `keep(layer)` says to keep that one as a layer: then it is listed with `clipTo`, its base.
  */
-function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null, blend: null }, out = []) {
+function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null, blend: null }, out = [], keep = () => false) {
   const list = children ?? [];
   const bases = clipBases(list.map((layer) => ({ layer, pixel: !layer.children && !!layer.canvas })));
   const entries = new Map();
@@ -580,14 +582,14 @@ function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null
     const hidden = parent.hidden || !!layer.hidden;
     if (layer.children) {
       const own = layer.blendMode && layer.blendMode !== 'pass through' && layer.blendMode !== 'normal' ? layer.blendMode : null;
-      pixelLayers(layer.children, { hidden, opacity: parent.opacity * (layer.opacity ?? 1), group: (layer.name ?? '').trim() || null, blend: own ?? parent.blend }, out);
+      pixelLayers(layer.children, { hidden, opacity: parent.opacity * (layer.opacity ?? 1), group: (layer.name ?? '').trim() || null, blend: own ?? parent.blend }, out, keep);
     } else if (layer.canvas) {
       const base = entries.get(bases[i]);
-      if (base) {
+      if (base && !keep(layer)) {
         if (!layer.hidden) base.clipped.push({ layer, opacity: parent.opacity });
         return;
       }
-      const entry = { layer, hidden, opacity: parent.opacity, group: parent.group, groupBlend: parent.blend, clipped: [] };
+      const entry = { layer, hidden, opacity: parent.opacity, group: parent.group, groupBlend: parent.blend, clipped: [], clipTo: base ?? null };
       entries.set(i, entry);
       out.push(entry);
     }
@@ -644,10 +646,13 @@ function placedBox(layer) {
 /**
  * The pixel layers of a PSD (`file` is { name, bytes }), bottom-most first, each cropped to the
  * canvas: { name, canvas, x, y (top-left in the PSD), hidden, group, mode (Photoshop's blend mode),
- * clip ({ start, end } seconds on the video timeline, or null) }. Also the PSD's width and height,
- * and its timeline ({ duration, fps }) when it has an enabled one.
+ * clip ({ start, end } seconds on the video timeline, or null), clipTo (for a clipped layer kept as
+ * a layer: its base, one of the others, or null) }. Layers clipped to the one below are baked into
+ * it, except those `keep(name)` keeps. Also the PSD's width and height, its timeline
+ * ({ duration, fps }) when it has an enabled one, how many layers were baked (`clipped`) and
+ * which of those in an approximated blend mode (`approximated`).
  */
-async function readPsdLayers(file) {
+async function readPsdLayers(file, keep = () => false) {
   const { bytes } = file;
   // Loaded on demand: the PSD reader is large and only needed here.
   const { readPsd } = await import('ag-psd');
@@ -663,7 +668,10 @@ async function readPsdLayers(file) {
   // ag-psd lists layers bottom-most first, which matches slot draw order (back to front).
   let clipped = 0;
   const approximated = [];
-  for (const { layer, hidden, opacity, group, groupBlend, clipped: clips } of pixelLayers(psd.children)) {
+  const layerName = (layer) => (layer.name ?? 'layer').trim() || 'layer';
+  const made = new Map(); // pixel entry -> its output layer
+  for (const entry of pixelLayers(psd.children, undefined, undefined, (layer) => keep(layerName(layer)))) {
+    const { layer, hidden, opacity, group, groupBlend, clipped: clips } = entry;
     const box = layerBox(layer, cw, ch);
     const { l, t, r, b } = box;
     if (r <= l || b <= t) continue;
@@ -688,7 +696,9 @@ async function readPsdLayers(file) {
     const clip = timeline && layer.timeline ? { start: psdTime(layer.timeline.start), end: psdTime(layer.timeline.start) + psdTime(layer.timeline.duration) } : null;
     const own = layer.blendMode ?? 'normal';
     const mode = own === 'normal' && groupBlend ? groupBlend : own;
-    layers.push({ name: (layer.name ?? 'layer').trim() || 'layer', canvas: crop, x: l, y: t, hidden, group, mode, clip });
+    const out = { name: layerName(layer), canvas: crop, x: l, y: t, hidden, group, mode, clip, clipTo: made.get(entry.clipTo) ?? null };
+    made.set(entry, out);
+    layers.push(out);
   }
   return { width: cw, height: ch, layers, timeline, clipped, approximated };
 }
@@ -700,9 +710,15 @@ const psdCenter = (x, y, w, h, cw, ch) => [x + w * 0.5 - cw * 0.5, ch - (y + h *
  * Imports every pixel layer of a PSD as an image + slot on the root bone, keeping layout.
  * The canvas' bottom-center becomes the origin. Returns the number of layers imported.
  */
-/** `file` is { name, bytes }. */
-export async function importPsd(file, doc, images, info = {}) {
-  const { width: cw, height: ch, layers, timeline, clipped, approximated } = await readPsdLayers(file);
+/**
+ * `file` is { name, bytes }. Layers clipped to the one below are baked into it, or with
+ * `keepClipped` come in as parts of their own, clipped by a mask traced from the layer below.
+ */
+export async function importPsd(file, doc, images, info = {}, { keepClipped = false, hidden = true, groups = true } = {}) {
+  const read = await readPsdLayers(file, () => keepClipped);
+  const { width: cw, height: ch, timeline, clipped, approximated } = read;
+  // Without hidden layers, a kept clipped layer whose base is left out is left out too.
+  const layers = hidden ? read.layers : read.layers.filter((l) => !l.hidden && !(l.clipTo && l.clipTo.hidden));
   if (layers.length === 0) throw new Error('no pixel layers found');
   const { psdBlend, averageLuminance, psdParts } = await import('./psdparts.js');
   const { addAsepriteParts } = await import('./aseprite.js');
@@ -728,14 +744,48 @@ export async function importPsd(file, doc, images, info = {}) {
   const { createGroup, uniqueGroupName } = await import('./slotgroups.js');
   const first = doc.slots.length - parts.slots.length;
   const byGroup = new Map();
-  parts.slots.forEach((part, k) => part.group && byGroup.set(part.group, [...(byGroup.get(part.group) ?? []), first + k]));
+  if (groups) parts.slots.forEach((part, k) => part.group && byGroup.set(part.group, [...(byGroup.get(part.group) ?? []), first + k]));
   for (const [name, slots] of byGroup) createGroup(doc, slots, uniqueGroupName(doc, name));
   info.groups = byGroup.size;
+  info.masks = keepClipped ? addClipMasks(doc, layers, parts.slots.map((part, k) => ({ part, slot: doc.slots[first + k].name }))) : 0;
   info.frames = parts.frames;
   info.animations = result.animations;
   info.pixelScale = pixelArtScale(layers.map((l) => ({ ...rgbaOf(l.canvas), x: l.x, y: l.y })));
   if (doc.name === 'untitled') doc.name = stem(file.name);
   return layers.length;
+}
+
+/**
+ * Clipped PSD layers imported as parts: in front of each base layer's part, a clipping mask traced
+ * from its art clips the parts of the layers clipped to it (in its slot group, if it has one).
+ * `parts` pairs psdParts' parts with their slot names. Returns the number of masks added.
+ */
+function addClipMasks(doc, layers, parts) {
+  const slotOf = (layer) => parts.find(({ part }) => part.pictures.some((p) => p.canvas === layer.canvas))?.slot;
+  const byBase = new Map();
+  for (const l of layers) if (l.clipTo) byBase.set(l.clipTo, [...(byBase.get(l.clipTo) ?? []), l]);
+  let added = 0;
+  for (const [base, clipped] of byBase) {
+    const baseSlot = slotOf(base);
+    const names = clipped.map(slotOf).filter(Boolean);
+    if (!baseSlot || !names.length) continue;
+    const idx = names.map((n) => doc.slotIndex(n)).sort((a, b) => a - b);
+    const b = doc.slotIndex(baseSlot);
+    const name = doc.uniqueSlotName(`${baseSlot} clip`);
+    const mask = { name, type: 'clipping', image: name, vertexCount: 4, vertices: [0, 0, 1, 0, 1, 1, 0, 1], weights: null, end: null };
+    doc.slots.push(makeSlot(name, doc.slots[b].bone, mask));
+    doc.moveSlot(doc.slots.length - 1, idx[0]);
+    const m = idx[0];
+    mask.end = Math.max(...names.map((n) => doc.slotIndex(n)));
+    const { width, height, data } = rgbaOf(base.canvas);
+    const alpha = new Uint8ClampedArray(width * height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
+    traceMask(doc, m, doc.slotIndex(baseSlot), { width, height, data: alpha });
+    const group = groupOf(doc, doc.slotIndex(names[0]));
+    if (group) addToGroup(doc, m, group);
+    added++;
+  }
+  return added;
 }
 
 /** Whether two canvases hold the same pixels. */
@@ -822,11 +872,13 @@ export function refitAttachments(doc, name, old, w, h, dx, dy) {
  * Returns { updated, unchanged, added: [names], missing: [names] }.
  */
 export async function reimportPsd(file, doc, images, info = {}) {
-  const { width: cw, height: ch, layers, clipped } = await readPsdLayers(file);
+  const used = new Set(usedImages(doc));
+  // A clipped layer the project already has as a part stays one (imported with clipped layers as
+  // parts, or before they were baked); the others are baked into the layer they clip to.
+  const { width: cw, height: ch, layers, clipped } = await readPsdLayers(file, (name) => used.has(name));
   if (layers.length === 0) throw new Error('no pixel layers found');
   info.clipped = clipped;
   const setup = new Pose(doc);
-  const used = new Set(usedImages(doc));
   // Two layers with one name were imported as "Arm" and "Arm2": match them the same way.
   const claimed = new Set();
   const result = { updated: 0, unchanged: 0, added: [], missing: [] };

@@ -25,8 +25,9 @@ layers, or PNG files.
 - The canvas's bottom center becomes the origin of the world, so a character drawn standing on the
   canvas bottom stands on the ground line.
 - Layer order becomes draw order (the bottom layer is drawn first, at the back).
-- Groups are flattened into their layers. Hidden layers (or layers in hidden groups) are imported
-  but not shown.
+- Groups are flattened into their layers and become folders in **Draw order**. Hidden layers (or
+  layers in hidden groups) are imported but not shown.
+- **Clipping masks** are painted into the layer they clip to, or kept as parts (see below).
 - Layer opacity, fill opacity and the opacity of the groups around a layer are baked into the image.
 - **Blend modes** carry over to the slot (see below).
 - **Frame sequences** on the Photoshop timeline become one part and an animation (see below).
@@ -61,16 +62,39 @@ bar lists the layers drawn with the closest mode, so you can check them.
 ### Clipping masks
 
 Layers clipped to the layer below (*Create Clipping Mask* in Photoshop, *Clip to Layer Below* in
-Clip Studio Paint) are painted into that layer on import, in their own blend mode and opacity. The
-part keeps the base layer's outline, so shading, highlights and textures never spill past it, and
-you don't have to merge them in the PSD. Every Photoshop blend mode is painted exactly except
-Dissolve, Darker Color and Lighter Color, which get the closest one.
+Clip Studio Paint) stay inside that layer, as they do in the PSD. You don't have to merge them
+first. [Import options](#import-options) choose how:
 
-- Hidden clipped layers are left out.
+- **Painted into the layer below** (the default): each clipped layer is painted into the layer it
+  clips to, in its own blend mode and opacity. The part keeps that layer's outline, so shading,
+  highlights and textures never spill past it. Every Photoshop blend mode is painted exactly except
+  Dissolve, Darker Color and Lighter Color, which get the closest one.
+- **As parts, with a clipping mask**: each clipped layer is a part of its own, with its blend mode,
+  and a clipping mask traced from the layer below clips them (*Head clip* for a layer named *Head*).
+  Choose this to animate them on their own: a shadow that slides as the head turns stays inside the
+  head.
+
+![The same face PSD imported three ways](images/psd-clipping.jpg "Before, clipped layers came in as plain parts and spilled out. Painted in, they stay inside the head. As parts, the shadow can move and stays clipped")
+
+- Hidden clipped layers are left out when painted in.
 - A layer clipped to a group, or with no layer below it, comes in as a part of its own.
-- Reimporting paints them again, so keep editing the PSD with its clipping masks. A project imported
-  before clipping masks were baked still has its clipped layers as parts: delete those after the
-  reimport, or they are drawn twice.
+- Reimporting paints them again, so keep editing the PSD with its clipping masks. A clipped layer the
+  project already has as a part (imported as parts, or before clipping masks were supported) stays a
+  part and is updated like any other.
+
+### Import options
+
+*File ▸ Import ▸ Import options…* sets how art comes in. The settings are kept for every project
+and used by every import from then on:
+
+| Option | What it does |
+| --- | --- |
+| Clipped layers | Painted into the layer below, or as parts with a clipping mask (see above). |
+| Hidden layers | On: hidden PSD layers come in as hidden parts you can show later. Off: they are left out. |
+| Groups as folders | Each PSD group becomes a folder in **Draw order**. |
+| Detect pixel art | When the art is pixel art, the pixel grid is turned on and textures stay sharp (see [Pixel grid](#pixel-grid)). |
+
+![The Import options dialog](images/import-options.jpg "File ▸ Import ▸ Import options…")
 
 ### Frame sequences
 

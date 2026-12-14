@@ -11,6 +11,7 @@ import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 
 import './style.css';
 import { App, Mode, saveSetting, saveShapes } from './app.js';
+import { openImportOptions } from './importoptions.js';
 import { ACTIONS as KEY_ACTIONS, shortcutLabel, withShortcut } from './keymap.js';
 import { icon } from './icons.js';
 import { installKeyboard, isTyping, runAction } from './keys.js';
@@ -162,6 +163,8 @@ function menus() {
         { label: t('PNG images…'), action: () => app.importImages() },
         { label: t('Aseprite…'), title: t('Each layer becomes a part, and frames and tags become animations that swap its pictures'), action: () => app.importAseprite() },
         ...(has(app, 'audio') ? ['separator', { label: t('Audio…'), action: () => app.importAudio() }] : []),
+        'separator',
+        { label: t('Import options…'), title: t('How PSDs and other art come in: clipped and hidden layers, groups, pixel art'), action: () => openImportOptions(app) },
       ]),
       submenuItem(t('Reimport'), [
         { label: t('Photoshop (PSD)…'), disabled: !reimport.psd, title: t('New art from the PSD the parts came from, keeping bones, meshes and animations'), action: () => app.reimportPsd() },

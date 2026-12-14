@@ -28,6 +28,15 @@ export const PREFS = {
   'files.autosaveMinutes': { default: 2, min: 1, max: 60 },
   'files.reopenLast': { default: false },
   'addons.enabled': { default: {} },
+  // File ▸ Import ▸ Import options…
+  /** PSD layers clipped to the one below: painted into it ('bake') or parts with a mask ('parts'). */
+  'import.psdClipped': { default: 'bake', options: ['bake', 'parts'] },
+  /** PSD hidden layers come in as hidden parts (false: left out). */
+  'import.psdHidden': { default: true },
+  /** PSD groups become folders in Draw order. */
+  'import.psdGroups': { default: true },
+  /** Pixel art is detected on import and the pixel grid turned on to keep it sharp. */
+  'import.pixelArt': { default: true },
 };
 
 /** `value` if it is valid for preference `key`, otherwise its default. */

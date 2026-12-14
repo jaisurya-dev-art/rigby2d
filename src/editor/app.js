@@ -1187,18 +1187,21 @@ export class App {
 
   /** Turns on the pixel grid for pixel art imported into a project without images; the status note. */
   pixelArtNote(hadImages, scale) {
+    if (this.prefs?.get('import.pixelArt') === false) return '';
     const grid = io.applyPixelArt(this.doc, hadImages, scale);
     if (!grid) return '';
     return joinStatus('. ', statusMessage('Pixel art: the pixel grid is on ({units} unit(s) per pixel) to keep it sharp. Change it in the Project panel', { units: grid }));
   }
 
+  /** Imports a PSD, as Import options say (clipped and hidden layers, groups). */
   async importPsd() {
     const [file] = (await this.guard(() => platform.pickImportFiles(t('Photoshop'), ['psd'], false))) ?? [];
     if (!file) return;
     try {
       const had = this.doc.images.length > 0;
       const info = {};
-      const n = await io.importPsd(file, this.doc, this.images, info);
+      const pref = (key) => this.prefs?.get(key);
+      const n = await io.importPsd(file, this.doc, this.images, info, { keepClipped: pref('import.psdClipped') === 'parts', hidden: pref('import.psdHidden') !== false, groups: pref('import.psdGroups') !== false });
       this.frameRequest = true;
       this.changed();
       this.commitHistory?.();
@@ -1206,7 +1209,8 @@ export class App {
       if (info.animations && this.anim === null) this.anim = this.doc.animations.length - info.animations;
       const notes = [statusMessage('Imported {count} layers from {file}', { count: n, file: io.basename(file.name) })];
       if (info.frames?.length) notes.push(statusMessage('Frame sequences: {names}, with the timeline as an animation', { names: info.frames.join(', ') }));
-      if (info.clipped) notes.push(statusMessage('{count} clipped layers painted into the layers they clip to', { count: info.clipped }));
+      if (info.clipped) notes.push(statusMessage('Clipped layers painted in: {count}', { count: info.clipped }));
+      if (info.masks) notes.push(statusMessage('Clipping masks traced: {count}', { count: info.masks }));
       if (info.clipApproximated?.length) notes.push(statusMessage('Clipped blend modes painted as the closest one: {list}', { list: info.clipApproximated.map((a) => `${a.name} (${a.mode})`).join(', ') }));
       if (info.approximated?.length) notes.push(statusMessage('Blend modes drawn as the closest a slot has: {list}', { list: () => info.approximated.map((a) => `${a.name} (${a.mode}: ${t({ normal: 'Normal', additive: 'Additive', multiply: 'Multiply', screen: 'Screen' }[a.blend])})`).join(', ') }));
       this.setStatus(joinStatus(...notes.flatMap((p, i) => (i ? ['. ', p] : [p])), this.pixelArtNote(had, info.pixelScale)));
@@ -1233,7 +1237,7 @@ export class App {
       if (r.added.length) parts.push(statusMessage('New parts: {names}', { names: r.added.join(', ') }));
       if (r.missing.length) parts.push(statusMessage('Not in the PSD any more (kept): {names}', { names: r.missing.join(', ') }));
       // Parts from clipped layers imported before baking now also show in the layer they clip to.
-      if (info.clipped) parts.push(statusMessage('{count} clipped layers painted into the layers they clip to', { count: info.clipped }));
+      if (info.clipped) parts.push(statusMessage('Clipped layers painted in: {count}', { count: info.clipped }));
       this.setStatus(joinStatus(...parts.flatMap((p, i) => (i ? ['. ', p] : [p]))));
     } catch (e) {
       this.setStatus(joinStatus(statusMessage('PSD reimport failed'), ': ', errorText(e)));
