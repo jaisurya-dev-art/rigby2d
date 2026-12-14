@@ -69,8 +69,9 @@ const PHYSICS_MASS = 0x80;
 const PHYSICS_GLOBALS = ['inertia', 'strength', 'damping', 'mass', 'wind', 'gravity', 'mix'];
 const PHYSICS_DEFAULTS = { inertia: 0.5, strength: 100, damping: 0.85, fps: 60, limit: 5000 };
 /** Physics key types by code (only wind keys have been observed so far). */
-const PHYSICS_KEY_TYPES = { 5: 'wind' };
-const PHYSICS_KEY_CODES = { wind: 5 };
+/** Physics timelines by their .skel type code (3 is not used, reset keys are read on their own). */
+const PHYSICS_KEY_TYPES = { 0: 'inertia', 1: 'strength', 2: 'damping', 4: 'mass', 5: 'wind', 6: 'gravity', 7: 'mix' };
+const PHYSICS_KEY_CODES = Object.fromEntries(Object.entries(PHYSICS_KEY_TYPES).map(([code, kind]) => [kind, Number(code)]));
 const IK_SKIN = 0x01;
 const IK_BEND_NEGATIVE = 0x04;
 const IK_MIX_NOT_0 = 0x20;
@@ -109,6 +110,9 @@ const PATH_CONSTANT_SPEED = 0x20;
 const PATH_WEIGHTED = 0x40;
 /** Bounding box and clipping attachments: the vertices are weighted. */
 const VERTICES_WEIGHTED = 0x10;
+/** Clipping attachment options (4.3): the polygon is convex / keep what is outside it. */
+const CLIP_CONVEX = 0x20;
+const CLIP_INVERSE = 0x40;
 /** Colors exporters leave out of JSON when unchanged. */
 const DEFAULT_COLORS = { boundingbox: '60f000ff', path: 'ff7f00ff' };
 /** Region/mesh: the attachment has a name different from its key. */
@@ -433,7 +437,7 @@ export function readSkeletonBinary(bytes) {
   const nAnimations = r.varint();
   for (let i = 0; i < nAnimations; i++) {
     const name = r.string();
-    out.animations[name] = readAnimation(r, out, eventNames);
+    out.animations[name] = readAnimation(r, out, eventNames, nonessential);
   }
   // Slider constraints name their animation after the animations: one index per slider.
   const animationNames = Object.keys(out.animations);
@@ -594,6 +598,10 @@ function readPhysics(r, name, out) {
   const flags = r.byte();
   if (flags & 0x01) c.skin = true;
   for (const [bit, key] of PHYSICS_PROPERTIES) if (flags & bit) c[key] = r.float();
+  // scaleX also carries the scaleY mode (4.3): below -2 volume, below 0 uniform.
+  if (c.scaleX < -2) Object.assign(c, { scaleX: shortestFloat(Math.fround(-2 - c.scaleX)), scaleY: 'volume' });
+  else if (c.scaleX < 0) Object.assign(c, { scaleX: shortestFloat(Math.fround(-1 - c.scaleX)), scaleY: 'uniform' });
+  if (c.scaleX === 0) delete c.scaleX;
   if (flags & PHYSICS_LIMIT) c.limit = r.float();
   const fps = r.byte();
   if (fps !== PHYSICS_DEFAULTS.fps) c.fps = fps;
@@ -711,9 +719,12 @@ function readSkin(r, out, nonessential) {
 function readAttachment(r, flags, key, nonessential) {
   const type = flags & 0x07;
   if (type === ATTACHMENT_BOUNDINGBOX || type === ATTACHMENT_CLIPPING) {
-    if ((flags & ~VERTICES_WEIGHTED) !== type) throw new Unsupported(`Attachment options (flags 0x${flags.toString(16)}) on '${key}'`);
+    const options = type === ATTACHMENT_CLIPPING ? VERTICES_WEIGHTED | CLIP_CONVEX | CLIP_INVERSE : VERTICES_WEIGHTED;
+    if ((flags & ~options) !== type) throw new Unsupported(`Attachment options (flags 0x${flags.toString(16)}) on '${key}'`);
     const a = { type: type === ATTACHMENT_CLIPPING ? 'clipping' : 'boundingbox' };
     if (type === ATTACHMENT_CLIPPING) a.end = r.slotName(r.varint());
+    if (flags & CLIP_INVERSE) a.inverse = true;
+    if (flags & CLIP_CONVEX) a.convex = true;
     readVertices(r, a, !!(flags & VERTICES_WEIGHTED));
     if (nonessential) setColor(a, r.color());
     return a;
@@ -896,7 +907,7 @@ function readDeformKeys(r, frames) {
   return keys;
 }
 
-function readAnimation(r, out, eventNames) {
+function readAnimation(r, out, eventNames, nonessential) {
   const anim = {};
   r.varint(); // total timeline count
   const nSlots = r.varint();
@@ -1060,8 +1071,11 @@ function readAnimation(r, out, eventNames) {
     }
     (anim.events ??= []).push(key);
   }
-  const color = r.color();
-  if (color !== 'ffffffff') anim._color = color;
+  // The animation's colour is editor data: only in files exported with nonessential data.
+  if (nonessential) {
+    const color = r.color();
+    if (color !== 'ffffffff') anim._color = color;
+  }
   return anim;
 }
 
@@ -1660,13 +1674,15 @@ function writePhysics(w, c, boneIndex) {
   const limit = c.limit !== undefined && c.limit !== PHYSICS_DEFAULTS.limit;
   const mass = c.mass !== undefined && c.mass !== 1;
   let flags = c.skin ? 0x01 : 0;
-  for (const [bit, key] of PHYSICS_PROPERTIES) if (c[key]) flags |= bit;
+  const scaleYMode = c.scaleY === 'volume' ? 2 : c.scaleY === 'uniform' ? 1 : 0;
+  const values = { ...c, scaleX: scaleYMode ? -scaleYMode - (c.scaleX ?? 0) : c.scaleX };
+  for (const [bit, key] of PHYSICS_PROPERTIES) if (values[key]) flags |= bit;
   if (limit) flags |= PHYSICS_LIMIT;
   if (mass) flags |= PHYSICS_MASS;
   w.byte(CONSTRAINT_PHYSICS);
   w.varint(bone);
   w.byte(flags);
-  for (const [bit, key] of PHYSICS_PROPERTIES) if (flags & bit) w.float(c[key]);
+  for (const [bit, key] of PHYSICS_PROPERTIES) if (flags & bit) w.float(values[key]);
   if (limit) w.float(c.limit);
   w.byte(c.fps ?? PHYSICS_DEFAULTS.fps);
   for (const key of ['inertia', 'strength', 'damping']) w.float(c[key] ?? PHYSICS_DEFAULTS[key]);
@@ -1739,7 +1755,10 @@ function writeVertexAttachment(w, key, a, type, slotIndex) {
     if (weighted) flags |= PATH_WEIGHTED;
     w.byte(flags);
   } else {
-    w.byte((type === 'clipping' ? ATTACHMENT_CLIPPING : ATTACHMENT_BOUNDINGBOX) | (weighted ? VERTICES_WEIGHTED : 0));
+    let flags = (type === 'clipping' ? ATTACHMENT_CLIPPING : ATTACHMENT_BOUNDINGBOX) | (weighted ? VERTICES_WEIGHTED : 0);
+    if (type === 'clipping' && a.inverse) flags |= CLIP_INVERSE;
+    if (type === 'clipping' && a.convex) flags |= CLIP_CONVEX;
+    w.byte(flags);
   }
   if (type === 'clipping') w.varint(slotIndex.get(a.end));
   w.varint(count);

@@ -635,7 +635,11 @@ function readAttachment(a) {
     out.constantSpeed = bool(a.constantSpeed, true);
     out.lengths = a.lengths ? vec(a.lengths, null, 'lengths') : [];
   }
-  if (type === 'clipping') out.end = index(a.end, 'end', true);
+  if (type === 'clipping') {
+    out.end = index(a.end, 'end', true);
+    if (a.inverse) out.inverse = bool(a.inverse, false);
+    if (a.convex) out.convex = bool(a.convex, false);
+  }
   if (a.sequence !== undefined) out.sequence = raw(a.sequence);
   if (a.colorSet) out.colorSet = true;
   Object.assign(out, extraOf(a));
@@ -656,6 +660,8 @@ function writeAttachment(a) {
   if (a.weights) o.weights = a.weights.map((v) => v.map((w) => ({ ...w })));
   if (a.sequence !== undefined) o.sequence = raw(a.sequence);
   if (a.colorSet) o.colorSet = true;
+  if (a.inverse) o.inverse = true;
+  if (a.convex) o.convex = true;
   writeExtra(o, a);
   return o;
 }

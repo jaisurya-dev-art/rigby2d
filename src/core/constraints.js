@@ -108,6 +108,8 @@ function physicsData(d) {
   for (const key of PHYSICS_VALUES) globals[key] = !!d[`${key}Global`];
   return {
     weights: { x: d.x ?? 0, y: d.y ?? 0, rotate: d.rotate ?? 0, scaleX: d.scaleX ?? 0, shearX: d.shearX ?? 0 },
+    // What the Y axis does when scaleX stretches the X axis (4.3): nothing, the same, or keep the area.
+    scaleY: d.scaleY === 'uniform' || d.scaleY === 'volume' ? d.scaleY : 'none',
     limit: d.limit ?? 5000,
     fps: d.fps ?? 60,
     globals,
@@ -686,6 +688,13 @@ export function solvePhysics(sk, pose, c, state, sim, delta) {
       const f = (Math.hypot(to[0], to[1]) / len - 1) * w.scaleX * mix + 1;
       out.a *= f;
       out.b *= f;
+      if (c.scaleY && c.scaleY !== 'none') {
+        // Volume: the reciprocal of the stretch, eased into a line below 0.7 so a squash stays finite.
+        const v = Math.abs(f);
+        const k = c.scaleY === 'uniform' ? f : v >= 0.7 ? 1 / v : 4 - 3.67347 * v;
+        out.c *= k;
+        out.d *= k;
+      }
     }
   }
   return { world: new Map([[c.bone, out]]) };

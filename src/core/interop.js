@@ -48,6 +48,7 @@ const DEFAULT_ATTACHMENT_COLORS = { boundingbox: '60F000FF', path: 'FF7F00FF', p
 const KNOWN_ATTACHMENT_FIELDS = new Set([
   'type', 'name', 'path', 'x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'color', 'uvs', 'triangles', 'hull', 'edges',
   'vertices', 'vertexCount', 'parent', 'source', 'skin', 'deform', 'timelines', 'closed', 'constantSpeed', 'lengths', 'end', 'sequence',
+  'inverse', 'convex',
 ]);
 const rest = (o, known) => {
   const out = {};
@@ -291,7 +292,12 @@ function readAttachment(key, a, slot) {
     att.constantSpeed = a.constantSpeed ?? true;
     att.lengths = (a.lengths ?? []).slice();
   }
-  if (type === 'clipping') att.end = a.end === undefined ? null : slot(a.end);
+  if (type === 'clipping') {
+    att.end = a.end === undefined ? null : slot(a.end);
+    // 4.3: keep what is outside the polygon / the polygon is convex (a hint only, never needed).
+    if (a.inverse) att.inverse = true;
+    if (a.convex) att.convex = true;
+  }
   if (a.sequence !== undefined) att.sequence = clone(a.sequence);
   const extra = rest(a, KNOWN_ATTACHMENT_FIELDS);
   if (extra) att.extra = extra;
@@ -627,7 +633,7 @@ function setupBounds(sk) {
   for (const i of pose.drawOrder) {
     const att = pose.slotAttachment(sk, i);
     if (att?.type === 'clipping') {
-      clipper = new Clipper(pose.worldVertices(sk, i, att));
+      clipper = new Clipper(pose.worldVertices(sk, i, att), !!att.inverse);
       clipEnd = att.end === i ? null : (att.end ?? null); // ending at its own slot means: to the end
     } else if (quads.has(i)) {
       const q = quads.get(i);
@@ -877,6 +883,8 @@ function writeAttachment(a, slotName, v43) {
     o.lengths = a.lengths.slice();
   }
   if (a.type === 'clipping' && a.end !== null && a.end !== undefined) o.end = slotName(a.end);
+  if (a.type === 'clipping' && a.inverse) o.inverse = true;
+  if (a.type === 'clipping' && a.convex) o.convex = true;
   if (a.width !== undefined && (a.type === 'region' || a.width)) o.width = round(a.width);
   if (a.height !== undefined && (a.type === 'region' || a.height)) o.height = round(a.height);
   const def = hexToColor(DEFAULT_ATTACHMENT_COLORS[a.type], WHITE);

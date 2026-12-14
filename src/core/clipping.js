@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Clipping attachments: a polygon that masks the slots drawn after it (up to its end slot).
 // The polygon is split into triangles (it may be concave) and each drawn triangle is clipped
-// against each of them, interpolating UVs.
+// against each of them, interpolating UVs. An inverse mask keeps what is outside the polygon
+// instead: each mask triangle is cut out of what is left of the drawn triangle.
 
 /** Signed area of a flat [x, y, ...] polygon (positive when counter-clockwise, Y up). */
 function signedArea(p) {
@@ -49,39 +50,64 @@ export function triangulate(polygon) {
 }
 
 /**
- * Clips a convex polygon of vertices [{x, y, u, v}] against a counter-clockwise convex triangle
- * (Sutherland-Hodgman). Returns the clipped polygon (possibly empty).
+ * The part of a convex polygon of vertices [{x, y, u, v}] on one side of the line through edge `e`
+ * of a counter-clockwise triangle: its inside (left, the edge included) or, with `outside`, the rest.
  */
-function clipConvex(poly, tri) {
-  let out = poly;
-  for (let e = 0; e < 3 && out.length; e++) {
-    const ax = tri[2 * e];
-    const ay = tri[2 * e + 1];
-    const bx = tri[(2 * e + 2) % 6];
-    const by = tri[(2 * e + 3) % 6];
-    const side = (p) => (bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax);
-    const input = out;
-    out = [];
-    for (let i = 0; i < input.length; i++) {
-      const p = input[i];
-      const q = input[(i + 1) % input.length];
-      const sp = side(p);
-      const sq = side(q);
-      if (sp >= 0) out.push(p);
-      if (sp >= 0 !== sq >= 0) {
-        const t = sp / (sp - sq);
-        out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, u: p.u + (q.u - p.u) * t, v: p.v + (q.v - p.v) * t });
-      }
+function clipEdge(poly, tri, e, outside = false) {
+  const ax = tri[2 * e];
+  const ay = tri[2 * e + 1];
+  const bx = tri[(2 * e + 2) % 6];
+  const by = tri[(2 * e + 3) % 6];
+  const keep = (s) => (outside ? s < 0 : s >= 0);
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    const sp = (bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax);
+    const sq = (bx - ax) * (q.y - ay) - (by - ay) * (q.x - ax);
+    if (keep(sp)) out.push(p);
+    if (keep(sp) !== keep(sq)) {
+      const t = sp / (sp - sq);
+      out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, u: p.u + (q.u - p.u) * t, v: p.v + (q.v - p.v) * t });
     }
   }
   return out;
 }
 
+/**
+ * Clips a convex polygon of vertices [{x, y, u, v}] against a counter-clockwise convex triangle
+ * (Sutherland-Hodgman). Returns the clipped polygon (possibly empty).
+ */
+function clipConvex(poly, tri) {
+  let out = poly;
+  for (let e = 0; e < 3 && out.length; e++) out = clipEdge(out, tri, e);
+  return out;
+}
+
+/**
+ * The parts of a convex polygon outside a counter-clockwise triangle, as convex polygons that don't
+ * overlap: outside the first edge, then outside the second of what is inside the first, and so on.
+ */
+function subtractTriangle(poly, tri) {
+  const pieces = [];
+  let inside = poly;
+  for (let e = 0; e < 3 && inside.length >= 3; e++) {
+    const out = clipEdge(inside, tri, e, true);
+    if (out.length >= 3) pieces.push(out);
+    inside = clipEdge(inside, tri, e);
+  }
+  return pieces;
+}
+
 /** An active clipping region: triangles of the clip polygon in world space. */
 export class Clipper {
-  /** @param {number[]} polygon world vertices [x, y, ...] */
-  constructor(polygon) {
+  /**
+   * @param {number[]} polygon world vertices [x, y, ...]
+   * @param {boolean} [inverse] keep what is outside the polygon instead of inside
+   */
+  constructor(polygon, inverse = false) {
     this.triangles = triangulate(polygon);
+    this.inverse = inverse;
   }
 
   /**
@@ -98,8 +124,14 @@ export class Clipper {
       // Work in counter-clockwise order so "inside" is on the left of every edge.
       const area = (tri[1].x - tri[0].x) * (tri[2].y - tri[0].y) - (tri[1].y - tri[0].y) * (tri[2].x - tri[0].x);
       if (area < 0) tri = [tri[0], tri[2], tri[1]];
-      for (const clip of this.triangles) {
-        const poly = clipConvex(tri, clip);
+      let polys;
+      if (this.inverse) {
+        polys = [tri];
+        for (const clip of this.triangles) polys = polys.flatMap((poly) => subtractTriangle(poly, clip));
+      } else {
+        polys = this.triangles.map((clip) => clipConvex(tri, clip));
+      }
+      for (const poly of polys) {
         if (poly.length < 3) continue;
         const base = outP.length / 2;
         for (const p of poly) {
