@@ -9,7 +9,11 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame.Demo
+#else
 namespace Rigby2D.Fna.Demo
+#endif
 {
     sealed class ShowcaseGame : Game
     {
@@ -234,8 +238,8 @@ namespace Rigby2D.Fna.Demo
 
         void SetTitle()
         {
-            Window.Title = gallery ? "Rigby2D FNA - Gallery | 1-3 select, Space next clip, F mirror, P pause, R reset"
-                : "Rigby2D FNA - Action | Space slash, arrows move, F mirror, P pause, R reset";
+            Window.Title = gallery ? "Rigby2D " + Program.BackendName + " - Gallery | 1-3 select, Space next clip, F mirror, P pause, R reset"
+                : "Rigby2D " + Program.BackendName + " - Action | Space slash, arrows move, F mirror, P pause, R reset";
         }
 
         protected override void Draw(GameTime gameTime)
@@ -333,7 +337,7 @@ namespace Rigby2D.Fna.Demo
             Rect(0, 0, W, H, new Color(13, 20, 33));
             Glow(new Rectangle(-120, -270, 950, 680), new Color(22, 68, 96, 255));
             Rect(48, 36, 4, 75, Cyan);
-            Text("RIGBY2D / FNA", 64, 39, 3, Ink);
+            Text("RIGBY2D / " + Program.BackendName.ToUpperInvariant(), 64, 39, 3, Ink);
             Text(gallery ? "02 / ANIMATION GALLERY" : "01 / INTERACTIVE ACTION", 64, 76, 2, Muted);
             Rect(1000, 43, 232, 34, new Color(21, 34, 52));
             Text("LIVE RUNTIME", 1016, 53, 2, Cyan);

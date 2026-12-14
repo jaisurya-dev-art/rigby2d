@@ -18,7 +18,11 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame
+#else
 namespace Rigby2D.Fna
+#endif
 {
     /// <summary>
     /// A CPU-owned snapshot of built interleaved geometry, suitable for sharing
@@ -179,11 +183,16 @@ namespace Rigby2D.Fna
 
     // A draw packet stores offsets in index elements (not bytes), with an
     // independent base vertex for each batch and an explicit index width.
-    internal struct FrozenDraw
+    internal struct FrozenDraw : IRigbyIndexCommand
     {
         public int Page, BaseVertex, NumVertices, Start, Count;
         public Rigby2D.Blend Blend;
         public bool Wide;
+        RigbyIndexRange IRigbyIndexCommand.Range
+        {
+            get => new RigbyIndexRange { Base = BaseVertex, Vertices = NumVertices, Start = Start, Count = Count, Wide = Wide };
+            set { BaseVertex = value.Base; NumVertices = value.Vertices; Start = value.Start; Count = value.Count; Wide = value.Wide; }
+        }
     }
 
     internal sealed class FrozenPacket
@@ -222,7 +231,14 @@ namespace Rigby2D.Fna
             Skeleton = source.Skeleton;
             var p = source.PrepareGpu();
             if (p.Wide.Length > 0 && device.GraphicsProfile == GraphicsProfile.Reach)
-                throw new NotSupportedException("A frozen batch exceeds 16-bit index reach: use HiDef.");
+            {
+                var narrow = new RigbyNarrower<FrozenDraw>();
+                narrow.Convert(p.Vertices, p.Narrow, p.Wide, p.Draws, p.Draws.Length);
+                p.Vertices = RigbyNarrower<FrozenDraw>.Used(narrow.Vertices, narrow.VertexCount);
+                p.Narrow = RigbyNarrower<FrozenDraw>.Used(narrow.Indices, narrow.IndexCount);
+                p.Draws = RigbyNarrower<FrozenDraw>.Used(narrow.Commands, narrow.CommandCount);
+                p.Wide = Array.Empty<int>();
+            }
             Draws = p.Draws;
             VertexCount = p.Vertices.Length;
             IndexCount = p.Narrow.Length + p.Wide.Length;

@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- One renderer and core; compile against the selected MonoGame framework. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Rigby2D.MonoGame</AssemblyName>
+    <RootNamespace>Rigby2D.MonoGame</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../unity/com.rigby2d.unity/package.json')), '"version":\s*"([^"]+)"').Groups[1].Value)</Version>
+    <PackageId>Rigby2D.MonoGame.$(MonoGameBackend)</PackageId>
+    <Authors>Rigby2D</Authors>
+    <Description>Shared Rigby2D skeletal animation renderer for MonoGame, with two-color tint, batching, Reach and HiDef, and resident frozen geometry.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://rigby2d.com/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jaisurya-dev-art/rigby2d</RepositoryUrl>
+    <PackageTags>2d;animation;skeletal;rigging;monogame</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../fna/Rigby2D.FNA/*.cs" LinkBase="Shared" />
+    <InternalsVisibleTo Include="Rigby2D.MonoGame.Tests" />
+    <ProjectReference Include="../../csharp/Rigby2D.Core/Rigby2D.Core.csproj" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="[$(MonoGameVersion)]" Condition="'$(MonoGameBackend)' == 'DesktopGL'" />
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="[$(MonoGameVersion)]" Condition="'$(MonoGameBackend)' == 'WindowsDX'" />
+    <EmbeddedResource Include="Shaders/RigbySkeleton.OpenGL.mgfxo" LogicalName="Rigby2D.MonoGame.RigbySkeleton.OpenGL.mgfxo" />
+    <EmbeddedResource Include="Shaders/RigbySkeleton.DirectX_11.mgfxo" LogicalName="Rigby2D.MonoGame.RigbySkeleton.DirectX_11.mgfxo" />
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

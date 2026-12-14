@@ -14,7 +14,11 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame
+#else
 namespace Rigby2D.Fna
+#endif
 {
     /// <summary>A captured mesh and its fixed affine placement within a chunk.</summary>
     public readonly struct RigbyFrozenInstance
@@ -168,28 +172,38 @@ namespace Rigby2D.Fna
             Device = device ?? throw new ArgumentNullException(nameof(device));
             // Commands are immutable within the runtime and can be shared with
             // the CPU snapshot. The GPU object retains no CPU vertex/index arrays.
+            var vertices = source.Vertices;
+            var narrow = source.Narrow;
+            var wide = source.Wide;
             Commands = source.Commands;
-            VertexCount = source.VertexCount;
-            BufferBytes = source.BufferBytes;
-            if (source.Wide.Length > 0 && device.GraphicsProfile == GraphicsProfile.Reach)
-                throw new NotSupportedException("A static chunk contains a wide batch; use HiDef.");
+            if (wide.Length > 0 && device.GraphicsProfile == GraphicsProfile.Reach)
+            {
+                var packed = new RigbyNarrower<RigbyDrawCommand>();
+                packed.Convert(vertices, narrow, wide, Commands, Commands.Length);
+                vertices = RigbyNarrower<RigbyDrawCommand>.Used(packed.Vertices, packed.VertexCount);
+                narrow = RigbyNarrower<RigbyDrawCommand>.Used(packed.Indices, packed.IndexCount);
+                Commands = RigbyNarrower<RigbyDrawCommand>.Used(packed.Commands, packed.CommandCount);
+                wide = Array.Empty<int>();
+            }
+            VertexCount = vertices.Length;
+            BufferBytes = (long)VertexCount * RigbyVertex.SizeInBytes + (long)narrow.Length * 2 + (long)wide.Length * 4;
             ValidateResources();
             try
             {
                 if (VertexCount > 0)
                 {
                     Vertices = new VertexBuffer(device, RigbyVertex.Declaration, VertexCount, BufferUsage.WriteOnly);
-                    Vertices.SetData(source.Vertices);
+                    Vertices.SetData(vertices);
                 }
-                if (source.Narrow.Length > 0)
+                if (narrow.Length > 0)
                 {
-                    Narrow = new IndexBuffer(device, IndexElementSize.SixteenBits, source.Narrow.Length, BufferUsage.WriteOnly);
-                    Narrow.SetData(source.Narrow);
+                    Narrow = new IndexBuffer(device, IndexElementSize.SixteenBits, narrow.Length, BufferUsage.WriteOnly);
+                    Narrow.SetData(narrow);
                 }
-                if (source.Wide.Length > 0)
+                if (wide.Length > 0)
                 {
-                    Wide = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, source.Wide.Length, BufferUsage.WriteOnly);
-                    Wide.SetData(source.Wide);
+                    Wide = new IndexBuffer(device, IndexElementSize.ThirtyTwoBits, wide.Length, BufferUsage.WriteOnly);
+                    Wide.SetData(wide);
                 }
             }
             // Release any partially created buffers on failure; material

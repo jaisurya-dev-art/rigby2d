@@ -9,7 +9,11 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame
+#else
 namespace Rigby2D.Fna
+#endif
 {
     /// <summary>
     /// Position (x, y, z), light color (RGBA8, straight alpha), texture coordinate, dark color (RGBA8;

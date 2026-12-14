@@ -15,7 +15,11 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Rigby2D;
+#if RIGBY_MONOGAME
+using Rigby2D.MonoGame;
+#else
 using Rigby2D.Fna;
+#endif
 
 static class Program
 {
@@ -56,8 +60,10 @@ static class Program
         Run("blend states", BlendStates);
         Run("batches merge across characters, draw order kept", () => Merging(skeleton));
         Run("different pages never merge", () => Pages(data, atlas, skeleton));
-        Run("16-bit reach: commands split at 65,536 vertices", () => NarrowLimit(skeleton));
-        Run("32-bit indices for a batch over 65,536 vertices", WideBatch);
+        Run("16-bit reach: commands split at 65,535 vertices", () => NarrowLimit(skeleton));
+        Run("32-bit indices for a batch over 65,535 vertices", WideBatch);
+        Run("portable 16-bit boundary", () => IndexBoundaryTests.Run(skeleton, Check));
+        Run("Reach ordered 16-bit partitions", () => NarrowTests.Run(Check));
         Run("atlas samplers and alpha mode", Samplers);
         Run("readable errors", () => Errors(data, atlas, skeleton));
         Run("renderer lifecycle: failed End, Dispose", () => Lifecycle(skeleton));

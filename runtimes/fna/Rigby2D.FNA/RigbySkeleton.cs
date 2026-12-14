@@ -13,7 +13,11 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame
+#else
 namespace Rigby2D.Fna
+#endif
 {
     public sealed class RigbySkeleton : IDisposable
     {
@@ -27,9 +31,23 @@ namespace Rigby2D.Fna
         /// "pma: true", and the straight pages that Load premultiplied while loading them.
         /// </summary>
         public readonly bool[] PremultipliedAlpha;
-        /// <summary>The sampler each page's filter and repeat settings ask for.</summary>
+        /// <summary>Page sampler descriptors. Use GetSamplerState for direct binding; do not dispose shared states.</summary>
         public readonly SamplerState[] Samplers;
         readonly bool ownsPages;
+
+        /// <summary>Returns the page sampler resolved for this device. The state
+        /// is borrowed: do not mutate or dispose it. Use this method for direct binding.</summary>
+        public SamplerState GetSamplerState(GraphicsDevice device, int page)
+        {
+            if (device == null) throw new ArgumentNullException(nameof(device));
+            if ((uint)page >= (uint)Samplers.Length) throw new ArgumentOutOfRangeException(nameof(page));
+#if RIGBY_MONOGAME
+            return RigbyDeviceStates.For(device).Sampler(Samplers[page]);
+#else
+            return Samplers[page];
+#endif
+        }
+
 
         /// <summary>
         /// Wraps loaded data. pages must follow atlas.Pages; when ownsPages is true, Dispose disposes
@@ -70,15 +88,62 @@ namespace Rigby2D.Fna
             var data = Skeletons.Load(File.ReadAllBytes(skeletonPath));
             var atlas = Atlas.Parse(File.ReadAllText(atlasPath));
             string folder = Path.GetDirectoryName(Path.GetFullPath(atlasPath));
+            return LoadPages(device, data, atlas, name =>
+            {
+                string file = Path.Combine(folder, name);
+                if (!File.Exists(file)) throw new FileNotFoundException($"Atlas page '{name}' was not found next to '{atlasPath}'.", file);
+                return File.OpenRead(file);
+            });
+        }
+
+        /// <summary>
+        /// Loads an export from caller-owned streams at their current positions.
+        /// The provider opens each atlas page by name; the runtime disposes those
+        /// page streams, but never disposes the skeleton or atlas stream.
+        /// Supports non-seekable input. Loading and texture creation are synchronous.
+        /// </summary>
+        public static RigbySkeleton Load(GraphicsDevice device, Stream skeleton, Stream atlas,
+            Func<string, Stream> openPage)
+        {
+            if (device == null) throw new ArgumentNullException(nameof(device));
+            if (skeleton == null) throw new ArgumentNullException(nameof(skeleton));
+            if (atlas == null) throw new ArgumentNullException(nameof(atlas));
+            if (openPage == null) throw new ArgumentNullException(nameof(openPage));
+            SkeletonData data;
+            using (var buffer = new MemoryStream())
+            {
+                skeleton.CopyTo(buffer);
+                data = Skeletons.Load(buffer.ToArray());
+            }
+            Atlas parsed;
+            using (var reader = new StreamReader(atlas, System.Text.Encoding.UTF8, true, 1024, true))
+                parsed = Atlas.Parse(reader.ReadToEnd());
+            return LoadPages(device, data, parsed, openPage);
+        }
+
+        static RigbySkeleton LoadPages(GraphicsDevice device, SkeletonData data, Atlas atlas, Func<string, Stream> openPage)
+        {
             var pages = new Texture2D[atlas.Pages.Count];
             try
             {
                 for (int i = 0; i < pages.Length; i++)
                 {
-                    string file = Path.Combine(folder, atlas.Pages[i].Name);
-                    if (!File.Exists(file)) throw new FileNotFoundException($"Atlas page '{atlas.Pages[i].Name}' was not found next to '{atlasPath}'.", file);
-                    using (var stream = File.OpenRead(file))
-                        pages[i] = Texture2D.FromStream(device, stream);
+                    string name = atlas.Pages[i].Name;
+                    using (var stream = openPage(name) ?? throw new FileNotFoundException($"No stream was supplied for atlas page '{name}'.", name))
+                    {
+                        if (stream.CanSeek) pages[i] = Texture2D.FromStream(device, stream);
+                        else
+                        {
+                            // Some framework decoders require seeking; keep the
+                            // public provider contract independent of that detail.
+                            using (var buffer = new MemoryStream())
+                            {
+                                stream.CopyTo(buffer);
+                                buffer.Position = 0;
+                                pages[i] = Texture2D.FromStream(device, buffer);
+                            }
+                        }
+                    }
                     if (!atlas.Pages[i].Pma) Premultiply(pages[i]);
                 }
                 var skeleton = new RigbySkeleton(data, atlas, pages, true);
@@ -150,18 +215,34 @@ namespace Rigby2D.Fna
             int key = (minPoint ? 8 : 0) + (magPoint ? 4 : 0) + (wrapU ? 2 : 0) + (wrapV ? 1 : 0);
             lock (shared)
             {
-                return shared[key] ?? (shared[key] = new SamplerState
-                {
-                    Name = "Rigby2D." + (minPoint ? "MinPoint" : "MinLinear") + (magPoint ? "MagPoint" : "MagLinear")
-                        + (wrapU ? "WrapU" : "ClampU") + (wrapV ? "WrapV" : "ClampV"),
-                    Filter = Filter(minPoint, magPoint),
-                    AddressU = wrapU ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
-                    AddressV = wrapV ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
-                });
+                return shared[key] ?? (shared[key] = CreateSharedSampler(key));
             }
         }
 
-        /// <summary>The FNA filter for a minification and a magnification choice (no mipmaps).</summary>
+        internal static SamplerState CreateSharedSampler(int key)
+        {
+            bool minPoint = (key & 8) != 0, magPoint = (key & 4) != 0;
+            bool wrapU = (key & 2) != 0, wrapV = (key & 1) != 0;
+            return new SamplerState
+            {
+                Name = "Rigby2D." + (minPoint ? "MinPoint" : "MinLinear") + (magPoint ? "MagPoint" : "MagLinear")
+                    + (wrapU ? "WrapU" : "ClampU") + (wrapV ? "WrapV" : "ClampV"),
+                Filter = Filter(minPoint, magPoint),
+                AddressU = wrapU ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
+                AddressV = wrapV ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
+            };
+        }
+
+#if RIGBY_MONOGAME
+        internal static int SharedSamplerKey(SamplerState sampler)
+        {
+            for (int i = 0; i < shared.Length; i++)
+                if (ReferenceEquals(sampler, shared[i]) && sampler != null) return i;
+            return -1;
+        }
+#endif
+
+        /// <summary>The texture filter for a minification and a magnification choice (no mipmaps).</summary>
         static TextureFilter Filter(bool minPoint, bool magPoint)
         {
             if (minPoint && magPoint) return TextureFilter.Point;

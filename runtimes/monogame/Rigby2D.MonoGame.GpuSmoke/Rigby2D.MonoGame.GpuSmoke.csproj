@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Rigby2D.MonoGame/Rigby2D.MonoGame.csproj" />
+  </ItemGroup>
+</Project>

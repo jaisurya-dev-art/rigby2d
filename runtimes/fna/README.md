@@ -139,7 +139,7 @@ including a perspective view-projection for 2.5D rendering.
 - Dispose the renderer and the skeletons in `UnloadContent`. A skeleton disposes the textures it
   loaded, never ones you passed with `ownsPages: false`. A disposed renderer throws
   `ObjectDisposedException` instead of drawing.
-- If drawing throws inside `End` (for example 32-bit indices on a `Reach` device), the frame still
+- If drawing throws inside `End` (for example an invalid or disposed graphics resource), the frame still
   ends: the recorded draws are dropped and the next `Begin` works.
 - A renderer and each mutable pose must be used by one thread at a time. Keep graphics
   resource creation, upload, submission and disposal on the graphics device's owning thread.
@@ -279,9 +279,9 @@ from the CPU group after a device reset.
   vertices on the CPU (a translation is three additions per vertex), so characters at different
   places share one draw call. A larger character keeps its block copy and the GPU applies `world`:
   transforming a thousand vertices costs more than the draw call it would save.
-- **16-bit indices.** Each draw indexes at most 65,536 vertices from its base vertex, which every
-  FNA profile supports; a longer run starts a new draw. A single batch larger than that uses 32-bit
-  indices, which needs `GraphicsProfile.HiDef`.
+- **16-bit indices.** Each narrow draw uses at most 65,535 vertices and
+  avoids relative index 0xFFFF. For wider batches HiDef uses 32-bit indices
+  and Reach remaps complete triangles in order.
 - **Two-color tint and alpha in the shader.** `RigbySkeleton.fx` maps the texture's white to the
   light color and black to the dark color, reads pages with premultiplied or straight alpha (the
   atlas's `pma` flag) and writes premultiplied color, so the four blend modes (normal, additive,
@@ -395,3 +395,12 @@ vertex words and triangle order, lifecycle and steady-state allocations without 
 Before contributing, see [CONTRIBUTING.md](../../CONTRIBUTING.md) and run the applicable
 runtime and repository checks. The measured results describe this development snapshot,
 not an upstream release or a completed cross-platform certification.
+
+## Shared renderer additions
+
+Resident geometry is remapped once during upload.
+
+The stream overload of RigbySkeleton.Load leaves the caller's skeleton and
+atlas streams open and closes the image streams returned by its page provider.
+The optional RigbyDebugRenderer draws evaluated bones, links and local axes.
+See the [MonoGame guide](../monogame/README.md) for shared API details.

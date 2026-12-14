@@ -19,7 +19,11 @@ using System;
 using System.Globalization;
 using System.IO;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame.Demo
+#else
 namespace Rigby2D.Fna.Demo
+#endif
 {
     sealed class Options
     {
@@ -94,6 +98,11 @@ namespace Rigby2D.Fna.Demo
 
     static class Program
     {
+#if RIGBY_MONOGAME
+        internal const string BackendName = "MonoGame";
+#else
+        internal const string BackendName = "FNA";
+#endif
         static int Main(string[] args)
         {
             Options options;
@@ -104,7 +113,15 @@ namespace Rigby2D.Fna.Demo
                 return 2;
             }
             // FNA reads the driver when it starts, so this goes before the game is created.
+#if RIGBY_MONOGAME
+            if (options.Driver != null)
+            {
+                Console.Error.WriteLine("Select the MonoGame backend at build time with MonoGameBackend=DesktopGL or WindowsDX.");
+                return 2;
+            }
+#else
             if (options.Driver != null) Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", options.Driver);
+#endif
             if (options.Showcase == "scene")
             {
                 using (var scene = new SceneDemoGame(options))

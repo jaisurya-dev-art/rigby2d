@@ -1,0 +1,40 @@
+# CPU-only CI proposal. GPU validation requires a real graphics device.
+name: MonoGame runtime
+
+on:
+  pull_request:
+    paths: ['runtimes/fna/**', 'runtimes/monogame/**', 'runtimes/csharp/**', 'runtimes/unity/com.rigby2d.unity/Runtime/Core/**', '.github/workflows/monogame.yml']
+  push:
+    branches: [develop, main]
+    paths: ['runtimes/fna/**', 'runtimes/monogame/**', 'runtimes/csharp/**', 'runtimes/unity/com.rigby2d.unity/Runtime/Core/**', '.github/workflows/monogame.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            backend: DesktopGL
+          - os: ubuntu-latest
+            backend: DesktopGL
+          - os: windows-latest
+            backend: WindowsDX
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Shared CPU tests
+        run: dotnet run -c Release --project runtimes/monogame/Rigby2D.MonoGame.Tests -p:MonoGameBackend=${{ matrix.backend }}
+      - name: Build demo
+        run: dotnet build -c Release runtimes/monogame/Rigby2D.MonoGame.Demo -p:MonoGameBackend=${{ matrix.backend }}
+      - name: Build GPU smoke test (not executed on CI)
+        run: dotnet build -c Release runtimes/monogame/Rigby2D.MonoGame.GpuSmoke -p:MonoGameBackend=${{ matrix.backend }}
+      - name: Pack runtime (not published)
+        run: dotnet pack -c Release runtimes/monogame/Rigby2D.MonoGame -p:MonoGameBackend=${{ matrix.backend }} -o ./artifacts
