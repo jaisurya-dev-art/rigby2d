@@ -7,7 +7,7 @@
 import * as PIXI from 'https://cdn.jsdelivr.net/npm/pixi.js@8.22.0/dist/pixi.min.mjs';
 import { rigbyPixi } from '../runtimes/pixi/rigby-pixi.ts';
 
-const { loadRigby, RigbySkeleton } = rigbyPixi(PIXI);
+const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
 
 const app = new PIXI.Application();
 await app.init({
@@ -19,10 +19,14 @@ await app.init({
 });
 document.getElementById('game').appendChild(app.canvas);
 
-const [nilaData, robotData] = await Promise.all([
-  loadRigby('../branding/nila/export/nila.skel', '../branding/nila/export/nila.atlas'),
-  loadRigby('../branding/rigbytron/export/rigbytron.json', '../branding/rigbytron/export/rigbytron.atlas'),
+await PIXI.Assets.load([
+  '../branding/nila/export/nila.skel',
+  '../branding/nila/export/nila.atlas',
+  '../branding/rigbytron/export/rigbytron.json',
+  '../branding/rigbytron/export/rigbytron.atlas',
 ]);
+const nilaData = getRigby('../branding/nila/export/nila.skel', '../branding/nila/export/nila.atlas');
+const robotData = getRigby('../branding/rigbytron/export/rigbytron.json', '../branding/rigbytron/export/rigbytron.atlas');
 
 // Ground, drawn before the skeletons: they share the frame (and the batcher) with everything else.
 app.stage.addChild(new PIXI.Graphics().rect(0, app.screen.height - 80, app.screen.width, 80).fill(0x2d4f7c));

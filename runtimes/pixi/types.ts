@@ -456,10 +456,16 @@ export interface RigbyPixiOptions {
 /** What `rigbyPixi(PIXI)` returns. */
 export interface RigbyPixiRuntime {
   /**
-   * Loads a skeleton (`.skel` or `.json`), its `.atlas` and the atlas pages (through PixiJS
-   * `Assets`, from the atlas's folder). Loading the same pair again returns the same data.
+   * The skeleton data for a skeleton (`.skel` or `.json`) and a `.atlas` already loaded with
+   * `Assets.load` / `Assets.loadBundle` (asset aliases or URLs). Made once per pair, then shared.
+   * Throws if either is not loaded.
    */
-  loadRigby(skeletonUrl: string, atlasUrl: string): Promise<RigbyData>;
+  getRigby(skeleton: string, atlas: string): RigbyData;
+  /**
+   * Loads a skeleton, its `.atlas` and the atlas pages with `Assets.load`, then returns the data.
+   * @deprecated Use `Assets.load([skeleton, atlas])` (or a bundle) and then `getRigby(skeleton, atlas)`.
+   */
+  loadRigby(skeleton: string, atlas: string): Promise<RigbyData>;
   /** Builds skeleton data from what is already in memory. */
   parseRigby(skeleton: SkeletonSource, atlasText: string, textures: PageTextures): RigbyData;
   RigbySkeleton: RigbySkeletonConstructor;

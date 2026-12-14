@@ -7,8 +7,9 @@
 //
 //   import * as PIXI from 'pixi.js';
 //   import { rigbyPixi } from './rigby-pixi.ts';
-//   const { loadRigby, RigbySkeleton } = rigbyPixi(PIXI);
-//   const nila = new RigbySkeleton(await loadRigby('nila.skel', 'nila.atlas'), { animation: 'idle' });
+//   const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
+//   await PIXI.Assets.load(['nila.skel', 'nila.atlas']);
+//   const nila = new RigbySkeleton(getRigby('nila.skel', 'nila.atlas'), { animation: 'idle' });
 //   app.stage.addChild(nila);
 //
 // See runtimes/pixi/README.md.
@@ -64,6 +65,7 @@ export const BLEND_MODES = { normal: 'normal', additive: 'add', multiply: 'multi
 const WASM_BLENDS: readonly CoreBlend[] = ['normal', 'additive', 'multiply', 'screen'];
 
 /** The folder part of a URL, with its trailing slash: "assets/nila.atlas" -> "assets/". */
+const registeredLoaders = new WeakSet<object>();
 const folderOf = (url: string): string => url.slice(0, url.lastIndexOf('/') + 1);
 
 type Color3 = [number, number, number];
@@ -119,7 +121,7 @@ interface Follower {
 
 /**
  * Creates the runtime for a PixiJS namespace (`import * as PIXI from 'pixi.js'`, or the `PIXI`
- * global of the script build). Returns { loadRigby, parseRigby, RigbySkeleton, RigbyData }.
+ * global of the script build). Returns { getRigby, parseRigby, loadRigby (deprecated), RigbySkeleton, RigbyData }.
  */
 export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiNamespace }).PIXI as PixiNamespace, { wasm = null }: RigbyPixiOptions = {}): RigbyPixiRuntime {
   if (!PIXI?.Mesh || !PIXI?.MeshGeometry || !PIXI?.Container) throw new Error('Rigby2D: pass the PixiJS namespace (PixiJS 8): rigbyPixi(PIXI)');
@@ -185,41 +187,82 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
     return result;
   }
 
-  const cache = new Map<string, Promise<RigbyData>>();
+  /** What `Assets.load` gives for a `.atlas`: its text and the loaded page textures. */
+  type AtlasAsset = { text: string; pages: Map<string, Texture> };
+  const isAtlasAsset = (v: unknown): v is AtlasAsset => !!v && typeof v === 'object' && 'text' in v && 'pages' in v;
+  const urlPath = (url: string): string => url.split(/[?#]/)[0].toLowerCase();
+  const fetchOk = async (url: string): Promise<Response> => {
+    const fetcher = DOMAdapter?.get?.().fetch?.bind(DOMAdapter.get()) ?? globalThis.fetch;
+    const res = await fetcher(url);
+    if (!res.ok) throw new Error(`Rigby2D: could not load ${url} (${res.status})`);
+    return res;
+  };
+
+  // `.skel` and `.atlas` become PixiJS Assets types (`.json` skeletons already are), so a manifest or
+  // bundle can list them: `Assets.load(['hero-skeleton', 'hero-atlas'])`. Registered once per PIXI.
+  if (PIXI.extensions && !registeredLoaders.has(PIXI)) {
+    registeredLoaders.add(PIXI);
+    const priority = PIXI.LoaderParserPriority.Normal;
+    PIXI.extensions.add(
+      {
+        extension: { type: PIXI.ExtensionType.LoadParser, priority, name: 'rigby-skeleton' },
+        name: 'rigby-skeleton',
+        id: 'rigby-skeleton',
+        test: (url: string) => urlPath(url).endsWith('.skel'),
+        load: async (url: string) => new Uint8Array(await (await fetchOk(url)).arrayBuffer()),
+      },
+      {
+        extension: { type: PIXI.ExtensionType.LoadParser, priority, name: 'rigby-atlas' },
+        name: 'rigby-atlas',
+        id: 'rigby-atlas',
+        test: (url: string) => urlPath(url).endsWith('.atlas'),
+        load: async (url: string): Promise<AtlasAsset> => {
+          const text = await (await fetchOk(url)).text();
+          const base = new URL(folderOf(url) || './', globalThis.location?.href ?? 'http://localhost/');
+          const pages = new Map<string, Texture>();
+          await Promise.all(
+            parseAtlas(text).pages.map(async (page) => {
+              const nearest = (page.filter?.[1] ?? page.filter?.[0] ?? 'Linear').toLowerCase().startsWith('nearest');
+              pages.set(
+                page.name,
+                await Assets.load<Texture>({
+                  src: new URL(page.name, base).href,
+                  data: { alphaMode: page.pma ? 'premultiplied-alpha' : 'premultiply-alpha-on-upload', scaleMode: nearest ? 'nearest' : 'linear' },
+                }),
+              );
+            }),
+          );
+          return { text, pages };
+        },
+      } as never,
+    );
+  }
+
+  // Keyed by the loaded asset objects, so unloading and reloading the assets gives fresh data.
+  const cache = new WeakMap<object, WeakMap<object, RigbyData>>();
 
   /**
-   * Loads a skeleton (.skel or .json), its .atlas and the atlas pages (through PixiJS Assets, from
-   * the atlas's folder). Loading the same pair again returns the same RigbyData.
+   * The skeleton data for a skeleton and an atlas already loaded with `Assets.load` (asset aliases or
+   * URLs). Made once per loaded pair, then shared. Throws if either is not loaded.
    */
-  function loadRigby(skeletonUrl: string, atlasUrl: string): Promise<RigbyData> {
-    const key = `${skeletonUrl}\n${atlasUrl}`;
-    if (!cache.has(key)) {
-      const promise = (async () => {
-        const fetcher = DOMAdapter?.get?.().fetch?.bind(DOMAdapter.get()) ?? globalThis.fetch;
-        const get = async (url: string): Promise<Response> => {
-          const res = await fetcher(url);
-          if (!res.ok) throw new Error(`Rigby2D: could not load ${url} (${res.status})`);
-          return res;
-        };
-        const [bytes, atlasText] = await Promise.all([get(skeletonUrl).then((r) => r.arrayBuffer()), get(atlasUrl).then((r) => r.text())]);
-        const atlas = parseAtlas(atlasText);
-        const textures = new Map<string, Texture>();
-        await Promise.all(
-          atlas.pages.map(async (page) => {
-            const nearest = (page.filter?.[1] ?? page.filter?.[0] ?? 'Linear').toLowerCase().startsWith('nearest');
-            const tex = await Assets.load<Texture>({
-              src: new URL(page.name, new URL(folderOf(atlasUrl) || './', globalThis.location?.href ?? 'http://localhost/')).href,
-              data: { alphaMode: page.pma ? 'premultiplied-alpha' : 'premultiply-alpha-on-upload', scaleMode: nearest ? 'nearest' : 'linear' },
-            });
-            textures.set(page.name, tex);
-          }),
-        );
-        return parseRigby(new Uint8Array(bytes), atlasText, textures);
-      })();
-      cache.set(key, promise);
-      promise.catch(() => cache.delete(key));
-    }
-    return cache.get(key) as Promise<RigbyData>;
+  function getRigby(skeleton: string, atlas: string): RigbyData {
+    const skel = Assets.get(skeleton);
+    const atlasAsset = Assets.get(atlas);
+    if (!skel || typeof skel !== 'object' || !isAtlasAsset(atlasAsset)) throw new Error(`Rigby2D: "${skeleton}" and "${atlas}" are not loaded. Call "await Assets.load([skeleton, atlas])" first.`);
+    let byAtlas = cache.get(skel);
+    if (!byAtlas) cache.set(skel, (byAtlas = new WeakMap()));
+    let data = byAtlas.get(atlasAsset);
+    if (!data) byAtlas.set(atlasAsset, (data = parseRigby(skel, atlasAsset.text, atlasAsset.pages)));
+    return data;
+  }
+
+  /**
+   * Loads a skeleton, its atlas and the atlas pages with `Assets.load`, then returns the data.
+   * @deprecated Load the skeleton and the atlas with `Assets.load` (or a bundle), then call `getRigby`.
+   */
+  async function loadRigby(skeleton: string, atlas: string): Promise<RigbyData> {
+    await Assets.load([skeleton, atlas]);
+    return getRigby(skeleton, atlas);
   }
 
   /** The two-color tint shader for one texture (a Mesh with its own shader draws outside the batcher). */
@@ -850,7 +893,7 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
     }
   }
 
-  const runtime: RigbyPixiRuntime = { loadRigby, parseRigby, RigbySkeleton, RigbyData: RigbyData as RigbyDataConstructor };
+  const runtime: RigbyPixiRuntime = { loadRigby, getRigby, parseRigby, RigbySkeleton, RigbyData: RigbyData as RigbyDataConstructor };
   return runtime;
 }
 

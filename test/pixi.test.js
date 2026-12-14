@@ -18,7 +18,8 @@ const { rigbyPixi } = await tsImport('../runtimes/pixi/rigby-pixi.ts', import.me
 // No browser here: shader programs probe a canvas for precision; give them one without WebGL.
 PIXI.DOMAdapter.set({ ...PIXI.DOMAdapter.get(), createCanvas: () => ({ getContext: () => null }) });
 
-const { parseRigby, RigbySkeleton, RigbyData } = rigbyPixi(PIXI);
+const rigby = rigbyPixi(PIXI);
+const { parseRigby, RigbySkeleton, RigbyData } = rigby;
 
 const read = (p) => fs.readFileSync(new URL(`../branding/${p}`, import.meta.url));
 /** Fresh data each time (tests change it), with one PixiJS texture per atlas page. */
@@ -205,4 +206,35 @@ test('parseRigby takes .skel bytes, JSON text or parsed JSON', () => {
   assert.deepEqual(a.animationNames, ['hold', 'release']);
   assert.throws(() => new RigbySkeleton({}), /takes the data from loadRigby/);
   assert.throws(() => rigbyPixi({}), /PixiJS 8/);
+});
+
+test('skeleton and atlas load through PixiJS Assets (aliases, bundles) and getRigby builds the data', async () => {
+  const json = read('rigbytron/export/rigbytron.json');
+  const atlas = read('rigbytron/export/rigbytron.atlas');
+  const previous = PIXI.DOMAdapter.get();
+  PIXI.DOMAdapter.set({ ...previous, getBaseUrl: () => 'http://localhost/', fetch: async (url) => new Response(String(url).endsWith('.atlas') ? atlas : json) });
+  const load = PIXI.Assets.load.bind(PIXI.Assets);
+  // Page images: no network here, so give back a texture for them.
+  PIXI.Assets.load = (input) => (input && typeof input === 'object' && 'src' in input ? Promise.resolve(PIXI.Texture.WHITE) : load(input));
+  try {
+    await PIXI.Assets.init({ skipDetections: true });
+    PIXI.Assets.addBundle('bot', [
+      { alias: 'bot-skeleton', src: 'assets/bot.json' },
+      { alias: 'bot-atlas', src: 'assets/bot.atlas' },
+    ]);
+    assert.throws(() => rigby.getRigby('bot-skeleton', 'bot-atlas'), /not loaded/);
+    await PIXI.Assets.loadBundle('bot');
+    const data = rigby.getRigby('bot-skeleton', 'bot-atlas');
+    assert.ok(data instanceof rigby.RigbyData);
+    assert.equal(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'shared per pair');
+    assert.ok(new RigbySkeleton(data, { autoUpdate: false }));
+    assert.equal(await rigby.loadRigby('bot-skeleton', 'bot-atlas'), data, 'deprecated loadRigby gives the same data');
+    await PIXI.Assets.unloadBundle('bot');
+    assert.throws(() => rigby.getRigby('bot-skeleton', 'bot-atlas'), /not loaded/, 'unloading drops the data');
+    await PIXI.Assets.loadBundle('bot');
+    assert.notEqual(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'reloading gives fresh data');
+  } finally {
+    PIXI.Assets.load = load;
+    PIXI.DOMAdapter.set(previous);
+  }
 });

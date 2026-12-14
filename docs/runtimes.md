@@ -133,9 +133,10 @@ Native [PixiJS](https://pixijs.com) 8 display objects, on WebGL and WebGPU. Down
 ```js
 import * as PIXI from 'pixi.js';
 import { rigbyPixi } from './rigby2d-pixi-<version>.mjs';
-const { loadRigby, RigbySkeleton } = rigbyPixi(PIXI);
+const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
 
-const hero = new RigbySkeleton(await loadRigby('assets/hero.skel', 'assets/hero.atlas'), { animation: 'idle' });
+await PIXI.Assets.load(['assets/hero.skel', 'assets/hero.atlas']); // or manifest aliases / a bundle
+const hero = new RigbySkeleton(getRigby('assets/hero.skel', 'assets/hero.atlas'), { animation: 'idle' });
 hero.position.set(400, 550);
 app.stage.addChild(hero);
 hero.play('run', true, 0.2);                         // crossfade over 0.2 s

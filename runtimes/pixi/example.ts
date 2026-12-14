@@ -6,12 +6,13 @@
 import * as PIXI from 'pixi.js';
 import { rigbyPixi, type RigbySkeleton, type SkeletonEvent, type TrackEntry } from './rigby-pixi.ts';
 
-const { loadRigby, RigbySkeleton: Skeleton } = rigbyPixi(PIXI);
+const { getRigby, RigbySkeleton: Skeleton } = rigbyPixi(PIXI);
 
 const app = new PIXI.Application();
 await app.init({ width: 960, height: 600 });
 
-const data = await loadRigby('assets/hero.skel', 'assets/hero.atlas');
+await PIXI.Assets.load(['assets/hero.skel', 'assets/hero.atlas']);
+const data = getRigby('assets/hero.skel', 'assets/hero.atlas');
 const hero: RigbySkeleton = new Skeleton(data, { animation: 'idle', ticker: app.ticker });
 hero.position.set(400, 550);
 hero.on('event', (_entry: TrackEntry, event: SkeletonEvent) => console.log(event.name, event.int));

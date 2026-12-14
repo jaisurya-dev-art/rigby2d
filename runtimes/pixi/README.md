@@ -31,13 +31,14 @@ Export your character from Rigby2D (*File ▸ Export*): the `.skel` or `.json`, 
 import * as PIXI from 'pixi.js';
 import { rigbyPixi, type RigbySkeleton, type SkeletonEvent, type TrackEntry } from '@rigby2d/pixi-js';
 
-const { loadRigby, RigbySkeleton } = rigbyPixi(PIXI);
+const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
 
 const app = new PIXI.Application();
 await app.init({ width: 960, height: 600, preference: 'webgl' }); // or 'webgpu'
 document.body.appendChild(app.canvas);
 
-const data = await loadRigby('assets/hero.skel', 'assets/hero.atlas'); // pages load from the atlas's folder
+await PIXI.Assets.load(['assets/hero.skel', 'assets/hero.atlas']); // or aliases from a manifest bundle; pages load from the atlas's folder
+const data = getRigby('assets/hero.skel', 'assets/hero.atlas');
 const hero: RigbySkeleton = new RigbySkeleton(data, { animation: 'idle' });
 hero.position.set(400, 550);
 hero.scale.set(0.5);
@@ -59,11 +60,12 @@ For a page without a bundler, import PixiJS and Rigby2D as browser ES modules fr
 import * as PIXI from 'https://cdn.jsdelivr.net/npm/pixi.js@8.22.0/+esm';
 import { rigbyPixi } from 'https://cdn.jsdelivr.net/npm/@rigby2d/pixi-js@<version>/+esm';
 
-const { loadRigby, RigbySkeleton } = rigbyPixi(PIXI);
+const { getRigby, RigbySkeleton } = rigbyPixi(PIXI);
 const app = new PIXI.Application();
 await app.init({ width: 960, height: 600 });
 document.body.appendChild(app.canvas);
-const hero = new RigbySkeleton(await loadRigby('./assets/hero.skel', './assets/hero.atlas'), { animation: 'idle' });
+await PIXI.Assets.load(['./assets/hero.skel', './assets/hero.atlas']);
+const hero = new RigbySkeleton(getRigby('./assets/hero.skel', './assets/hero.atlas'), { animation: 'idle' });
 app.stage.addChild(hero);
 ```
 
@@ -84,7 +86,8 @@ share it and its textures, so a crowd costs one load.
 
 | Function | What it does |
 | --- | --- |
-| `loadRigby(skeletonUrl, atlasUrl)` | Loads a `.skel` or `.json`, its `.atlas` and the atlas pages (through `PIXI.Assets`, with each page's filter and premultiplied alpha). Returns a promise of `RigbyData`; loading the same pair again gives the same data. |
+| `getRigby(skeleton, atlas)` | The `RigbyData` for a `.skel` or `.json` and an `.atlas` already loaded with `PIXI.Assets.load` / `loadBundle` (aliases or URLs). `rigbyPixi(PIXI)` registers `Assets` loaders for `.skel` and `.atlas`; the atlas loader also loads its pages (with each page's filter and premultiplied alpha). The same pair gives the same data; throws if not loaded. |
+| `loadRigby(skeleton, atlas)` | **Deprecated**: `Assets.load([skeleton, atlas])` followed by `getRigby`. |
 | `parseRigby(skeleton, atlasText, textures)` | The same from memory: `.skel` bytes, JSON text or parsed JSON, the atlas text, and the page textures (page name → `Texture`, as a `Map`, an object or a function). For your own loaders and bundlers. |
 
 `RigbyData` has `skeleton`, `atlas`, `pages`, `animationNames` and `skinNames`.
