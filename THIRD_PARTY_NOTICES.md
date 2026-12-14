@@ -38,10 +38,10 @@ License: <https://github.com/openai/whisper>.
 
 ## Icons
 
-The editor's dialogs and the website use icons from:
+The editor's interface icons are Rigby2D's own proprietary icon set (branding/icons/, see
+TRADEMARKS.md). The website and the editor's engine and community marks use icons from:
 
-- **Lucide**: ISC License, Copyright (c) Lucide Contributors. Source: <https://lucide.dev>. The onion
-  icon is from Lucide Lab (ISC License, the same contributors): <https://github.com/lucide-icons/lucide-lab>.
+- **Lucide** (the website): ISC License, Copyright (c) Lucide Contributors. Source: <https://lucide.dev>.
 - **Defold logo** (the Defold mark on the website): from Defold's brand assets,
   <https://github.com/defold/assets-defold>. A trademark of the Defold Foundation, used only to name
   the engine the Defold runtime is for.

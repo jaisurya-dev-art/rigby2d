@@ -12,6 +12,7 @@ They are **not** covered by the MIT or Apache 2.0 licenses that apply to the sou
 | `rigby2d-mark.svg` | The R mark alone |
 | `rigby2d-icon-dark.svg` | App icon and favicon source |
 | `rigby2d-icon-256.png` | Rendered app icon |
+| `icons/rigby-icons.js` | The editor's interface icon set ("Rigby line"), drawn by `src/editor/icons.js` |
 | `rigbytron/rigbytron.rigby` | Rigbytron, the mascot: rig and animations (`hold`, `release`), a Rigby2D work file. A demo project under *File ▸ Open demo* |
 | `rigbytron/thumbnail.png` | Rigbytron's card in the Open demo picker (480×360) |
 | `rigbytron/export/` | Rigbytron exported for the runtime (`.skel`, `.json`, `.atlas`, `.png`), for the Godot demo |

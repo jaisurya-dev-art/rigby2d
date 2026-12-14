@@ -12,7 +12,7 @@ const DOCS = 'https://rigby2d.com/docs/';
 
 /** Icon sizes: toolbars and buttons use 16, rows and dense lists 14. */
 const ICON = { sm: 14, md: 16 };
-const STROKE = 1.75;
+const STROKE = 1.5;
 
 /** An interface icon at the design system's size and line width. */
 export function uiIcon(name, size = 'md') {

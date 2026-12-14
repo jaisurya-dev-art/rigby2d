@@ -528,18 +528,18 @@ body {
   background: color-mix(in srgb, var(--danger) 25%, transparent);
   border-color: var(--danger);
 }
+/* State colours go on an icon's accent only (the record dot, the core of a key); the outline stays neutral. */
 #viewbar .autokey.on svg {
-  color: var(--danger);
+  --icon-accent: var(--danger);
 }
 .keybtn.none svg {
-  color: var(--success);
+  --icon-accent: var(--success);
 }
 .keybtn.changed svg {
-  color: var(--warning);
+  --icon-accent: var(--warning);
 }
 .keybtn.keyed svg {
-  color: var(--danger);
-  fill: currentColor;
+  --icon-accent: var(--danger);
 }
 /* Narrow viewports: the tools show only their icons first (names stay in the tooltips); the toggles
    keep their names longer, because a toggle's icon alone doesn't say what it changes. */
@@ -1403,14 +1403,12 @@ input[type='color'] {
   line-height: 18px;
   background: transparent;
 }
-.keybtn.none {
-  color: var(--success-fg, rgb(90, 200, 110));
-}
+.keybtn.none,
 .keybtn.changed {
-  color: var(--warning-fg, rgb(255, 160, 50));
+  color: var(--fg-muted);
 }
 .keybtn.keyed {
-  color: var(--danger-fg, rgb(240, 70, 70));
+  color: var(--fg);
 }
 #menubar .autokey {
   background: transparent;
@@ -3730,6 +3728,15 @@ kbd {
 }
 .icon {
   flex: none;
+}
+/* An icon's accent (icons.js): a dot is filled, a solid shape filled and outlined. A state can color
+   just the accent with --icon-accent; without it the accent takes the icon's color. */
+.icon .dot {
+  fill: var(--icon-accent, currentColor);
+}
+.icon .solid {
+  fill: var(--icon-accent, currentColor);
+  stroke: var(--icon-accent, currentColor);
 }
 
 

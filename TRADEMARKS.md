@@ -9,6 +9,8 @@ the Rigby2D name, logos or other brand assets.
 - The name **Rigby2D**.
 - The Rigby2D logo, logo mark, lockups and app icon (the files in [`branding/`](branding/), the
   application icons in `src-tauri/icons/` and `app-icon.png`).
+- The Rigby2D interface icon set ("Rigby line"): the icons of the editor's interface, drawn for
+  Rigby2D (the files in [`branding/icons/`](branding/icons/)).
 - **Rigbytron**, the Rigby2D mascot: its name, character design, artwork and animation (the files
   in [`branding/rigbytron/`](branding/rigbytron/) and their copies in `runtimes/godot/demo/rigbytron/`),
   including the demo projects that show it.
@@ -39,7 +41,7 @@ demo download.
 
 - Distributing a modified or forked version under the Rigby2D name, with the Rigby2D logo or with
   Rigbytron or NILA. Forks must use a different name and different branding, and replace the logo
-  on the splash screen and the demo projects.
+  on the splash screen, the interface icon set and the demo projects.
 - Using the names or logos in a way that suggests endorsement by, or affiliation with, the Rigby2D project.
 - Using the names or logos in your own product names, company names, domain names or app icons.
 
