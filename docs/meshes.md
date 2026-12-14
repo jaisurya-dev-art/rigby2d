@@ -101,6 +101,23 @@ Hover a vertex to see every bone that moves it, with its share as a percentage, 
 (for example *shin 87% · thigh 13%*).
 **Unbind** removes the weights; the mesh then follows its slot's bone only.
 
+### Weight tools
+
+Below the brush, **Weight tools** change many vertices at once. They work on the vertices selected in
+Vertices mode, or on the whole mesh when none are selected, and every vertex still adds up to 100%.
+
+- **Smooth** blends each vertex with its neighbours, softening hard edges between bones.
+- **Normalize** makes every vertex add up to 100%.
+- **Prune** removes weights below the value next to it, so vertices follow fewer bones.
+- **Limit** keeps only the heaviest bones of each vertex (4 by default), for engines with a limit.
+- **Exact weight ▸ Set** gives the paint bone exactly that weight; the other bones share the rest.
+- **Mirror right to left** / **left to right** copies one half of the mesh onto the other, swapping
+  left and right bones by name (`arm_l` and `arm_r`, `L_hand` and `R_hand`, `leftLeg` and `rightLeg`).
+
+> [!NOTE]
+> When a tool gives a vertex a new bone or takes one away, the mesh's deform keys no longer fit and
+> are removed, as when you bind again. The status bar says how many.
+
 ### Testing weights while you paint
 
 You don't need a test animation to see what the weights do. While painting:

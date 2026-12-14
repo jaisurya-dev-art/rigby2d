@@ -145,6 +145,19 @@ export function bindMesh(doc, slot, att, bones) {
   return writeMesh(doc, slot, att, state, { topology: false });
 }
 
+/**
+ * Runs a weight tool (weightops.js) on a bound mesh: `fn(state)` changes `state.weights` (and may
+ * read `state.points` and `state.triangles`). Returns { removed (deform timelines dropped because a
+ * vertex gained or lost a bone), result (what `fn` returned) }.
+ */
+export function editWeights(doc, slot, att, fn) {
+  const state = meshState(doc, slot, att);
+  if (!state.weights) return { removed: 0, result: null };
+  const result = fn(state);
+  const removed = writeMesh(doc, slot, att, state, { topology: false });
+  return { removed, result };
+}
+
 /** Removes the weights: vertices follow the slot's bone again. */
 export function unbindMesh(doc, slot, att) {
   const state = meshState(doc, slot, att);

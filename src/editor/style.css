@@ -6997,3 +6997,6 @@ input[type='range'] {
     animation: none;
   }
 }
+
+/* Weight tools (mesh Weights mode): a value and the button that applies it. */
+.weight-tool { display: flex; align-items: center; gap: 6px; }

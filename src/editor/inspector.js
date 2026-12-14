@@ -9,6 +9,8 @@ import { inferSequence, sequenceFrameName } from '../core/sequence.js';
 import { constraintUi } from './constraintui.js';
 import { actorUi, depthUi } from './sceneui.js';
 import { bindMesh, generateFromImage, meshLocks, regionToMesh, setMeshLocks, unbindMesh } from './meshtool.js';
+import { editWeights } from './meshdata.js';
+import { limitBones, mirrorWeights, normalizeWeights, pruneWeights, setWeight, smoothWeights } from './weightops.js';
 import { MESH_DEFAULTS } from '../core/meshgen.js';
 import { eventUi, skinUi } from './skineventui.js';
 import { dragValue, h, select, textField } from './widgets.js';
@@ -492,6 +494,86 @@ function projectUi(app) {
   ];
 }
 
+/**
+ * Weight tools for a bound mesh (#55): smooth, normalize, prune, limit bones per vertex, an exact
+ * weight for the paint bone, and mirror. They work on the selected vertices, or all when none are.
+ */
+function weightToolsUi(app, e, att, paintBone) {
+  const doc = app.doc;
+  const picked = e.selection?.size ? new Set(e.selection) : null;
+  const set = (key, value) => {
+    e[key] = value;
+    app.changed();
+  };
+  const run = (label, fn) => {
+    const { removed, result } = editWeights(doc, e.slot, att, (state) => fn(state));
+    const count = picked ? picked.size : att.uvs.length / 2;
+    app.setStatus(joinStatus(
+      statusMessage('{tool}: {count} vertices', { tool: label, count: result ?? count }),
+      removed ? joinStatus('; ', statusMessage('removed {count} deform timeline(s)', { count: removed })) : '',
+    ));
+    app.changed();
+  };
+  const axisOf = (points) => {
+    const xs = points.map((p) => p[0]);
+    return (Math.min(...xs) + Math.max(...xs)) / 2;
+  };
+  const prune = e.pruneBelow ?? 0.05;
+  const limit = e.maxBones ?? 4;
+  const exact = e.exactWeight ?? 1;
+  return [
+    h('div', { class: 'section-title' }, t('Weight tools')),
+    h('div', { class: 'small weak' }, picked ? t('On the {count} selected vertices.', { count: picked.size }) : t('On the whole mesh. Select vertices in Vertices mode to change only those.')),
+    h(
+      'div',
+      { class: 'buttons' },
+      button(t('Smooth'), { icon: 'spline', title: t('Blends each vertex with its neighbours, softening hard edges between bones'), onclick: () => run(t('Smooth'), (s) => smoothWeights(s.weights, s.triangles, 0.5, 1, picked)) }),
+      button(t('Normalize'), { title: t('Makes every vertex add up to 100%'), onclick: () => run(t('Normalize'), (s) => normalizeWeights(s.weights, picked)) }),
+    ),
+    h(
+      'div',
+      { class: 'grid' },
+      row(
+        t('Prune below'),
+        h('span', { class: 'weight-tool' },
+          dragValue(prune, (v) => set('pruneBelow', v), { speed: 0.005, min: 0.001, max: 0.5, decimals: 3 }),
+          button(t('Prune'), { title: t('Removes weights smaller than this, so vertices follow fewer bones'), onclick: () => run(t('Prune'), (s) => pruneWeights(s.weights, prune, picked)) }),
+        ),
+      ),
+      row(
+        t('Bones per vertex'),
+        h('span', { class: 'weight-tool' },
+          dragValue(limit, (v) => set('maxBones', Math.round(v)), { speed: 0.05, min: 1, max: 8, decimals: 0 }),
+          button(t('Limit'), { title: t('Keeps only the heaviest bones of each vertex, for engines with a limit'), onclick: () => run(t('Limit'), (s) => limitBones(s.weights, limit, picked)) }),
+        ),
+      ),
+      row(
+        t('Exact weight'),
+        h('span', { class: 'weight-tool' },
+          dragValue(exact, (v) => set('exactWeight', v), { speed: 0.01, min: 0, max: 1, decimals: 2 }),
+          button(t('Set'), {
+            disabled: paintBone === undefined,
+            title: t('Gives the paint bone exactly this weight. The other bones share the rest.'),
+            onclick: () => run(t('Exact weight'), (s) => setWeight(s.weights, paintBone, exact, picked)),
+          }),
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'buttons' },
+      button(t('Mirror right to left'), {
+        title: t('Copies the weights of the right half onto the left half, swapping left and right bones by name'),
+        onclick: () => run(t('Mirror'), (s) => mirrorWeights(s.points, s.weights, doc.bones.map((b) => b.name), axisOf(s.points), true, picked)),
+      }),
+      button(t('Mirror left to right'), {
+        title: t('Copies the weights of the left half onto the right half, swapping left and right bones by name'),
+        onclick: () => run(t('Mirror'), (s) => mirrorWeights(s.points, s.weights, doc.bones.map((b) => b.name), axisOf(s.points), false, picked)),
+      }),
+    ),
+  ];
+}
+
 /** How images are sampled when scaled: smooth, or sharp for pixel art. Also written to exported atlases. */
 function textureFilterSelect(app) {
   const el = select(
@@ -814,6 +896,7 @@ function meshUi(app) {
           ),
         ),
         h('div', { class: 'small weak' }, t('Drag over the mesh to paint (Shift subtracts). Colors show the paint bone: red = full weight, blue = none. ● marks bones the mesh uses.')),
+        ...weightToolsUi(app, e, att, e.bone ?? bound[0]),
         h('div', { class: 'section-title' }, t('Test pose')),
         h(
           'div',
