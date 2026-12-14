@@ -1092,7 +1092,8 @@ h3 {
 }
 .foot-grid {
   display: grid;
-  grid-template-columns: 1.6fr repeat(3, 1fr);
+  grid-template-columns: minmax(200px, 1fr) repeat(5, auto);
+  justify-content: space-between;
   gap: 40px;
 }
 .foot-brand p {
@@ -1123,6 +1124,7 @@ h3 {
   color: var(--muted);
   text-decoration: none;
   font-size: 0.93rem;
+  white-space: nowrap;
 }
 .foot-col a:hover {
   color: var(--text);
@@ -1148,6 +1150,15 @@ h3 {
 }
 
 /* ---- responsive ---- */
+
+@media (max-width: 1200px) {
+  .foot-grid {
+    grid-template-columns: repeat(5, auto);
+  }
+  .foot-brand {
+    grid-column: 1 / -1;
+  }
+}
 
 @media (max-width: 1000px) {
   .foot-grid {
@@ -1894,6 +1905,9 @@ h3 {
 @media (max-width: 560px) {
   .foot-grid {
     grid-template-columns: 1fr 1fr;
+  }
+  .foot-col a {
+    white-space: normal;
   }
 }
 

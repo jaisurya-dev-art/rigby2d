@@ -214,24 +214,30 @@ export function siteFooter({ base = '/', lockup = '/blog/lockup.svg' } = {}) {
           [`${base}#download`, 'Download'],
           [`${base}editor/`, 'Browser editor'],
           [`${base}runtimes/`, 'Runtimes'],
-          [`${base}studios/`, 'For studios'],
-          [`${base}partners/`, 'Partners'],
-          [`${base}roadmap/`, 'Roadmap to 1.0'],
           [`${base}addons/`, 'Add-ons'],
           [`${base}demos/`, 'Demos'],
           [`${base}cloud/`, 'Cloud'],
-          [`${base}vs/dragonbones/`, 'For DragonBones users'],
-          [`${base}vs/moho/`, 'Rigby2D vs Moho'],
-          [`${base}vs/toon-boom/`, 'Rigby2D vs Toon Boom'],
         ])}
         ${col('Learn', [
           [`${base}docs/`, 'Documentation'],
           [`${base}docs/quick-start.html`, 'Quick start'],
           [`${base}docs/migrating-from-spine.html`, 'Coming from Spine'],
           [`${base}docs/migrating-from-dragonbones.html`, 'Coming from DragonBones'],
-          [`${base}vs/spine/`, 'Rigby2D vs Spine'],
           [`${base}blog/`, 'Devlog'],
+        ])}
+        ${col('Compare', [
+          [`${base}vs/spine/`, 'Rigby2D vs Spine'],
+          [`${base}vs/dragonbones/`, 'Rigby2D vs DragonBones'],
+          [`${base}vs/moho/`, 'Rigby2D vs Moho'],
+          [`${base}vs/toon-boom/`, 'Rigby2D vs Toon Boom'],
+        ])}
+        ${col('Project', [
+          [`${base}roadmap/`, 'Roadmap to 1.0'],
+          [`${base}studios/`, 'For studios'],
+          [`${base}partners/`, 'Partners'],
+          [`${base}fund/`, 'Support Rigby2D'],
           [`${base}brand/`, 'Brand and logo'],
+          ['mailto:hello@rigby2d.com', 'Contact'],
         ])}
         ${col('Community', [
           [DISCORD, 'Discord', true],
@@ -241,8 +247,6 @@ export function siteFooter({ base = '/', lockup = '/blog/lockup.svg' } = {}) {
           [`${GITHUB}/issues`, 'Issues', true],
           [`${GITHUB}/blob/develop/CONTRIBUTING.md`, 'Contributing', true],
           [`${base}addons/#publish`, 'Publish an add-on'],
-          [`${base}fund/`, 'Support Rigby2D'],
-          ['mailto:hello@rigby2d.com', 'Contact'],
         ])}
       </div>
       <div class="wrap foot-legal">
