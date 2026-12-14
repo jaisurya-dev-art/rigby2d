@@ -120,8 +120,13 @@ namespace Rigby2D.Unity.Editor
     {
         static RigbyCreate()
         {
+#if UNITY_6000_5_OR_NEWER
+            DragAndDrop.AddDropHandlerV2(OnSceneDrop);
+            DragAndDrop.AddDropHandlerV2(OnHierarchyDrop);
+#else
             DragAndDrop.AddDropHandler(OnSceneDrop);
             DragAndDrop.AddDropHandler(OnHierarchyDrop);
+#endif
         }
 
         public static GameObject Skeleton(RigbySkeletonAsset asset, Transform parent, Vector3 position)
@@ -170,13 +175,21 @@ namespace Rigby2D.Unity.Editor
             return DragAndDropVisualMode.Copy;
         }
 
+#if UNITY_6000_5_OR_NEWER
+        static DragAndDropVisualMode OnHierarchyDrop(EntityId dropTargetEntityId, HierarchyDropFlags dropMode, Transform parentForDraggedObjects, bool perform)
+#else
         static DragAndDropVisualMode OnHierarchyDrop(int dropTargetInstanceID, HierarchyDropFlags dropMode, Transform parentForDraggedObjects, bool perform)
+#endif
         {
             var o = Dragged();
             if (o == null) return DragAndDropVisualMode.None;
             if (perform)
             {
+#if UNITY_6000_5_OR_NEWER
+                var target = EditorUtility.EntityIdToObject(dropTargetEntityId) as GameObject;
+#else
                 var target = EditorUtility.InstanceIDToObject(dropTargetInstanceID) as GameObject;
+#endif
                 Add(o, (dropMode & HierarchyDropFlags.DropUpon) != 0 && target != null ? target.transform : parentForDraggedObjects, Vector3.zero);
             }
             return DragAndDropVisualMode.Copy;
