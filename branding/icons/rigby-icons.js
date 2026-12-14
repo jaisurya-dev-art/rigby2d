@@ -40,7 +40,7 @@ const tri = (x0, w, h, flip = false) => {
 /** Interface icons by name: [tag, attributes] nodes inside a 24x24 stroked SVG. */
 export const ICONS = {
   // Rigging and animation
-  bone: [p('M8.6 17.1 12.4 15.9 19.5 4.5 8.1 11.6 6.9 15.4'), c(6, 18, 2.75), c(6, 18, 1.4, DOT)],
+  bone: [p('M8.59 17.6 13.59 16.21 21 3 7.79 10.41 6.4 15.41'), c(5.6, 18.4, 3.1), c(5.6, 18.4, 1.6, DOT)],
   layers: [r(3.5, 9, 17, 11.5, 3.5), p('M6 6h12'), p('M8.5 3h7')],
   diamond: [
     p('M10.9 4.1a1.6 1.6 0 0 1 2.2 0l6.8 6.8a1.6 1.6 0 0 1 0 2.2l-6.8 6.8a1.6 1.6 0 0 1-2.2 0l-6.8-6.8a1.6 1.6 0 0 1 0-2.2Z'),
