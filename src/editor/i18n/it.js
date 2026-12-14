@@ -2684,4 +2684,6 @@ export default {
   "Paste flipped": "Incolla speculare",
   "An animation named {name} already exists. Pick another name": "Esiste già un'animazione chiamata {name}. Scegli un altro nome",
   "animations sharing a name were renamed: {names}": "animazioni con lo stesso nome rinominate: {names}",
+  "{count} clipped layers painted into the layers they clip to": "{count} livelli con maschera di ritaglio dipinti nei livelli a cui sono agganciati",
+  "Clipped blend modes painted as the closest one: {list}": "Metodi di fusione dei livelli ritagliati dipinti con il più vicino: {list}",
 };

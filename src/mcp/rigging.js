@@ -10,6 +10,7 @@ import { makeAttachment, makeSlot, Skeleton, uniqueName } from '../core/model.js
 import { transform } from '../core/math.js';
 import { mapBones, retarget } from '../core/retarget.js';
 import { addAsepriteParts, asepriteParts, readAseprite } from '../editor/aseprite.js';
+import { bakeClipped, clipBases } from '../editor/psdparts.js';
 import { applyPixelArt } from '../editor/io.js';
 import { EDIT, OUTPUT, OVERWRITE, edit, save } from './edits.js';
 import { alphaOf as alphaChannel, decodePng, encodePng } from './png.js';
@@ -23,12 +24,50 @@ const MAPPING = { type: 'object', additionalProperties: { type: ['string', 'null
 
 /** Pixel layers of a PSD, bottom-most first (the draw order), with their hidden state. */
 function pixelLayers(children, parentHidden = false, out = []) {
-  for (const layer of children ?? []) {
+  const list = children ?? [];
+  // Layers clipped to the one below are baked into it (see bakeClipped), not parts of their own.
+  const bases = clipBases(list.map((layer) => ({ layer, pixel: !layer.children && !!layer.imageData })));
+  const entries = new Map();
+  list.forEach((layer, i) => {
     const hidden = parentHidden || !!layer.hidden;
     if (layer.children) pixelLayers(layer.children, hidden, out);
-    else if (layer.imageData) out.push({ layer, hidden });
-  }
+    else if (layer.imageData) {
+      const base = entries.get(bases[i]);
+      if (base) {
+        if (!layer.hidden) base.clipped.push(layer);
+        return;
+      }
+      const entry = { layer, hidden, clipped: [] };
+      entries.set(i, entry);
+      out.push(entry);
+    }
+  });
   return out;
+}
+
+/** A layer's pixels cropped to the canvas, opacity in the alpha: { data, width, height, x, y } or null. */
+function cropLayer(layer, cw, ch) {
+  const src = layer.imageData;
+  const left = layer.left ?? 0;
+  const top = layer.top ?? 0;
+  const l = Math.max(0, left);
+  const t = Math.max(0, top);
+  const r = Math.min(cw, left + src.width);
+  const b = Math.min(ch, top + src.height);
+  if (r <= l || b <= t) return null;
+  const w = r - l;
+  const h = b - t;
+  const data = new Uint8Array(w * h * 4);
+  const opacity = (layer.opacity ?? 1) * (layer.fillOpacity ?? 1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const s = ((y + t - top) * src.width + (x + l - left)) * 4;
+      const d = (y * w + x) * 4;
+      data.set(src.data.subarray(s, s + 3), d);
+      data[d + 3] = Math.round(src.data[s + 3] * opacity);
+    }
+  }
+  return { data, width: w, height: h, x: l, y: t };
 }
 
 /**
@@ -62,27 +101,13 @@ export async function importPsd(file) {
   doc.name = path.basename(file, path.extname(file));
   const entries = new Map();
   const pixels = new Map();
-  for (const { layer, hidden } of pixelLayers(psd.children)) {
-    const src = layer.imageData;
-    const left = layer.left ?? 0;
-    const top = layer.top ?? 0;
-    const l = Math.max(0, left);
-    const t = Math.max(0, top);
-    const r = Math.min(psd.width, left + src.width);
-    const b = Math.min(psd.height, top + src.height);
-    if (r <= l || b <= t) continue;
-    const w = r - l;
-    const h = b - t;
-    const data = new Uint8Array(w * h * 4);
-    const opacity = layer.opacity ?? 1;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const s = ((y + t - top) * src.width + (x + l - left)) * 4;
-        const d = (y * w + x) * 4;
-        data.set(src.data.subarray(s, s + 3), d);
-        data[d + 3] = Math.round(src.data[s + 3] * opacity);
-      }
-    }
+  for (const { layer, hidden, clipped } of pixelLayers(psd.children)) {
+    const crop = cropLayer(layer, psd.width, psd.height);
+    if (!crop) continue;
+    const { width: w, height: h, x: l, y: t } = crop;
+    const [r, b] = [l + w, t + h];
+    const paint = clipped.map((c) => { const p = cropLayer(c, psd.width, psd.height); return p && { ...p, mode: c.blendMode ?? 'normal' }; }).filter(Boolean);
+    const data = paint.length ? new Uint8Array(bakeClipped(crop, paint)) : crop.data;
     const name = uniqueName((layer.name ?? 'layer').trim() || 'layer', (n) => doc.images.some((i) => i.name === n));
     const rgba = { width: w, height: h, data };
     pixels.set(name, rgba);

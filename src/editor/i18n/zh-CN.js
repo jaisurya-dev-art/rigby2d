@@ -2683,4 +2683,6 @@ export default {
   "Paste flipped": "翻转粘贴",
   "An animation named {name} already exists. Pick another name": "已存在名为 {name} 的动画。请换一个名称",
   "animations sharing a name were renamed: {names}": "同名的动画已重命名：{names}",
+  "{count} clipped layers painted into the layers they clip to": "{count} 个剪贴图层已绘制到其所剪贴的图层中",
+  "Clipped blend modes painted as the closest one: {list}": "剪贴图层的混合模式按最接近的方式绘制：{list}",
 };

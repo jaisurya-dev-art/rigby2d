@@ -58,6 +58,20 @@ theirs where a slot has the same mode, and get the closest one otherwise:
 A layer in a group takes the group's blend mode when its own is Normal. After the import, the status
 bar lists the layers drawn with the closest mode, so you can check them.
 
+### Clipping masks
+
+Layers clipped to the layer below (*Create Clipping Mask* in Photoshop, *Clip to Layer Below* in
+Clip Studio Paint) are painted into that layer on import, in their own blend mode and opacity. The
+part keeps the base layer's outline, so shading, highlights and textures never spill past it, and
+you don't have to merge them in the PSD. Every Photoshop blend mode is painted exactly except
+Dissolve, Darker Color and Lighter Color, which get the closest one.
+
+- Hidden clipped layers are left out.
+- A layer clipped to a group, or with no layer below it, comes in as a part of its own.
+- Reimporting paints them again, so keep editing the PSD with its clipping masks. A project imported
+  before clipping masks were baked still has its clipped layers as parts: delete those after the
+  reimport, or they are drawn twice.
+
 ### Frame sequences
 
 Painted frame-by-frame animation in Photoshop's video timeline comes in ready to play. Numbered

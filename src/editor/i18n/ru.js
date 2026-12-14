@@ -2682,4 +2682,6 @@ export default {
   "Paste flipped": "Вставить зеркально",
   "An animation named {name} already exists. Pick another name": "Анимация с именем {name} уже есть. Выберите другое имя",
   "animations sharing a name were renamed: {names}": "анимации с одинаковыми именами переименованы: {names}",
+  "{count} clipped layers painted into the layers they clip to": "Обтравочные слои ({count}) вписаны в слои, к которым они привязаны",
+  "Clipped blend modes painted as the closest one: {list}": "Режимы наложения обтравочных слоёв заменены ближайшими: {list}",
 };

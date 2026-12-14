@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// PSD import: blend modes mapped to slot blends, and timeline frame sequences joined into parts.
+// PSD import: blend modes mapped to slot blends, timeline frame sequences joined into parts, and
+// clipped layers baked into the layers they clip to.
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 
-import { averageLuminance, frameNumber, psdBlend, psdParts } from '../src/editor/psdparts.js';
+import { writePsd } from 'ag-psd';
+
+import { averageLuminance, bakeClipped, bakesExactly, clipBases, frameNumber, psdBlend, psdParts } from '../src/editor/psdparts.js';
+import { importPsd } from '../src/mcp/rigging.js';
 
 test('blend modes slots draw are kept exactly, the rest get the closest', () => {
   assert.deepEqual(psdBlend('multiply'), { blend: 'multiply', exact: true });
@@ -85,4 +92,66 @@ test('a part keeps its PSD group for the Draw order folders, unless it took the 
   const layers = [layer('Arm_00000', 'Arm', frame(0)), layer('Arm_00001', 'Arm', frame(1)), layer('Eye', 'Face', null), layer('Mouth', 'Face', null)];
   const { slots } = psdParts(layers, { duration: 2 / 30, fps: 30 });
   assert.deepEqual(slots.map((s) => [s.name, s.group]), [['Arm', null], ['Eye', 'Face'], ['Mouth', 'Face']]);
+});
+
+/** A width x height picture filled with one RGBA colour, at (x, y). */
+function fill(width, height, rgba, x = 0, y = 0) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) data.set(rgba, i * 4);
+  return { data, width, height, x, y };
+}
+const px = (pic, x, y) => [...pic.slice((y * 4 + x) * 4, (y * 4 + x) * 4 + 4)];
+
+test('clipped layers paint only inside the base, keeping its alpha', () => {
+  // A 4x4 base: left half opaque red, right half transparent. The shade covers it all and more.
+  const base = fill(4, 4, [200, 0, 0, 255], 10, 10);
+  for (let y = 0; y < 4; y++) for (let x = 2; x < 4; x++) base.data.set([0, 0, 0, 0], (y * 4 + x) * 4);
+  const shade = { ...fill(8, 8, [0, 0, 255, 255], 8, 8), mode: 'normal' };
+  const out = bakeClipped(base, [shade]);
+  assert.deepEqual(px(out, 0, 0), [0, 0, 255, 255]);
+  assert.deepEqual(px(out, 3, 3), [0, 0, 0, 0]);
+  assert.deepEqual(px(base.data, 0, 0), [200, 0, 0, 255], 'the base pixels are not changed');
+});
+
+test('clipped layers blend with their modes and opacity', () => {
+  const base = fill(4, 4, [200, 100, 50, 128]);
+  const half = (mode, rgba) => bakeClipped(base, [{ ...fill(4, 4, rgba), mode }]);
+  assert.deepEqual(px(half('multiply', [128, 128, 128, 255]), 1, 1), [100, 50, 25, 128]);
+  assert.deepEqual(px(half('screen', [255, 255, 255, 255]), 1, 1), [255, 255, 255, 128]);
+  assert.deepEqual(px(half('normal', [0, 0, 0, 128]), 1, 1), [100, 50, 25, 128], 'half-transparent black over the colour');
+  assert.deepEqual(px(half('luminosity', [255, 255, 255, 255]), 1, 1), [255, 255, 255, 128]);
+  assert.equal(bakesExactly('soft light'), true);
+  assert.equal(bakesExactly('dissolve'), false);
+});
+
+test('a clipped layer joins the nearest pixel layer below it in its group', () => {
+  const e = (clipping, pixel = true) => ({ layer: { clipping }, pixel });
+  assert.deepEqual(clipBases([e(false), e(true), e(true), e(false), e(true)]), [-1, 0, 0, -1, 3]);
+  assert.deepEqual(clipBases([e(true), e(false, false), e(true)]), [-1, -1, -1], 'nothing below, or clipped to a group');
+});
+
+test('PSD import: a clipped shading layer is baked into its base, not a part of its own', async () => {
+  const layer = (name, rgba, left, top, w, h, extra = {}) => ({ name, left, top, imageData: fill(w, h, rgba), ...extra });
+  const bytes = writePsd(
+    {
+      width: 40,
+      height: 40,
+      children: [
+        layer('Body', [200, 150, 100, 255], 10, 10, 20, 20),
+        layer('Shade', [128, 128, 128, 255], 0, 0, 40, 20, { clipping: true, blendMode: 'multiply' }),
+        layer('Hat', [0, 0, 255, 255], 15, 0, 10, 10),
+      ],
+    },
+    { noBackground: true, generateThumbnail: false },
+  );
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rigby-psd-clip-'));
+  const file = path.join(dir, 'clip.psd');
+  await fs.writeFile(file, new Uint8Array(bytes));
+  const { doc, pixels } = await importPsd(file);
+  assert.deepEqual(doc.slots.map((s) => s.name), ['Body', 'Hat']);
+  const body = pixels.get('Body');
+  const at = (x, y) => [...body.data.slice((y * body.width + x) * 4, (y * body.width + x) * 4 + 4)];
+  assert.deepEqual(at(0, 0), [100, 75, 50, 255], 'shaded top half');
+  assert.deepEqual(at(0, 15), [200, 150, 100, 255], 'unshaded bottom half');
+  assert.equal(body.width, 20, 'the shade does not grow the part');
 });

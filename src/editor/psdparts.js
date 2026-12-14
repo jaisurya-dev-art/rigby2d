@@ -98,3 +98,128 @@ export function psdParts(layers, timeline = null, stem = 'animation') {
   const animations = animated ? [{ name: stem, steps: times.map((time, frame) => ({ frame, time })), duration: Math.round(duration * 1e6) / 1e6, variant: null }] : [];
   return { slots, animations, frames };
 }
+
+// Clipping masks. A layer clipped to the one below it (Photoshop's and Clip Studio's "clip to layer
+// below") only shows inside that layer's pixels. Slots can't do that cheaply, so on import the
+// clipped layers are painted into the layer they clip to, with their blend modes, and the result
+// keeps the base layer's outline. The PSD stays editable: reimport bakes it again.
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+function clipColor(r, g, b) {
+  const l = lum(r, g, b);
+  const n = Math.min(r, g, b);
+  const x = Math.max(r, g, b);
+  if (n < 0) [r, g, b] = [r, g, b].map((c) => l + ((c - l) * l) / (l - n || 1));
+  if (x > 1) [r, g, b] = [r, g, b].map((c) => l + ((c - l) * (1 - l)) / (x - l || 1));
+  return [r, g, b];
+}
+const setLum = (r, g, b, l) => {
+  const d = l - lum(r, g, b);
+  return clipColor(r + d, g + d, b + d);
+};
+const sat = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b);
+function setSat(c, s) {
+  const order = [0, 1, 2].sort((i, j) => c[i] - c[j]);
+  const out = [0, 0, 0];
+  const [lo, mid, hi] = order;
+  if (c[hi] > c[lo]) {
+    out[mid] = ((c[mid] - c[lo]) * s) / (c[hi] - c[lo]);
+    out[hi] = s;
+  }
+  return out;
+}
+
+/** Photoshop's separable blend modes on one channel (0..1): backdrop b, source s. */
+const SEPARABLE = {
+  normal: (b, s) => s,
+  multiply: (b, s) => b * s,
+  screen: (b, s) => b + s - b * s,
+  overlay: (b, s) => (b <= 0.5 ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s)),
+  darken: Math.min,
+  lighten: Math.max,
+  'color dodge': (b, s) => (b === 0 ? 0 : s >= 1 ? 1 : Math.min(1, b / (1 - s))),
+  'color burn': (b, s) => (b >= 1 ? 1 : s <= 0 ? 0 : 1 - Math.min(1, (1 - b) / s)),
+  'hard light': (b, s) => (s <= 0.5 ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s)),
+  'soft light': (b, s) => {
+    if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b);
+    const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b);
+    return b + (2 * s - 1) * (d - b);
+  },
+  difference: (b, s) => Math.abs(b - s),
+  exclusion: (b, s) => b + s - 2 * b * s,
+  subtract: (b, s) => clamp01(b - s),
+  divide: (b, s) => (s <= 0 ? 1 : clamp01(b / s)),
+  'linear dodge': (b, s) => Math.min(1, b + s),
+  'linear burn': (b, s) => Math.max(0, b + s - 1),
+  'linear light': (b, s) => clamp01(b + 2 * s - 1),
+  'vivid light': (b, s) => (s <= 0.5 ? (s <= 0 ? 0 : clamp01(1 - (1 - b) / (2 * s))) : s >= 1 ? 1 : clamp01(b / (2 * (1 - s)))),
+  'pin light': (b, s) => (s <= 0.5 ? Math.min(b, 2 * s) : Math.max(b, 2 * s - 1)),
+  'hard mix': (b, s) => (b + s >= 1 ? 1 : 0),
+};
+/** The non-separable ones, on whole colours. */
+const NON_SEPARABLE = {
+  hue: (b, s) => setLum(...setSat(s, sat(...b)), lum(...b)),
+  saturation: (b, s) => setLum(...setSat(b, sat(...s)), lum(...b)),
+  color: (b, s) => setLum(...s, lum(...b)),
+  luminosity: (b, s) => setLum(...b, lum(...s)),
+};
+const ALIASES = { 'pass through': 'normal', dissolve: 'normal', 'darker color': 'darken', 'lighter color': 'lighten' };
+
+const BAKED_EXACTLY = new Set([...Object.keys(SEPARABLE), ...Object.keys(NON_SEPARABLE), 'pass through']);
+/** Whether bakeClipped paints `mode` exactly (dissolve, darker and lighter color are approximated). */
+export const bakesExactly = (mode = 'normal') => BAKED_EXACTLY.has(mode);
+
+/**
+ * Paints `layers` (clipped to `base`, bottom-most first) into a copy of base's pixels. Each picture
+ * is { data (RGBA bytes), width, height, x, y } in PSD coordinates, the layers also with `mode`
+ * (Photoshop's blend mode name). Layer opacity is expected in the alpha already. The result has
+ * base's size and alpha: clipped paint never shows outside it. Returns the new RGBA bytes.
+ */
+export function bakeClipped(base, layers) {
+  const out = new Uint8ClampedArray(base.data);
+  const { width: bw, height: bh } = base;
+  for (const layer of layers) {
+    const mode = ALIASES[layer.mode] ?? layer.mode ?? 'normal';
+    const fn = SEPARABLE[mode];
+    const whole = NON_SEPARABLE[mode];
+    const blend = fn || whole ? mode : 'normal';
+    const x0 = Math.max(0, layer.x - base.x);
+    const y0 = Math.max(0, layer.y - base.y);
+    const x1 = Math.min(bw, layer.x + layer.width - base.x);
+    const y1 = Math.min(bh, layer.y + layer.height - base.y);
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const d = (y * bw + x) * 4;
+        if (out[d + 3] === 0) continue;
+        const s = ((y + base.y - layer.y) * layer.width + (x + base.x - layer.x)) * 4;
+        const a = layer.data[s + 3] / 255;
+        if (a === 0) continue;
+        // Blended over the base as if it were opaque: the base's own alpha is kept as the outline.
+        const cb = [out[d] / 255, out[d + 1] / 255, out[d + 2] / 255];
+        const cs = [layer.data[s] / 255, layer.data[s + 1] / 255, layer.data[s + 2] / 255];
+        const mixed = whole ? whole(cb, cs) : cb.map((c, k) => (SEPARABLE[blend] ?? SEPARABLE.normal)(c, cs[k]));
+        for (let k = 0; k < 3; k++) out[d + k] = Math.round((cb[k] * (1 - a) + clamp01(mixed[k]) * a) * 255);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Sorts flattened PSD siblings into what gets baked: a layer with `clipping` set joins the nearest
+ * pixel layer below it in the same group as one of its `clipped` layers, and is not a part of its
+ * own. Clipped to a group, or with nothing below, it stays a part. `entries` are one group's
+ * children in order (bottom-most first), each { layer, pixel (a pixel layer, not a group) }.
+ * Returns, for each entry, the index of the base it clips to, or -1.
+ */
+export function clipBases(entries) {
+  let base = -1;
+  return entries.map((e, i) => {
+    if (!e.layer.clipping) {
+      base = e.pixel ? i : -1;
+      return -1;
+    }
+    return e.pixel ? base : -1;
+  });
+}
