@@ -33,6 +33,7 @@
 #include <gameobject/gameobject_ddf.h>
 
 #include <string.h>
+#include <type_traits>
 #include <vector>
 
 #include <rigby_defold.h>
@@ -174,6 +175,50 @@ struct TrackCallback {
     dmScript::LuaCallbackInfo* callback;
 };
 
+// Defold 1.14.1 replaced the frame-local render list (RenderListAlloc, RenderListMakeDispatch and
+// RenderListSubmit, now deprecated) with persistent render items. The component uses render items
+// when the SDK has them and the render list on 1.14.0. Older SDKs have none of the calls below, so
+// these stand-ins take their place: they only match the NoDispatch and NoItem types, which are what
+// RegisterRenderListDispatch and NewRenderItem give there. Called unqualified, the real calls are
+// found by argument-dependent lookup (dmRender::HRenderContext) and win over the stand-ins.
+namespace render_items {
+struct NoDispatch {};
+struct NoItem {};
+inline NoDispatch RegisterRenderListDispatch(dmRender::HRenderContext, dmRender::RenderListDispatchFn, dmRender::RenderListVisibilityFn, const void*) { return NoDispatch(); }
+inline void UnregisterRenderListDispatch(dmRender::HRenderContext, NoDispatch) {}
+inline void SubmitRenderListDispatch(dmRender::HRenderContext, NoDispatch) {}
+inline NoItem NewRenderItem(dmRender::HRenderContext, NoDispatch, uint64_t) { return NoItem(); }
+inline bool DeleteRenderItem(dmRender::HRenderContext, NoItem) { return false; }
+inline bool Enable(dmRender::HRenderContext, NoItem, bool) { return false; }
+inline bool SetMaterial(dmRender::HRenderContext, NoItem, dmRender::HMaterial) { return false; }
+inline bool SetWorldTransform(dmRender::HRenderContext, NoItem, const Matrix4&) { return false; }
+inline bool SetBatchKey(dmRender::HRenderContext, NoItem, uint32_t) { return false; }
+
+typedef decltype(RegisterRenderListDispatch((dmRender::HRenderContext)0, (dmRender::RenderListDispatchFn)0, (dmRender::RenderListVisibilityFn)0, (void*)0)) Dispatch;
+typedef decltype(NewRenderItem((dmRender::HRenderContext)0, Dispatch(), (uint64_t)0)) Item;
+static const bool kAvailable = !std::is_same<Dispatch, NoDispatch>::value;
+
+// Unqualified, so that lookup sees both the stand-ins above and dmRender's calls.
+inline Dispatch Register(dmRender::HRenderContext ctx, dmRender::RenderListDispatchFn fn, dmRender::RenderListVisibilityFn visibility, void* user_data) {
+    return RegisterRenderListDispatch(ctx, fn, visibility, user_data);
+}
+inline void Unregister(dmRender::HRenderContext ctx, Dispatch dispatch) { UnregisterRenderListDispatch(ctx, dispatch); }
+inline void Submit(dmRender::HRenderContext ctx, Dispatch dispatch) { SubmitRenderListDispatch(ctx, dispatch); }
+inline Item New(dmRender::HRenderContext ctx, Dispatch dispatch, uint64_t user_data) { return NewRenderItem(ctx, dispatch, user_data); }
+inline void Delete(dmRender::HRenderContext ctx, Item item) { DeleteRenderItem(ctx, item); }
+// Draws the item this frame (when its dispatch is submitted) with this material, sorted by its position.
+inline void Show(dmRender::HRenderContext ctx, Item item, dmRender::HMaterial material, const Matrix4& world, uint32_t batch_key) {
+    SetMaterial(ctx, item, material);
+    SetWorldTransform(ctx, item, world);
+    SetBatchKey(ctx, item, batch_key);
+    Enable(ctx, item, true);
+}
+inline void Hide(dmRender::HRenderContext ctx, Item item) { Enable(ctx, item, false); }
+}  // namespace render_items
+
+static void RenderListDispatch(dmRender::RenderListDispatchParams const& params);
+static void RenderListVisibility(dmRender::RenderListVisibilityParams const& params);
+
 struct Component {
     dmGameObject::HInstance instance;
     dmTransform::Transform transform;
@@ -187,6 +232,8 @@ struct Component {
     float bounds[4];
     uint32_t vertex_start, vertex_count;
     uint32_t dispatching;
+    uint32_t index;  // in World::components, kept by its render item
+    render_items::Item render_item;  // Defold 1.14.1 and newer
     uint8_t enabled : 1;
     uint8_t added_to_update : 1;
 };
@@ -195,6 +242,7 @@ struct World {
     dmObjectPool<Component*> components;
     std::vector<rigby::ModelVertex> vertices;
     std::vector<dmRender::RenderObject> render_objects;
+    render_items::Dispatch dispatch;  // Defold 1.14.1 and newer
     dmGraphics::HVertexDeclaration vertex_declaration;
     dmGraphics::HVertexBuffer vertex_buffer;
 };
@@ -354,12 +402,14 @@ static dmGameObject::CreateResult NewWorld(const dmGameObject::ComponentNewWorld
     world->vertex_declaration = dmGraphics::NewVertexDeclaration(ctx->graphics_context, decl);
     dmGraphics::DeleteVertexStreamDeclaration(decl);
     world->vertex_buffer = dmGraphics::NewVertexBuffer(ctx->graphics_context, 0, 0, dmGraphics::BUFFER_USAGE_DYNAMIC_DRAW);
+    if (render_items::kAvailable) world->dispatch = render_items::Register(ctx->render_context, &RenderListDispatch, &RenderListVisibility, world);
     *params.m_World = world;
     return dmGameObject::CREATE_RESULT_OK;
 }
 
 static dmGameObject::CreateResult DeleteWorld(const dmGameObject::ComponentDeleteWorldParams& params) {
     World* world = (World*)params.m_World;
+    if (render_items::kAvailable) render_items::Unregister(((Context*)params.m_Context)->render_context, world->dispatch);
     dmGraphics::DeleteVertexDeclaration(world->vertex_declaration);
     dmGraphics::DeleteVertexBuffer(world->vertex_buffer);
     delete world;
@@ -394,6 +444,8 @@ static dmGameObject::CreateResult Create(const dmGameObject::ComponentCreatePara
     c->model->state.drain_events();
     uint32_t index = world->components.Alloc();
     world->components.Set(index, c);
+    c->index = index;
+    if (render_items::kAvailable) c->render_item = render_items::New(((Context*)params.m_Context)->render_context, world->dispatch, index);
     *params.m_UserData = (uintptr_t)index;
     return dmGameObject::CREATE_RESULT_OK;
 }
@@ -406,6 +458,7 @@ static dmGameObject::CreateResult Destroy(const dmGameObject::ComponentDestroyPa
         if (c->track_callbacks[i].callback) dmScript::DestroyCallback(c->track_callbacks[i].callback);
     if (c->listener) dmScript::DestroyCallback(c->listener);
     for (size_t i = 0; i < c->retired.size(); i++) dmScript::DestroyCallback(c->retired[i]);
+    if (render_items::kAvailable) render_items::Delete(((Context*)params.m_Context)->render_context, c->render_item);
     delete c->machine;
     delete c->model;
     delete c;
@@ -442,9 +495,8 @@ static dmGameObject::UpdateResult LateUpdate(const dmGameObject::ComponentsUpdat
 static void RenderListDispatch(dmRender::RenderListDispatchParams const& params) {
     World* world = (World*)params.m_UserData;
     if (params.m_Operation != dmRender::RENDER_LIST_OPERATION_BATCH) return;
-    dmArray<Component*>& components = world->components.GetRawObjects();
     for (uint32_t* i = params.m_Begin; i != params.m_End; ++i) {
-        Component* c = components[(uint32_t)params.m_Buf[*i].m_UserData];
+        Component* c = GetComponent(world, (uint32_t)params.m_Buf[*i].m_UserData);
         if (!c->vertex_count) continue;
         world->render_objects.push_back(dmRender::RenderObject());
         dmRender::RenderObject& ro = world->render_objects.back();
@@ -494,9 +546,20 @@ static dmGameObject::UpdateResult Render(const dmGameObject::ComponentsRenderPar
         c->vertex_start = (uint32_t)world->vertices.size();
         c->vertex_count = (uint32_t)c->model->write(Data(c), m, world->vertices, c->bounds);
     }
-    if (world->vertices.empty()) return dmGameObject::UPDATE_RESULT_OK;
-    dmGraphics::SetVertexBufferData(world->vertex_buffer, (uint32_t)(world->vertices.size() * sizeof(rigby::ModelVertex)), world->vertices.data(), dmGraphics::BUFFER_USAGE_DYNAMIC_DRAW);
+    if (!world->vertices.empty())
+        dmGraphics::SetVertexBufferData(world->vertex_buffer, (uint32_t)(world->vertices.size() * sizeof(rigby::ModelVertex)), world->vertices.data(), dmGraphics::BUFFER_USAGE_DYNAMIC_DRAW);
 
+    if (render_items::kAvailable) {
+        // Each model is a render item: shown while it has triangles, sorted by its position.
+        for (uint32_t i = 0; i < count; i++) {
+            Component* c = components[i];
+            if (c->vertex_count) render_items::Show(ctx->render_context, c->render_item, c->resource->material->m_Material, c->world, c->index);
+            else render_items::Hide(ctx->render_context, c->render_item);
+        }
+        render_items::Submit(ctx->render_context, world->dispatch);
+        return dmGameObject::UPDATE_RESULT_OK;
+    }
+    if (world->vertices.empty()) return dmGameObject::UPDATE_RESULT_OK;
     dmRender::RenderListEntry* list = dmRender::RenderListAlloc(ctx->render_context, count);
     dmRender::HRenderListDispatch dispatch = dmRender::RenderListMakeDispatch(ctx->render_context, &RenderListDispatch, &RenderListVisibility, world);
     dmRender::RenderListEntry* write = list;
@@ -505,8 +568,8 @@ static dmGameObject::UpdateResult Render(const dmGameObject::ComponentsRenderPar
         if (!c->vertex_count) continue;
         const Vector4 t = c->world.getCol(3);
         write->m_WorldPosition = Point3(t.getX(), t.getY(), t.getZ());
-        write->m_UserData = (uintptr_t)i;
-        write->m_BatchKey = (uint32_t)i;
+        write->m_UserData = (uintptr_t)c->index;
+        write->m_BatchKey = c->index;
         write->m_TagListKey = dmRender::GetMaterialTagListKey(c->resource->material->m_Material);
         write->m_Dispatch = dispatch;
         write->m_MinorOrder = 0;
