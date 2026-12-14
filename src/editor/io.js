@@ -221,6 +221,23 @@ export function usedImages(doc) {
 }
 
 /** Converts premultiplied-alpha pixels to straight alpha in place. */
+/**
+ * True when RGBA pixels look premultiplied: no colour brighter than its alpha in any partly
+ * transparent pixel. Straight-alpha art breaks this along nearly every soft edge. Used for atlases in
+ * the older format, which has no `pma:` line to say so (#51).
+ */
+export function looksPremultiplied(data) {
+  let soft = 0;
+  let brighter = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a === 0 || a === 255) continue;
+    soft++;
+    if (Math.max(data[i], data[i + 1], data[i + 2]) > a + 1) brighter++;
+  }
+  return soft >= 64 && brighter <= soft * 0.001;
+}
+
 function unpremultiply(canvas) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -324,6 +341,8 @@ async function openSkeletonJson(path, fs, obj, images) {
   const atlasText = await findAtlas(path, fs, doc);
   if (atlasText !== null) {
     const { pages } = parseAtlas(atlasText);
+    // The older atlas format (`xy:` per region) has no `pma:` line: tell from the pixels.
+    const legacy = /^\s+xy:/m.test(atlasText);
     // A pixel-art (Nearest) atlas stays sharp in the editor and is exported as Nearest again.
     doc.textureFilter = textureFilterOf(pages);
     for (const page of pages) {
@@ -334,7 +353,13 @@ async function openSkeletonJson(path, fs, obj, images) {
         warnings.push(`atlas page ${page.name}: ${e}`);
         continue;
       }
-      if (page.pma) unpremultiply(sheet);
+      let pma = page.pma;
+      if (!pma && legacy) {
+        const ctx = sheet.getContext('2d', { willReadFrequently: true });
+        pma = looksPremultiplied(ctx.getImageData(0, 0, sheet.width, sheet.height).data);
+        if (pma) warnings.push(`atlas page ${page.name}: premultiplied alpha detected (the atlas does not say), edges restored`);
+      }
+      if (pma) unpremultiply(sheet);
       for (const r of page.regions) loaded.set(r.index >= 0 ? `${r.name}${r.index}` : r.name, extractRegion(sheet, r));
     }
   }
