@@ -18,7 +18,8 @@ const { rigbyPixi } = await tsImport('../runtimes/pixi/rigby-pixi.ts', import.me
 // No browser here: shader programs probe a canvas for precision; give them one without WebGL.
 PIXI.DOMAdapter.set({ ...PIXI.DOMAdapter.get(), createCanvas: () => ({ getContext: () => null }) });
 
-const { parseRigby, RigbySkeleton, RigbyData } = rigbyPixi(PIXI);
+const rigby = rigbyPixi(PIXI);
+const { parseRigby, RigbySkeleton, RigbyData } = rigby;
 
 const read = (p) => fs.readFileSync(new URL(`../branding/${p}`, import.meta.url));
 /** Fresh data each time (tests change it), with one PixiJS texture per atlas page. */
@@ -205,4 +206,82 @@ test('parseRigby takes .skel bytes, JSON text or parsed JSON', () => {
   assert.deepEqual(a.animationNames, ['hold', 'release']);
   assert.throws(() => new RigbySkeleton({}), /takes the data from loadRigby/);
   assert.throws(() => rigbyPixi({}), /PixiJS 8/);
+});
+
+test('skeleton and atlas load through PixiJS Assets (aliases, bundles) and getRigby builds the data', async () => {
+  const json = read('rigbytron/export/rigbytron.json');
+  const atlas = read('rigbytron/export/rigbytron.atlas');
+  const previous = PIXI.DOMAdapter.get();
+  PIXI.DOMAdapter.set({ ...previous, getBaseUrl: () => 'http://localhost/', fetch: async (url) => new Response(String(url).endsWith('.atlas') ? atlas : json) });
+  const pageUrl = 'http://localhost/assets/rigbytron.png';
+  // Substitute image decoding while keeping PixiJS's real load, cache and unload flow.
+  const pageLoader = {
+    extension: { type: PIXI.ExtensionType.LoadParser, priority: PIXI.LoaderParserPriority.High + 1, name: 'test-atlas-page' },
+    name: 'test-atlas-page',
+    test: (url) => url === pageUrl,
+    load: async () => PIXI.Texture.WHITE,
+  };
+  PIXI.extensions.add(pageLoader);
+  try {
+    await PIXI.Assets.init({ skipDetections: true });
+    PIXI.Assets.addBundle('bot', [
+      { alias: 'bot-skeleton', src: 'assets/bot.json' },
+      { alias: 'bot-atlas', src: 'assets/bot.atlas' },
+    ]);
+    assert.throws(() => rigby.getRigby('bot-skeleton', 'bot-atlas'), /not loaded/);
+    await PIXI.Assets.loadBundle('bot');
+    const data = rigby.getRigby('bot-skeleton', 'bot-atlas');
+    assert.ok(data instanceof rigby.RigbyData);
+    assert.equal(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'shared per pair');
+    assert.ok(new RigbySkeleton(data, { autoUpdate: false }));
+    assert.equal(await rigby.loadRigby('bot-skeleton', 'bot-atlas'), data, 'loadRigby gives the same data');
+    assert.equal(PIXI.Cache.get(pageUrl), PIXI.Texture.WHITE, 'atlas page is cached');
+    await PIXI.Assets.unloadBundle('bot');
+    assert.equal(PIXI.Cache.has(pageUrl), false, 'unloading removes the atlas page from the cache');
+    assert.throws(() => rigby.getRigby('bot-skeleton', 'bot-atlas'), /not loaded/, 'unloading drops the data');
+    await PIXI.Assets.loadBundle('bot');
+    assert.notEqual(rigby.getRigby('bot-skeleton', 'bot-atlas'), data, 'reloading gives fresh data');
+    await PIXI.Assets.unloadBundle('bot');
+  } finally {
+    PIXI.extensions.remove(pageLoader);
+    PIXI.DOMAdapter.set(previous);
+  }
+});
+
+test('another runtime\'s .atlas loader wins by default; loadRigby still works and rigby-atlas can be asked for', async () => {
+  const json = read('rigbytron/export/rigbytron.json');
+  const atlas = read('rigbytron/export/rigbytron.atlas');
+  const previous = PIXI.DOMAdapter.get();
+  PIXI.DOMAdapter.set({ ...previous, getBaseUrl: () => 'http://localhost/', fetch: async (url) => new Response(String(url).endsWith('.atlas') ? atlas : json) });
+  const load = PIXI.Assets.load.bind(PIXI.Assets);
+  PIXI.Assets.load = (input) => (input && typeof input === 'object' && 'src' in input && /\.png$/.test(input.src) ? Promise.resolve(PIXI.Texture.WHITE) : load(input));
+  // Stands in for Spine's loader: same extension, normal priority.
+  const other = {
+    extension: { type: PIXI.ExtensionType.LoadParser, priority: PIXI.LoaderParserPriority.Normal, name: 'other-atlas' },
+    name: 'other-atlas',
+    id: 'other-atlas',
+    test: (url) => url.endsWith('.atlas'),
+    load: async () => ({ other: true }),
+  };
+  PIXI.extensions.add(other);
+  try {
+    await PIXI.Assets.init({ skipDetections: true });
+    await PIXI.Assets.load({ alias: ['plain-skeleton'], src: 'assets/plain.json' });
+    assert.deepEqual(await PIXI.Assets.load({ alias: ['plain-atlas'], src: 'assets/plain.atlas' }), { other: true }, 'the other loader wins by default');
+    assert.throws(() => rigby.getRigby('plain-skeleton', 'plain-atlas'), /another \.atlas loader/);
+
+    const asked = await PIXI.Assets.load({ alias: ['asked-atlas'], src: 'assets/asked.atlas', parser: 'rigby-atlas' });
+    assert.ok(typeof asked.text === 'string' && asked.pages instanceof Map, 'parser: rigby-atlas picks this runtime');
+
+    PIXI.Assets.add({ alias: 'viaLoad-atlas', src: 'assets/viaLoad.atlas' });
+    assert.ok((await rigby.loadRigby('plain-skeleton', 'viaLoad-atlas')) instanceof rigby.RigbyData, 'loadRigby asks for its own atlas loader');
+  } finally {
+    PIXI.extensions.remove(other);
+    PIXI.Assets.load = load;
+    PIXI.DOMAdapter.set(previous);
+  }
+});
+
+test('rigbyPixi(PIXI, { loaders: false }) is accepted and leaves loaders to the first call', () => {
+  assert.ok(rigbyPixi(PIXI, { loaders: false }).getRigby);
 });

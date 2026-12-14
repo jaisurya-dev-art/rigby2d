@@ -451,15 +451,29 @@ export type WasmSource = string | URL | Response | ArrayBuffer | ArrayBufferView
 export interface RigbyPixiOptions {
   /** The WebAssembly core, from `loadRigbyWasm`: posing and geometry then run in WebAssembly. */
   wasm?: RigbyWasm | null;
+  /**
+   * Registers the PixiJS `Assets` loaders for `.skel` and `.atlas` files (once per PIXI). Pass `false`
+   * to register none, for example to leave `.skel` and `.atlas` entirely to another runtime. Then load
+   * the files yourself and build the data with `parseRigby`. @default true
+   */
+  loaders?: boolean;
 }
 
 /** What `rigbyPixi(PIXI)` returns. */
 export interface RigbyPixiRuntime {
   /**
-   * Loads a skeleton (`.skel` or `.json`), its `.atlas` and the atlas pages (through PixiJS
-   * `Assets`, from the atlas's folder). Loading the same pair again returns the same data.
+   * The skeleton data for a skeleton (`.skel` or `.json`) and a `.atlas` already loaded with
+   * `Assets.load` / `Assets.loadBundle` (asset aliases or URLs). Made once per pair, then shared.
+   * Throws if either is not loaded. The `.atlas` loader has a low priority: when another runtime's
+   * (Spine's) is installed, ask for this one with `parser: 'rigby-atlas'` in the asset entry.
    */
-  loadRigby(skeletonUrl: string, atlasUrl: string): Promise<RigbyData>;
+  getRigby(skeleton: string, atlas: string): RigbyData;
+  /**
+   * Loads a skeleton, its `.atlas` and the atlas pages with `Assets.load`, then returns the data:
+   * `await loadRigby(s, a)` is `await Assets.load([s, a]); getRigby(s, a)`, with the atlas
+   * loaded by this runtime's loader even when another `.atlas` loader is installed.
+   */
+  loadRigby(skeleton: string, atlas: string): Promise<RigbyData>;
   /** Builds skeleton data from what is already in memory. */
   parseRigby(skeleton: SkeletonSource, atlasText: string, textures: PageTextures): RigbyData;
   RigbySkeleton: RigbySkeletonConstructor;

@@ -84,8 +84,11 @@ share it and its textures, so a crowd costs one load.
 
 | Function | What it does |
 | --- | --- |
-| `loadRigby(skeletonUrl, atlasUrl)` | Loads a `.skel` or `.json`, its `.atlas` and the atlas pages (through `PIXI.Assets`, with each page's filter and premultiplied alpha). Returns a promise of `RigbyData`; loading the same pair again gives the same data. |
+| `loadRigby(skeleton, atlas)` | Loads a `.skel` or `.json`, its `.atlas` and the atlas pages through `PIXI.Assets` (aliases or URLs), and returns a promise of `RigbyData`. It is `await PIXI.Assets.load([s, a]); getRigby(s, a)`. |
+| `getRigby(skeleton, atlas)` | The `RigbyData` for a skeleton and an atlas you already loaded with `PIXI.Assets.load` / `loadBundle` (aliases or URLs), for projects that manage assets with manifests. `rigbyPixi(PIXI)` registers the `Assets` loaders for `.skel` and `.atlas` (the atlas loader also loads its pages, with each page's filter and premultiplied alpha). The same loaded pair gives the same data; throws if not loaded. |
 | `parseRigby(skeleton, atlasText, textures)` | The same from memory: `.skel` bytes, JSON text or parsed JSON, the atlas text, and the page textures (page name → `Texture`, as a `Map`, an object or a function). For your own loaders and bundlers. |
+
+**Using Spine's runtime in the same project.** Both runtimes can load `.atlas` (the file format is the same), and a given file is loaded by one loader only. The `.skel` loaders are interchangeable (both give the bytes). For `.atlas`, this runtime's loader has a low priority, so Spine's wins for a plain `.atlas` and nothing changes for existing Spine assets. Ask for this runtime's with `parser: 'rigby-atlas'` in the asset entry (`{ alias: 'hero-atlas', src: 'hero.atlas', parser: 'rigby-atlas' }`); `loadRigby` does it for you. To register no loaders at all, use `rigbyPixi(PIXI, { loaders: false })` and build the data with `parseRigby`.
 
 `RigbyData` has `skeleton`, `atlas`, `pages`, `animationNames` and `skinNames`.
 
