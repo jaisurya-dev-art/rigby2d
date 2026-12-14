@@ -63,8 +63,10 @@ export const BLEND_MODES = { normal: 'normal', additive: 'add', multiply: 'multi
 /** Blend modes by the WebAssembly runtime's blend index. */
 const WASM_BLENDS: readonly CoreBlend[] = ['normal', 'additive', 'multiply', 'screen'];
 
-/** The folder part of a URL, with its trailing slash: "assets/nila.atlas" -> "assets/". */
+/** PIXI namespaces that already got the `.skel` / `.atlas` Assets loaders. */
 const registeredLoaders = new WeakSet<object>();
+
+/** The folder part of a URL, with its trailing slash: "assets/nila.atlas" -> "assets/". */
 const folderOf = (url: string): string => url.slice(0, url.lastIndexOf('/') + 1);
 
 type Color3 = [number, number, number];
@@ -122,7 +124,7 @@ interface Follower {
  * Creates the runtime for a PixiJS namespace (`import * as PIXI from 'pixi.js'`, or the `PIXI`
  * global of the script build). Returns { loadRigby, getRigby, parseRigby, RigbySkeleton, RigbyData }.
  */
-export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiNamespace }).PIXI as PixiNamespace, { wasm = null }: RigbyPixiOptions = {}): RigbyPixiRuntime {
+export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiNamespace }).PIXI as PixiNamespace, { wasm = null, loaders = true }: RigbyPixiOptions = {}): RigbyPixiRuntime {
   if (!PIXI?.Mesh || !PIXI?.MeshGeometry || !PIXI?.Container) throw new Error('Rigby2D: pass the PixiJS namespace (PixiJS 8): rigbyPixi(PIXI)');
   const { Assets, Container, DOMAdapter, Mesh, MeshGeometry, Shader, Texture, Ticker } = PIXI;
 
@@ -199,7 +201,7 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
 
   // `.skel` and `.atlas` become PixiJS Assets types (`.json` skeletons already are), so a manifest or
   // bundle can list them: `Assets.load(['hero-skeleton', 'hero-atlas'])`. Registered once per PIXI.
-  if (PIXI.extensions && !registeredLoaders.has(PIXI)) {
+  if (loaders && PIXI.extensions && !registeredLoaders.has(PIXI)) {
     registeredLoaders.add(PIXI);
     const priority = PIXI.LoaderParserPriority.Normal;
     PIXI.extensions.add(
@@ -211,7 +213,10 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
         load: async (url: string) => new Uint8Array(await (await fetchOk(url)).arrayBuffer()),
       },
       {
-        extension: { type: PIXI.ExtensionType.LoadParser, priority, name: 'rigby-atlas' },
+        // Low priority: another runtime's `.atlas` loader (Spine's) wins for plain `.atlas` files, so
+        // installing both never changes what an existing project loads. Ask for this one with
+        // `parser: 'rigby-atlas'` (`loadRigby` does).
+        extension: { type: PIXI.ExtensionType.LoadParser, priority: PIXI.LoaderParserPriority.Low, name: 'rigby-atlas' },
         name: 'rigby-atlas',
         id: 'rigby-atlas',
         test: (url: string) => urlPath(url).endsWith('.atlas'),
@@ -247,6 +252,9 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
   function getRigby(skeleton: string, atlas: string): RigbyData {
     const skel = Assets.get(skeleton);
     const atlasAsset = Assets.get(atlas);
+    if (atlasAsset && !isAtlasAsset(atlasAsset)) {
+      throw new Error(`Rigby2D: "${atlas}" was loaded by another .atlas loader (Spine's, for example). Load it with { alias: "${atlas}", src, parser: "rigby-atlas" } to use it with Rigby2D.`);
+    }
     if (!skel || typeof skel !== 'object' || !isAtlasAsset(atlasAsset)) throw new Error(`Rigby2D: "${skeleton}" and "${atlas}" are not loaded. Call "await Assets.load([skeleton, atlas])" first.`);
     let byAtlas = cache.get(skel);
     if (!byAtlas) cache.set(skel, (byAtlas = new WeakMap()));
@@ -261,7 +269,15 @@ export function rigbyPixi(PIXI: PixiNamespace = (globalThis as { PIXI?: PixiName
    * skeleton and the atlas are loaded by your own `Assets` flow (manifest, bundles).
    */
   async function loadRigby(skeleton: string, atlas: string): Promise<RigbyData> {
-    await Assets.load([skeleton, atlas]);
+    // The atlas asks for this runtime's loader, so it also works when another one (Spine's) is installed.
+    let atlasLoad: Promise<unknown>;
+    if (Assets.resolver.hasKey(atlas)) {
+      (Assets.resolver.resolve(atlas) as { parser?: string }).parser = 'rigby-atlas';
+      atlasLoad = Assets.load(atlas);
+    } else {
+      atlasLoad = Assets.load({ alias: [atlas], src: atlas, parser: 'rigby-atlas' });
+    }
+    await Promise.all([Assets.load(skeleton), atlasLoad]);
     return getRigby(skeleton, atlas);
   }
 
