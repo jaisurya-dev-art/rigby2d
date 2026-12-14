@@ -94,17 +94,21 @@ export class WebGLRenderer {
     this.drawing = false;
   }
 
-  /** Uploads an image (img, canvas, ImageBitmap…) as a texture. */
-  createTexture(image, { pma = false, linear = true, mipmaps = false } = {}) {
+  /**
+   * Uploads an image (img, canvas, ImageBitmap…) as a texture. `pma`: the image is already
+   * premultiplied. Otherwise it is premultiplied on upload (`premultiply`, on by default), so that
+   * linear filtering doesn't blend the black of transparent pixels into edges as a dark fringe.
+   */
+  createTexture(image, { pma = false, linear = true, mipmaps = false, premultiply: toPma = !pma } = {}) {
     const gl = this.gl;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    // Upload unflipped and straight, whatever the host engine left set (Phaser 4 leaves both on),
+    // Upload unflipped, premultiplied only as asked, whatever the host engine left set (Phaser 4 leaves both on),
     // then put the host's settings back.
     const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
     const premultiply = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, toPma);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply);
@@ -116,7 +120,7 @@ export class WebGLRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, canMip ? gl.LINEAR_MIPMAP_LINEAR : filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return { texture, width: image.width, height: image.height, pma };
+    return { texture, width: image.width, height: image.height, pma: pma || toPma };
   }
 
   /**
