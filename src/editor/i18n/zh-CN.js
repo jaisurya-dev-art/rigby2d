@@ -2681,4 +2681,6 @@ export default {
   "Key current tool": "为当前工具设帧",
   "Key all transforms": "为所有变换设帧",
   "Paste flipped": "翻转粘贴",
+  "An animation named {name} already exists. Pick another name": "已存在名为 {name} 的动画。请换一个名称",
+  "animations sharing a name were renamed: {names}": "同名的动画已重命名：{names}",
 };

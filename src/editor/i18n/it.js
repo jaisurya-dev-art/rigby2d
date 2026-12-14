@@ -2682,4 +2682,6 @@ export default {
   "Key current tool": "Registra strumento corrente",
   "Key all transforms": "Registra tutte le trasformazioni",
   "Paste flipped": "Incolla speculare",
+  "An animation named {name} already exists. Pick another name": "Esiste già un'animazione chiamata {name}. Scegli un altro nome",
+  "animations sharing a name were renamed: {names}": "animazioni con lo stesso nome rinominate: {names}",
 };

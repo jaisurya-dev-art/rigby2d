@@ -362,8 +362,9 @@ export async function pickProject() {
   if (isDesktop) {
     const backups = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => `rigby${n}`);
     const path = await open({
+      // Backups are in the first filter too: macOS offers only the first one, with no menu to switch.
       filters: [
-        { name: 'Rigby2D work file, skeleton (.json, .skel) or DragonBones (_ske.json)', extensions: ['rigby', 'json', 'skel'] },
+        { name: 'Rigby2D work file, backup (.rigby1 … .rigby9), skeleton (.json, .skel) or DragonBones (_ske.json)', extensions: ['rigby', ...backups, 'json', 'skel'] },
         { name: 'Rigby2D backup (.rigby1 … .rigby9)', extensions: backups },
       ],
     });

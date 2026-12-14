@@ -2680,4 +2680,6 @@ export default {
   "Key current tool": "Ключ текущего инструмента",
   "Key all transforms": "Ключи всех преобразований",
   "Paste flipped": "Вставить зеркально",
+  "An animation named {name} already exists. Pick another name": "Анимация с именем {name} уже есть. Выберите другое имя",
+  "animations sharing a name were renamed: {names}": "анимации с одинаковыми именами переименованы: {names}",
 };

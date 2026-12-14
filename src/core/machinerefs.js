@@ -72,3 +72,31 @@ export function renameAnimation(sk, anim, to) {
   if (!clash(from) && !clash(to)) renameAnimationRefs(sk, from, to);
   anim.name = to;
 }
+
+/** Whether another animation of `sk` than `anim` is called `name`. */
+export function animationNameTaken(sk, name, anim = null) {
+  return sk.animations.some((a) => a !== anim && a.name === name);
+}
+
+/**
+ * Gives every animation of `sk` its own name: a later one sharing an earlier one's name gets a
+ * number ("idle 2"). Exports key animations by name, so a shared name would lose one of them.
+ * References keep the first. Returns [{ from, to }] for the animations renamed.
+ */
+export function uniqueAnimationNames(sk) {
+  const used = new Set(sk.animations.map((a) => a.name));
+  const seen = new Set();
+  const renamed = [];
+  for (const a of sk.animations) {
+    if (seen.has(a.name)) {
+      let k = 2;
+      while (used.has(`${a.name} ${k}`)) k++;
+      const to = `${a.name} ${k}`;
+      renamed.push({ from: a.name, to });
+      a.name = to;
+      used.add(to);
+    }
+    seen.add(a.name);
+  }
+  return renamed;
+}

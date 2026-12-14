@@ -26,6 +26,7 @@ import { applyParallax, setupCameraPosition } from '../core/scene.js';
 import { createPrefs } from './prefs.js';
 import { isBackup } from './recovery.js';
 import { joinStatus, language, renderStatus, statusMessage, t, tn } from './i18n.js';
+import { uniqueAnimationNames } from '../core/machinerefs.js';
 
 /** Default onion-skin tint colors (future = cool, past = warm), shared with the UI. */
 export const ONION_DEFAULTS = { futureColor: [0.55, 0.75, 1], pastColor: [1, 0.55, 0.55] };
@@ -846,8 +847,12 @@ export class App {
       warnings.push(...(await loadActors(actorFiles ?? new Map(), this.images)));
       // Skeleton exports come from game workflows: open them in the game workspace.
       if (imported) doc.workspace = WORKSPACES.game.id;
+      // Animations sharing a name (a hand-edited file) get their own names: an export keeps one per name.
+      const renamed = uniqueAnimationNames(doc);
+      if (renamed.length) warnings.push(t('animations sharing a name were renamed: {names}', { names: renamed.map((r) => r.to).join(', ') }));
       // Imported files are not work files: the first Save asks where to put the .rigby file.
       this.loadDocument(doc, imported ? null : path);
+      if (renamed.length) this.saved = null; // unsaved, so the fix is kept on the next save
       // A backup (walk.rigby1) opens as a copy: Save asks where to keep it instead of overwriting it.
       const backup = isBackup(path);
       this.saveTarget = !imported && !backup && fs.reusable ? { path, fs } : null;

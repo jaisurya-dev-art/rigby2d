@@ -4,7 +4,7 @@
 import { has, timecode } from './workspaces.js';
 import { Animation } from '../core/animation.js';
 import { listConstraints } from '../core/constraintdata.js';
-import { renameAnimation } from '../core/machinerefs.js';
+import { animationNameTaken, renameAnimation } from '../core/machinerefs.js';
 import { keyedChannels, setConstraintCurve } from '../core/constraintkeys.js';
 import { EASE_IN, EASE_IN_OUT, EASE_OUT, LINEAR, STEPPED, cloneCurve, isBezier } from '../core/curve.js';
 import { uniqueName } from '../core/model.js';
@@ -98,6 +98,12 @@ export function renderControls(app, el) {
       if (done) return;
       done = true;
       const name = input.value.trim();
+      if (save && name && name !== anim.name && animationNameTaken(app.doc, name, anim)) {
+        // Two animations can't share a name: exports and state machines find them by it.
+        app.setStatus(statusMessage('An animation named {name} already exists. Pick another name', { name }));
+        input.replaceWith(menu);
+        return;
+      }
       if (save && name && name !== anim.name) {
         input.blur(); // the bar is not rebuilt while a field in it has focus
         renameAnimation(app.doc, anim, name);

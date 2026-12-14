@@ -2684,4 +2684,6 @@ export default {
   "Key current tool": "為目前工具設關鍵影格",
   "Key all transforms": "為所有變換設關鍵影格",
   "Paste flipped": "翻轉貼上",
+  "An animation named {name} already exists. Pick another name": "已有名為 {name} 的動畫。請換一個名稱",
+  "animations sharing a name were renamed: {names}": "同名的動畫已重新命名：{names}",
 };
