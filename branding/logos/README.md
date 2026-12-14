@@ -10,6 +10,13 @@ The Rigby2D logo, cropped to the artwork, as SVG and as transparent PNG.
 | `rigby2d-r-black` | The R in black, for white backgrounds and print |
 | `rigby2d-logo` | The R with the name, for dark backgrounds |
 | `rigby2d-logo-light` | The R with the name, for white and light backgrounds |
+| `made-with-rigby2d-badge` | Made with Rigby2D badge, on a dark tile |
+| `made-with-rigby2d-badge-light` | Made with Rigby2D badge, on a light tile |
+| `made-with-rigby2d-badge-white`, `-black` | Made with Rigby2D badge in one colour, for photos, art and print |
+| `made-with-rigby2d-splash`, `-splash-light` | Splash screen, 1920 x 1080 |
+| `made-with-rigby2d-stacked`, `-stacked-light` | The splash screen's logo alone, transparent |
+| `made-with-rigby2d-credit`, `-credit-light` | Made with Rigby2D credit line, for end credits and about screens |
+| `made-with-rigby2d-credit-white`, `-black` | The credit line in one colour |
 
 ## Colours
 
@@ -28,6 +35,8 @@ The name is written **Rigby2D**: one word, a capital R and D. The wordmark is se
 
 - Use the logo to point to Rigby2D: in an article, a video, a tutorial, or the credits of a game
   made with it.
+- Projects made with Rigby2D, free or commercial, may show the Made with Rigby2D badge, splash
+  screen or credit line, unchanged, without asking. Using them is never required.
 - Keep a clear space around it of at least a quarter of the R's height.
 - Use the version made for your background. On photos or busy art, use the white or black R.
 - Don't recolour, stretch, rotate, outline or rearrange it, or add effects.
