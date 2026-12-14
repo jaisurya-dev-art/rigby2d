@@ -12,6 +12,7 @@ import lockupUrl from '../../branding/rigby2d-lockup-transparent.svg?url';
 import markUrl from '../../branding/rigby2d-mark.svg?url';
 import { version } from '../../package.json';
 import { createPrefs } from '../editor/prefs.js';
+import { showOnScreen } from '../editor/winfit.js';
 import { pickPiece, playPiece } from './art.js';
 
 const inTauri = '__TAURI_INTERNALS__' in window;
@@ -26,17 +27,6 @@ $('#lockup').src = lockupUrl;
 const piece = createPrefs().get('general.splashArt') ? pickPiece() : null;
 let finished = false;
 
-/**
- * Shows the editor window maximized. The window is made maximized but hidden (tauri.conf.json);
- * some platforms drop that when a hidden window is first shown, so it is maximized again here.
- */
-async function showMaximized(main) {
-  if (!main) return;
-  await main.maximize().catch(() => {});
-  await main.show();
-  await main.maximize().catch(() => {});
-}
-
 /** Opens the editor window and closes the splash. Safe to call more than once. */
 async function finish() {
   if (finished) return;
@@ -44,7 +34,7 @@ async function finish() {
   if (!inTauri) return;
   try {
     const main = await Window.getByLabel('main');
-    await showMaximized(main);
+    await showOnScreen(main);
     await main?.setFocus();
   } finally {
     document.body.classList.add('leaving');
@@ -59,7 +49,7 @@ if (inTauri) {
       if (finished) return;
       finished = true;
       const main = await Window.getByLabel('main');
-      await showMaximized(main);
+      await showOnScreen(main);
     })
     .catch(() => {});
 }

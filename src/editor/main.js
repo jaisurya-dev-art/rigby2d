@@ -12,6 +12,7 @@ import { Window, getCurrentWindow } from '@tauri-apps/api/window';
 import './style.css';
 import { App, Mode, saveSetting, saveShapes } from './app.js';
 import { openImportOptions } from './importoptions.js';
+import { showOnScreen } from './winfit.js';
 import { ACTIONS as KEY_ACTIONS, shortcutLabel, withShortcut } from './keymap.js';
 import { icon } from './icons.js';
 import { installKeyboard, isTyping, runAction } from './keys.js';
@@ -945,7 +946,7 @@ if (inTauri) {
   setTimeout(async () => {
     const splash = await Window.getByLabel('splash').catch(() => null);
     if (splash && (await splash.isVisible().catch(() => false))) return;
-    getCurrentWindow().maximize().catch(() => {}).finally(() => getCurrentWindow().show().catch(() => {}));
+    showOnScreen(getCurrentWindow()).catch(() => {});
   }, 10000);
 }
 
