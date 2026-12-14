@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Audio tracks (Film workspace): sounds stored in the work file and placed on an animation at an
-// offset. They play with the timeline, drive lip-sync and are mixed into a WAV for renders.
+// Audio tracks: sounds stored in the work file and placed on an animation at an offset. They play
+// with the timeline, drive lip-sync, are mixed into a WAV for renders and are exported as sound
+// events for game runtimes (soundevents.js).
 
 /** Sound name -> { bytes (file data), buffer (decoded AudioBuffer) }. */
 export const sounds = new Map();

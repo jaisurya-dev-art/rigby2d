@@ -145,8 +145,19 @@ Bones, slots, skins, all attachment types, IK, transform, path, physics and slid
 events, and every animation with bone, slot, deform, sequence, constraint, draw-order and event keys.
 Import and export are lossless: a file opened and exported again keeps its data.
 
-Not exported (editor-only, kept in `.rigby`): film output settings, poses and face controls, audio
-tracks and the workspace. What they produced (keys) is exported.
+Not exported (editor-only, kept in `.rigby`): film output settings, poses and face controls and
+the workspace. What they produced (keys) is exported.
+
+### Sounds
+
+Audio tracks (*File ▸ Import ▸ Audio…*, in either workspace) are exported as **sound events**. Each
+sound becomes an event whose `audio` is the sound's file name, keyed on its animation where the
+sound starts, with the track's volume. The sound files are written to an `audio` folder next to the
+skeleton, and the skeleton's `audio` field points to it. A runtime plays them by playing the event's
+audio when the event fires (see [Events](runtimes.md#events)). Sounds that start before the
+animation or after its end are left out, with a warning.
+
+Turn this off in *Preferences ▸ Files ▸ Audio as sound events* to export animations without sounds.
 
 > [!NOTE]
 > Binary `.skel` covers format 4.3 rigs. Rigs using features it cannot hold (point attachments,

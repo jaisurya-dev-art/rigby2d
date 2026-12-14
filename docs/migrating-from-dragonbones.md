@@ -67,7 +67,7 @@ bone, image and color matches the DragonBones runtime within rounding (under 0.1
 ## Not imported yet
 
 - **Skew keys** and **surface** deformers.
-- **Sounds** on frames (add the audio in the Film workspace instead).
+- **Sounds** on frames (add the audio as an audio track instead: it is exported as sound events).
 - Only the **first armature** of a file is imported when there are several.
 - Binary `.dbbin` files: export JSON instead.
 

@@ -43,7 +43,7 @@ it doesn't use, so a round trip doesn't strip your files.
 | Image sequences | The same |
 | Skins (including skin bones and constraints) | The same |
 | IK, transform, path, physics and slider constraints | Evaluated, with their keys |
-| Events, with audio | The same, and audio plays in the Film workspace |
+| Events, with audio | The same, and audio tracks are exported as sound events |
 | Animations: every timeline, Bézier curves, draw order, deform | The same, in the dopesheet and graph editor |
 | Bounding boxes and points | Kept and exported for your game, not drawn |
 

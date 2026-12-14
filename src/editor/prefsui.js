@@ -197,6 +197,11 @@ const PAGES = [
       ),
       row('Auto-save', 'Keeps a copy of unsaved work in the recovery folder, offered back after a crash (File ▸ Recover).', checkbox(app.prefs.get('files.autosave'), (v) => app.prefs.set('files.autosave', v))),
       row(t('Auto-save every'), null, number(app, 'files.autosaveMinutes', t('minutes'))),
+      row(
+        t('Audio as sound events'),
+        t('JSON and .skel exports turn audio tracks into events that play the sound, and write the sounds to an audio folder next to the skeleton.'),
+        checkbox(app.prefs.get('export.soundEvents'), (v) => app.prefs.set('export.soundEvents', v)),
+      ),
       isDesktop ? row('Reopen the last project', 'Opens the most recent project when the editor starts.', checkbox(app.prefs.get('files.reopenLast'), (v) => app.prefs.set('files.reopenLast', v))) : null,
     ],
   },

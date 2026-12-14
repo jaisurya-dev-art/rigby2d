@@ -20,6 +20,7 @@ import { addToGroup, groupOf, uniqueGroupName } from './slotgroups.js';
 import { stageImages } from './playstage.js';
 import { bakeClipped, bakesExactly, clipBases } from './psdparts.js';
 import { traceMask } from './slotops.js';
+import { SOUND_FOLDER, withSoundEvents } from './soundevents.js';
 
 const IMAGE_DIR = 'images';
 
@@ -443,19 +444,40 @@ export function atlasPagePath(path, i) {
 }
 
 /**
+ * Audio tracks as sound events (soundevents.js): writes the sounds to `audio/` next to `path` and
+ * returns the document to export, with the events added. `sounds` maps sound names to file bytes;
+ * without it, or without audio tracks, the document is exported as it is.
+ */
+async function writeSounds(path, fs, doc, sounds) {
+  if (!sounds?.size || !doc.audio?.length) return { doc, warnings: [] };
+  const result = withSoundEvents(doc, sounds);
+  if (!result.sounds.length) return result;
+  const folder = joinPath(dirname(path), SOUND_FOLDER);
+  await fs.mkdir?.(folder);
+  for (const name of result.sounds) await fs.writeFile(joinPath(folder, name), sounds.get(name));
+  return result;
+}
+
+/**
  * Exports skeleton JSON: `<name>.json` (version "3.8" or "4.2"), `<name>.atlas` and
  * `<name>.png`. Returns { atlasPath, warnings }.
  */
-export async function exportSkeletonJson(path, fs, doc, images, version) {
+export async function exportSkeletonJson(path, fs, doc, images, version, sounds = null) {
+  const withSounds = await writeSounds(path, fs, doc, sounds);
+  doc = withSounds.doc;
   const { json, warnings } = writeSkeletonJson(doc, { version });
+  warnings.unshift(...withSounds.warnings);
   const atlasPath = await writePackedAtlas(path, fs, doc, images, doc.atlasPacking, version);
   await fs.writeText(path, JSON.stringify(json, null, 2));
   return { atlasPath, warnings };
 }
 
 /** Exports a binary skeleton: `<name>.skel` (format 4.3), `<name>.atlas` and `<name>.png`. */
-export async function exportSkeletonBinary(path, fs, doc, images) {
+export async function exportSkeletonBinary(path, fs, doc, images, sounds = null) {
+  const withSounds = await writeSounds(path, fs, doc, sounds);
+  doc = withSounds.doc;
   const { json, warnings } = writeSkeletonJson(doc, { version: '4.3', binary: true });
+  warnings.unshift(...withSounds.warnings);
   const bytes = writeSkeletonBinary(json);
   const atlasPath = await writePackedAtlas(path, fs, doc, images);
   await fs.writeFile(path, bytes);

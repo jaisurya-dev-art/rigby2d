@@ -27,6 +27,8 @@ export const PREFS = {
   'files.autosave': { default: true },
   'files.autosaveMinutes': { default: 2, min: 1, max: 60 },
   'files.reopenLast': { default: false },
+  /** Skeleton exports turn audio tracks into sound events, with the sounds in an audio folder (#55). */
+  'export.soundEvents': { default: true },
   'addons.enabled': { default: {} },
   // File ▸ Import ▸ Import options…
   /** PSD layers clipped to the one below: painted into it ('bake') or parts with a mask ('parts'). */

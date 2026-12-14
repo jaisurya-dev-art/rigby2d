@@ -1085,12 +1085,18 @@ export class App {
     }
   }
 
+  /** The sounds a skeleton export writes as sound events (name -> file bytes), or null when that is off. */
+  exportSounds() {
+    if (!this.prefs.get('export.soundEvents') || !this.doc.audio?.length) return null;
+    return new Map([...sounds].filter(([, s]) => s.bytes).map(([name, s]) => [name, s.bytes]));
+  }
+
   /** Writes skeleton JSON (.json + .atlas + .png). `version` is "3.8" or "4.2". */
   async exportSkeletonJson(version) {
     const target = await this.guard(() => platform.pickSaveTarget(`${this.doc.name || 'skeleton'}.json`, t('Skeleton JSON'), 'json'));
     if (!target) return;
     try {
-      const { atlasPath, warnings } = await io.exportSkeletonJson(target.path, target.fs, this.doc, this.images, version);
+      const { atlasPath, warnings } = await io.exportSkeletonJson(target.path, target.fs, this.doc, this.images, version, this.exportSounds());
       await target.fs.finish();
       const note = warnings.length ? statusMessage(' (warnings: {warnings})', { warnings: warnings.join('; ') }) : '';
       track('editor-export-json');
@@ -1124,7 +1130,7 @@ export class App {
     const target = await this.guard(() => platform.pickSaveTarget(`${this.doc.name || 'skeleton'}.skel`, t('Binary skeleton'), 'skel'));
     if (!target) return;
     try {
-      const { atlasPath, warnings } = await io.exportSkeletonBinary(target.path, target.fs, this.doc, this.images);
+      const { atlasPath, warnings } = await io.exportSkeletonBinary(target.path, target.fs, this.doc, this.images, this.exportSounds());
       await target.fs.finish();
       const note = warnings.length ? statusMessage(' (warnings: {warnings})', { warnings: warnings.join('; ') }) : '';
       track('editor-export-skel');

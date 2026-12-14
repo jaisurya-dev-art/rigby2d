@@ -70,6 +70,10 @@ state.addListener({
 });
 ```
 
+Audio tracks from the editor arrive as events like this: `e.audio` is the file name in the `audio`
+folder next to the skeleton (the skeleton's `audio` field), `e.volume` the track's volume. Play it
+when the event fires.
+
 Physics simulates while `AnimationState` updates; `pose.resetPhysics()` starts it over.
 
 ## Rust
