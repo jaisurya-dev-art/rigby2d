@@ -108,7 +108,8 @@ namespace Rigby2D
         public bool FlipV;
 
         int source;
-        readonly List<double> scratchP = new List<double>(), scratchUv = new List<double>();
+        readonly Clipper.MaskBuffer scratchP = new Clipper.MaskBuffer();
+        readonly List<double> scratchUv = new List<double>();
         readonly List<double> clipP = new List<double>(), clipUv = new List<double>();
         readonly List<int> clipT = new List<int>();
         readonly Clipper clipper = new Clipper();
@@ -148,6 +149,11 @@ namespace Rigby2D
                     switch (att.Kind)
                     {
                         case AttachmentKind.Clipping:
+                            var vertices = att.Vertices;
+                            bool rigid = vertices != null && !vertices.IsWeighted &&
+                                Math.Abs(pose.World[sk.Slots[i].Bone].Determinant) > 1e-12 &&
+                                !pose.Deform.ContainsKey(SkeletonPose.DeformKey(i, att.Name));
+                            scratchP.Select(rigid ? vertices.Plain : null);
                             pose.WorldVertices(i, att, scratchP);
                             clipper.SetPolygon(scratchP);
                             clipping = true;
