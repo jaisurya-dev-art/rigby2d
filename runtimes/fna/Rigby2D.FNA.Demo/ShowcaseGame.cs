@@ -312,12 +312,19 @@ namespace Rigby2D.Fna.Demo
         void Glow(Rectangle box, Color c) => sprites.Draw(glow, box, c);
         void Text(string value, int x, int y, int scale, Color c)
         {
+            // Snap the bitmap font to device pixels. Half-pixel origins can
+            // skip entire rows with point sampling at half resolution.
+            float sx = GraphicsDevice.Viewport.Width / (float)W;
+            float sy = GraphicsDevice.Viewport.Height / (float)H;
+            float left = MathF.Round(x * sx) / sx, top = MathF.Round(y * sy) / sy;
+            if (scale == 1 && sy >= 0.5f && sy < 1f) scale = 2;
             foreach (char raw in value.ToUpperInvariant())
             {
                 int index = Glyphs.IndexOf(raw);
                 if (index >= 0)
-                    sprites.Draw(font, new Rectangle(x, y, 5 * scale, 7 * scale), new Rectangle(index * 5, 0, 5, 7), c);
-                x += 6 * scale;
+                    sprites.Draw(font, new Vector2(left, top), new Rectangle(index * 5, 0, 5, 7), c,
+                        0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+                left += 6 * scale;
             }
         }
 
