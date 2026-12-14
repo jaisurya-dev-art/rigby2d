@@ -180,6 +180,31 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then npm run build -- --bundles appimage,deb --config '{"bundle":{"createUpdaterArtifacts":true}}'; else npm run build -- --bundles appimage,deb; fi
+      - name: Check the AppImage starts
+        # The AppImage bundler downloads its AppRun launcher while building. When that download fails
+        # it can save the server's HTML error page instead, and the AppImage then cannot start (#63).
+        # Unpack the AppImage and check its launchers are a script or a program; if not, clear the
+        # bundler's downloads and build once more, and fail the release if it is still broken.
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          check() {
+            rm -rf "$RUNNER_TEMP/appimage" && mkdir -p "$RUNNER_TEMP/appimage" && cd "$RUNNER_TEMP/appimage"
+            "$GITHUB_WORKSPACE"/src-tauri/target/release/bundle/appimage/*.AppImage --appimage-extract > /dev/null || return 1
+            for f in squashfs-root/AppRun squashfs-root/AppRun.wrapped; do
+              [ -e "$f" ] || continue
+              kind=$(file -bL "$f"); echo "$f: $kind"
+              case "$kind" in *ELF*|*script*) ;; *) return 1 ;; esac
+            done
+            cd "$GITHUB_WORKSPACE"
+          }
+          if check; then exit 0; fi
+          echo "The AppImage launcher is broken: rebuilding with fresh bundler downloads"
+          cd "$GITHUB_WORKSPACE"
+          rm -rf ~/.cache/tauri src-tauri/target/release/bundle/appimage
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then npm run build -- --bundles appimage --config '{"bundle":{"createUpdaterArtifacts":true}}'; else npm run build -- --bundles appimage; fi
+          check
       - run: cargo build --release -p rigby-godot
         working-directory: runtimes/rust
       - run: node runtimes/godot/package.mjs linux-x64
