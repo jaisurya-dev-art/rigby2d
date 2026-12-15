@@ -894,6 +894,7 @@ button {
 }
 /* Selects draw their own arrow; they open as the editor's popup menu (dropdown.js). */
 select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
   appearance: none;
   padding-right: 26px;
   /* A thin chevron in the theme's muted text colour: two strokes, each in its own small box. */
