@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 using System;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using Microsoft.Xna.Framework;
@@ -178,6 +180,38 @@ sealed class Probe : Game
         device.Textures[0] = null;
     }
 
+    void StreamTests()
+    {
+        using var skeleton = new MemoryStream(Encoding.UTF8.GetBytes(RigJson));
+        using var atlas = new MemoryStream(Encoding.UTF8.GetBytes(RigAtlas));
+        using var png = new MemoryStream();
+        using var texture = new Texture2D(GraphicsDevice, 4, 4);
+        texture.SetData(Enumerable.Repeat(XnaColor.White, 16).ToArray());
+        texture.SaveAsPng(png, 4, 4);
+        // A decompression stream exercises decoders that need a seekable input.
+        using var compressed = new MemoryStream();
+        using (var encoder = new GZipStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+            png.WriteTo(encoder);
+        compressed.Position = 0;
+        using var page = new GZipStream(compressed, CompressionMode.Decompress);
+        using var asset = RigbySkeleton.Load(GraphicsDevice, skeleton, atlas,
+            name => name == "page.png" ? page : throw new InvalidDataException(name));
+        Check(skeleton.CanRead && atlas.CanRead && !compressed.CanRead, "stream ownership after loading");
+        Check(asset.Pages.Length == 1 && asset.Pages[0].Width == 4, "provider texture decoded");
+
+        skeleton.Position = atlas.Position = 0;
+        try
+        {
+            using var missing = RigbySkeleton.Load(GraphicsDevice, skeleton, atlas, name => null);
+            throw new InvalidOperationException("Missing page accepted");
+        }
+        catch (FileNotFoundException ex)
+        {
+            Check(ex.FileName == "page.png" && skeleton.CanRead && atlas.CanRead,
+                "missing page identifies the file and preserves input streams");
+        }
+    }
+
     protected override void Draw(GameTime gameTime)
     {
         Console.WriteLine("Graphics profile: " + GraphicsDevice.GraphicsProfile + "; adapter: " + GraphicsDevice.Adapter.Description);
@@ -187,6 +221,7 @@ sealed class Probe : Game
         Check(resources.Contains("Rigby2D.MonoGame.RigbySkeleton.OpenGL.mgfxo") &&
               resources.Contains("Rigby2D.MonoGame.RigbySkeleton.DirectX_11.mgfxo"), "both MGFX resources embedded");
         ShaderTests(target);
+        StreamTests();
         RendererTests(target);
         Passed = true;
         Console.WriteLine("PASS GPU: " + checks + " checks");

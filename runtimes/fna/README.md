@@ -145,6 +145,16 @@ including a perspective view-projection for 2.5D rendering.
   resource creation, upload, submission and disposal on the graphics device's owning thread.
   Separate renderer instances do not make a shared GraphicsDevice thread-safe.
 
+## Streams
+
+`RigbySkeleton.Load(device, skeletonStream, atlasStream, openPage)` accepts
+JSON or binary skeletons and an atlas. It reads both streams at their current
+position and leaves them open. The callback opens one image stream for each
+atlas page; the loader closes those image streams. Non-seekable pages are
+buffered temporarily. Loading is synchronous and must run on the graphics
+thread. Textures loaded by the runtime are owned by the skeleton; injected
+textures can be borrowed with `ownsPages: false`.
+
 ## Exported scenes
 
 ```csharp
