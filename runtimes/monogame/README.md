@@ -2,7 +2,7 @@
 
 A MonoGame renderer for Rigby2D skeletons and scenes, using the same C# core and
 renderer sources as [FNA](../fna). There is no copied animation engine or
-separate batching implementation. Both backends use MonoGame **3.8.6.1** and matching MGFX effects.
+separate batching implementation. Both backends use effects compiled with MonoGame **3.8.6.1**.
 
 | Backend | Target | Tested locally |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ separate batching implementation. Both backends use MonoGame **3.8.6.1** and mat
 | WindowsDX | `net8.0-windows` | Windows |
 
 See [validation results and limits](VALIDATION.md) for Reach and HiDef coverage.
-The stage demo selects HiDef because its 8192 × 4096 atlas exceeds the
+The stage demo selects HiDef because its 8192 x 4096 atlas exceeds the
 WindowsDX Reach texture limit. Smaller assets can use Reach.
 
 ## Install
@@ -32,9 +32,18 @@ pipeline is required by the game.
 
 Local pack targets are `Rigby2D.MonoGame.DesktopGL` and
 `Rigby2D.MonoGame.WindowsDX`, both exposing `Rigby2D.MonoGame.dll`.
-Choose only one. The package references Rigby2D.Core and the exact framework
-version used to compile its effect. No official NuGet publication is implied.
-Source and package IDs/version policy are subject to maintainer review.
+Choose only one. Each package depends on Rigby2D.Core and the corresponding
+MonoGame framework in the range `[3.8.5.1, 3.9)`. The shipped effects loaded
+and rendered on 3.8.5.1 and 3.8.6.1. MonoGame 3.8.4.1 rejected their MGFX
+header on both backends. See [validation](VALIDATION.md) for tested versions.
+
+On .NET SDK 8.0.428, `dotnet run` can build WindowsDX and then look for the
+executable under `net8.0`. Specify the Windows target explicitly for tests,
+demos and GPU smoke runs:
+
+```sh
+dotnet run -c Release --project runtimes/monogame/Rigby2D.MonoGame.Tests -p:MonoGameBackend=WindowsDX -f net8.0-windows
+```
 
 ## Use
 
@@ -81,16 +90,6 @@ perspective for 2.5D. See the [FNA guide](../fna/README.md) for shared animation
 scene, frozen mesh/group and batching APIs. Keep every atlas
 alive until its recorded draws and resident snapshots are finished.
 
-### Streams
-
-`RigbySkeleton.Load(device, skeletonStream, atlasStream, openPage)` accepts
-JSON or binary skeletons and an atlas. It reads both streams at their current
-position and leaves them open. The callback opens one image stream for each
-atlas page; the loader closes those image streams. Non-seekable pages are
-buffered temporarily. Loading is synchronous and must run on the graphics
-thread. Textures loaded by the runtime are owned by the skeleton; injected
-textures can be borrowed with `ownsPages: false`.
-
 ### Reach, HiDef and performance
 
 The renderer avoids relative index 0xFFFF and normally uses 16-bit commands.
@@ -105,7 +104,7 @@ bytes per frame on the submitting thread for the batched and frozen group
 cases on both Windows backends. This excludes GPU completion and does not
 predict allocations in other scenes or versions.
 
-### Device lifetime and debug drawing
+### Device lifetime
 
 Dispose and rebuild renderers, texture assets and resident buffers when a
 device is replaced. Keep CPU snapshots if the game needs to re-upload them.
@@ -115,10 +114,6 @@ The returned states are borrowed and must not be disposed or mutated.
 The public sampler array contains shared material descriptors or caller
 overrides; do not bind its shared custom descriptors directly on MonoGame.
 Caller-provided overrides remain caller-owned and must suit the current device.
-
-`RigbyDebugRenderer` draws evaluated bones, links and optional local axes.
-Draw it outside Begin/End or after Flush. Like the regular renderer it changes
-graphics states; set the required state for the next pass. Dispose it separately.
 
 ## Effects and tests
 
@@ -132,7 +127,7 @@ $compiler = (Get-ChildItem .mgfxc -Force -Recurse -Filter mgfxc.dll).FullName
 ./Shaders/build.ps1 -Mgfxc $compiler
 ```
 
-Both output files are checked in. A version upgrade must regenerate the effects and repeat the GPU
+Both output files are checked in. A compiler upgrade must regenerate the effects and repeat the GPU
 tests. The FNA shader still compiles separately with FXC.
 
 The CPU suite runs without a graphics device. The GPU smoke test requires a

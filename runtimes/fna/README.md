@@ -281,7 +281,7 @@ from the CPU group after a device reset.
   transforming a thousand vertices costs more than the draw call it would save.
 - **16-bit indices.** Each narrow draw uses at most 65,535 vertices and
   avoids relative index 0xFFFF. For wider batches HiDef uses 32-bit indices
-  and Reach remaps complete triangles in order.
+  and Reach remaps complete triangles in order. Resident geometry is remapped once at upload.
 - **Two-color tint and alpha in the shader.** `RigbySkeleton.fx` maps the texture's white to the
   light color and black to the dark color, reads pages with premultiplied or straight alpha (the
   atlas's `pma` flag) and writes premultiplied color, so the four blend modes (normal, additive,
@@ -395,12 +395,3 @@ vertex words and triangle order, lifecycle and steady-state allocations without 
 Before contributing, see [CONTRIBUTING.md](../../CONTRIBUTING.md) and run the applicable
 runtime and repository checks. The measured results describe this development snapshot,
 not an upstream release or a completed cross-platform certification.
-
-## Shared renderer additions
-
-Resident geometry is remapped once during upload.
-
-The stream overload of RigbySkeleton.Load leaves the caller's skeleton and
-atlas streams open and closes the image streams returned by its page provider.
-The optional RigbyDebugRenderer draws evaluated bones, links and local axes.
-See the [MonoGame guide](../monogame/README.md) for shared API details.

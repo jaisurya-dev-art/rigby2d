@@ -20,10 +20,13 @@ jobs:
         include:
           - os: windows-latest
             backend: DesktopGL
+            framework: net8.0
           - os: ubuntu-latest
             backend: DesktopGL
+            framework: net8.0
           - os: windows-latest
             backend: WindowsDX
+            framework: net8.0-windows
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -31,7 +34,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Shared CPU tests
-        run: dotnet run -c Release --project runtimes/monogame/Rigby2D.MonoGame.Tests -p:MonoGameBackend=${{ matrix.backend }}
+        run: dotnet run -c Release -f ${{ matrix.framework }} --project runtimes/monogame/Rigby2D.MonoGame.Tests -p:MonoGameBackend=${{ matrix.backend }}
       - name: Build demo
         run: dotnet build -c Release runtimes/monogame/Rigby2D.MonoGame.Demo -p:MonoGameBackend=${{ matrix.backend }}
       - name: Build GPU smoke test (not executed on CI)

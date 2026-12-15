@@ -2,8 +2,8 @@
 <Project>
   <PropertyGroup>
     <MonoGameBackend Condition="'$(MonoGameBackend)' == ''">DesktopGL</MonoGameBackend>
-    <!-- These MGFX blobs were compiled with this exact toolchain. -->
-    <MonoGameVersion>3.8.6.1</MonoGameVersion>
+    <!-- MGFX from 3.8.6.1 loads on 3.8.5.1. Older readers reject the header. -->
+    <MonoGameVersion>[3.8.5.1,3.9)</MonoGameVersion>
     <TargetFramework>net8.0</TargetFramework>
     <TargetFramework Condition="'$(MonoGameBackend)' == 'WindowsDX'">net8.0-windows</TargetFramework>
     <LangVersion>9.0</LangVersion>
@@ -15,6 +15,5 @@
   </PropertyGroup>
   <Target Name="ValidateMonoGameBackend" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(MonoGameBackend)' != 'DesktopGL' And '$(MonoGameBackend)' != 'WindowsDX'" Text="MonoGameBackend must be DesktopGL or WindowsDX." />
-    <Error Condition="'$(MonoGameVersion)' != '3.8.6.1'" Text="The embedded MGFX effects target MonoGame 3.8.6.1. Update the compiler, effects and version together." />
   </Target>
 </Project>

@@ -88,62 +88,15 @@ namespace Rigby2D.Fna
             var data = Skeletons.Load(File.ReadAllBytes(skeletonPath));
             var atlas = Atlas.Parse(File.ReadAllText(atlasPath));
             string folder = Path.GetDirectoryName(Path.GetFullPath(atlasPath));
-            return LoadPages(device, data, atlas, name =>
-            {
-                string file = Path.Combine(folder, name);
-                if (!File.Exists(file)) throw new FileNotFoundException($"Atlas page '{name}' was not found next to '{atlasPath}'.", file);
-                return File.OpenRead(file);
-            });
-        }
-
-        /// <summary>
-        /// Loads an export from caller-owned streams at their current positions.
-        /// The provider opens each atlas page by name; the runtime disposes those
-        /// page streams, but never disposes the skeleton or atlas stream.
-        /// Supports non-seekable input. Loading and texture creation are synchronous.
-        /// </summary>
-        public static RigbySkeleton Load(GraphicsDevice device, Stream skeleton, Stream atlas,
-            Func<string, Stream> openPage)
-        {
-            if (device == null) throw new ArgumentNullException(nameof(device));
-            if (skeleton == null) throw new ArgumentNullException(nameof(skeleton));
-            if (atlas == null) throw new ArgumentNullException(nameof(atlas));
-            if (openPage == null) throw new ArgumentNullException(nameof(openPage));
-            SkeletonData data;
-            using (var buffer = new MemoryStream())
-            {
-                skeleton.CopyTo(buffer);
-                data = Skeletons.Load(buffer.ToArray());
-            }
-            Atlas parsed;
-            using (var reader = new StreamReader(atlas, System.Text.Encoding.UTF8, true, 1024, true))
-                parsed = Atlas.Parse(reader.ReadToEnd());
-            return LoadPages(device, data, parsed, openPage);
-        }
-
-        static RigbySkeleton LoadPages(GraphicsDevice device, SkeletonData data, Atlas atlas, Func<string, Stream> openPage)
-        {
             var pages = new Texture2D[atlas.Pages.Count];
             try
             {
                 for (int i = 0; i < pages.Length; i++)
                 {
-                    string name = atlas.Pages[i].Name;
-                    using (var stream = openPage(name) ?? throw new FileNotFoundException($"No stream was supplied for atlas page '{name}'.", name))
-                    {
-                        if (stream.CanSeek) pages[i] = Texture2D.FromStream(device, stream);
-                        else
-                        {
-                            // Some framework decoders require seeking; keep the
-                            // public provider contract independent of that detail.
-                            using (var buffer = new MemoryStream())
-                            {
-                                stream.CopyTo(buffer);
-                                buffer.Position = 0;
-                                pages[i] = Texture2D.FromStream(device, buffer);
-                            }
-                        }
-                    }
+                    string file = Path.Combine(folder, atlas.Pages[i].Name);
+                    if (!File.Exists(file)) throw new FileNotFoundException($"Atlas page '{atlas.Pages[i].Name}' was not found next to '{atlasPath}'.", file);
+                    using (var stream = File.OpenRead(file))
+                        pages[i] = Texture2D.FromStream(device, stream);
                     if (!atlas.Pages[i].Pma) Premultiply(pages[i]);
                 }
                 var skeleton = new RigbySkeleton(data, atlas, pages, true);
