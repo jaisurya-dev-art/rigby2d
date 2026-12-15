@@ -115,6 +115,12 @@ The public sampler array contains shared material descriptors or caller
 overrides; do not bind its shared custom descriptors directly on MonoGame.
 Caller-provided overrides remain caller-owned and must suit the current device.
 
+### Debug drawing
+
+`RigbyDebugRenderer` draws evaluated bones, links and optional local axes.
+Draw it outside Begin/End or after Flush. Like the regular renderer it changes
+graphics states; set the required state for the next pass. Dispose it separately.
+
 ## Effects and tests
 
 The HLSL source is shared under `../fna/Rigby2D.FNA/Shaders`.
