@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Rigby2D.MonoGame.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../fna/Rigby2D.FNA.Tests/*.cs" LinkBase="SharedTests" />
+    <ProjectReference Include="../Rigby2D.MonoGame/Rigby2D.MonoGame.csproj" />
+  </ItemGroup>
+</Project>

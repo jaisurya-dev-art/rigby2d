@@ -14,11 +14,32 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame
+#else
 namespace Rigby2D.Fna
+#endif
 {
     public sealed class RigbyEffect : Effect
     {
-        const string ResourceName = "Rigby2D.Fna.RigbySkeleton.fxb";
+        static string ResourceName()
+        {
+#if RIGBY_MONOGAME
+            // Use the public platform API, not OS names or private reflection.
+            var backend = global::MonoGame.Framework.Utilities.PlatformInfo.GraphicsBackend;
+            switch (backend)
+            {
+                case global::MonoGame.Framework.Utilities.GraphicsBackend.OpenGL:
+                    return "Rigby2D.MonoGame.RigbySkeleton.OpenGL.mgfxo";
+                case global::MonoGame.Framework.Utilities.GraphicsBackend.DirectX:
+                    return "Rigby2D.MonoGame.RigbySkeleton.DirectX_11.mgfxo";
+                default:
+                    throw new NotSupportedException($"No Rigby2D effect is available for MonoGame backend '{backend}'.");
+            }
+#else
+            return "Rigby2D.Fna.RigbySkeleton.fxb";
+#endif
+        }
 
         readonly EffectParameter worldViewProjection, texture, pma;
 
@@ -31,9 +52,10 @@ namespace Rigby2D.Fna
 
         static byte[] LoadBytecode()
         {
-            using (Stream stream = typeof(RigbyEffect).Assembly.GetManifestResourceStream(ResourceName))
+            string resourceName = ResourceName();
+            using (Stream stream = typeof(RigbyEffect).Assembly.GetManifestResourceStream(resourceName))
             {
-                if (stream == null) throw new InvalidOperationException($"The embedded effect '{ResourceName}' is missing: rebuild Rigby2D.FNA (Shaders/RigbySkeleton.fxb must exist).");
+                if (stream == null) throw new InvalidOperationException($"The embedded effect '{resourceName}' is missing: rebuild the runtime with its compiled shader.");
                 var bytes = new byte[stream.Length];
                 int read = 0;
                 while (read < bytes.Length)

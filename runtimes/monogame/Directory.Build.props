@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<Project>
+  <PropertyGroup>
+    <MonoGameBackend Condition="'$(MonoGameBackend)' == ''">DesktopGL</MonoGameBackend>
+    <!-- MGFX from 3.8.6.1 loads on 3.8.5.1. Older readers reject the header. -->
+    <MonoGameVersion>[3.8.5.1,3.9)</MonoGameVersion>
+    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework Condition="'$(MonoGameBackend)' == 'WindowsDX'">net8.0-windows</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);RIGBY_MONOGAME</DefineConstants>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <Target Name="ValidateMonoGameBackend" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(MonoGameBackend)' != 'DesktopGL' And '$(MonoGameBackend)' != 'WindowsDX'" Text="MonoGameBackend must be DesktopGL or WindowsDX." />
+  </Target>
+</Project>

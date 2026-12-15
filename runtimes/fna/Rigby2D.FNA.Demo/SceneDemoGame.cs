@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Plays the original Godot demo export with FNA, using the same shared ScenePlayer.
 // Space restarts the shot; P pauses; Escape exits. --bench reports CPU costs by phase.
 
@@ -9,7 +9,11 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame.Demo
+#else
 namespace Rigby2D.Fna.Demo
+#endif
 {
     sealed class SceneDemoGame : Game
     {
@@ -32,6 +36,10 @@ namespace Rigby2D.Fna.Demo
             this.options = options;
             new GraphicsDeviceManager(this)
             {
+#if RIGBY_MONOGAME
+                // The exported stage uses an 8192-wide atlas, beyond WindowsDX Reach.
+                GraphicsProfile = GraphicsProfile.HiDef,
+#endif
                 PreferredBackBufferWidth = options.Width,
                 PreferredBackBufferHeight = options.Height,
                 SynchronizeWithVerticalRetrace = options.Bench <= 0 && options.Screenshot == null
@@ -59,7 +67,7 @@ namespace Rigby2D.Fna.Demo
             scene.Play(scene.Player.Shot, true);
             Console.WriteLine($"Scene {scene.Player.Shot}: {scene.Player.Scene.Actors.Count} actors, {scene.Player.Duration():F2} seconds, {scene.Player.Stage.Bones.Count} stage bones.");
             Console.WriteLine("Official demo content: see branding/DEMO-LICENSE.md.");
-            Window.Title = "Rigby2D FNA - Cinematic scene | Space restart, P pause, Esc quit";
+            Window.Title = "Rigby2D " + Program.BackendName + " - Cinematic scene | Space restart, P pause, Esc quit";
         }
 
         protected override void Update(GameTime gameTime)

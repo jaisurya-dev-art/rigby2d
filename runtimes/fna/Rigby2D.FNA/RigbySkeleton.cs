@@ -13,7 +13,11 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame
+#else
 namespace Rigby2D.Fna
+#endif
 {
     public sealed class RigbySkeleton : IDisposable
     {
@@ -27,9 +31,23 @@ namespace Rigby2D.Fna
         /// "pma: true", and the straight pages that Load premultiplied while loading them.
         /// </summary>
         public readonly bool[] PremultipliedAlpha;
-        /// <summary>The sampler each page's filter and repeat settings ask for.</summary>
+        /// <summary>Page sampler descriptors. Use GetSamplerState for direct binding; do not dispose shared states.</summary>
         public readonly SamplerState[] Samplers;
         readonly bool ownsPages;
+
+        /// <summary>Returns the page sampler resolved for this device. The state
+        /// is borrowed: do not mutate or dispose it. Use this method for direct binding.</summary>
+        public SamplerState GetSamplerState(GraphicsDevice device, int page)
+        {
+            if (device == null) throw new ArgumentNullException(nameof(device));
+            if ((uint)page >= (uint)Samplers.Length) throw new ArgumentOutOfRangeException(nameof(page));
+#if RIGBY_MONOGAME
+            return RigbyDeviceStates.For(device).Sampler(Samplers[page]);
+#else
+            return Samplers[page];
+#endif
+        }
+
 
         /// <summary>
         /// Wraps loaded data. pages must follow atlas.Pages; when ownsPages is true, Dispose disposes
@@ -150,18 +168,34 @@ namespace Rigby2D.Fna
             int key = (minPoint ? 8 : 0) + (magPoint ? 4 : 0) + (wrapU ? 2 : 0) + (wrapV ? 1 : 0);
             lock (shared)
             {
-                return shared[key] ?? (shared[key] = new SamplerState
-                {
-                    Name = "Rigby2D." + (minPoint ? "MinPoint" : "MinLinear") + (magPoint ? "MagPoint" : "MagLinear")
-                        + (wrapU ? "WrapU" : "ClampU") + (wrapV ? "WrapV" : "ClampV"),
-                    Filter = Filter(minPoint, magPoint),
-                    AddressU = wrapU ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
-                    AddressV = wrapV ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
-                });
+                return shared[key] ?? (shared[key] = CreateSharedSampler(key));
             }
         }
 
-        /// <summary>The FNA filter for a minification and a magnification choice (no mipmaps).</summary>
+        internal static SamplerState CreateSharedSampler(int key)
+        {
+            bool minPoint = (key & 8) != 0, magPoint = (key & 4) != 0;
+            bool wrapU = (key & 2) != 0, wrapV = (key & 1) != 0;
+            return new SamplerState
+            {
+                Name = "Rigby2D." + (minPoint ? "MinPoint" : "MinLinear") + (magPoint ? "MagPoint" : "MagLinear")
+                    + (wrapU ? "WrapU" : "ClampU") + (wrapV ? "WrapV" : "ClampV"),
+                Filter = Filter(minPoint, magPoint),
+                AddressU = wrapU ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
+                AddressV = wrapV ? TextureAddressMode.Wrap : TextureAddressMode.Clamp,
+            };
+        }
+
+#if RIGBY_MONOGAME
+        internal static int SharedSamplerKey(SamplerState sampler)
+        {
+            for (int i = 0; i < shared.Length; i++)
+                if (ReferenceEquals(sampler, shared[i]) && sampler != null) return i;
+            return -1;
+        }
+#endif
+
+        /// <summary>The texture filter for a minification and a magnification choice (no mipmaps).</summary>
         static TextureFilter Filter(bool minPoint, bool magPoint)
         {
             if (minPoint && magPoint) return TextureFilter.Point;

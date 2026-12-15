@@ -10,7 +10,11 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
+#if RIGBY_MONOGAME
+namespace Rigby2D.MonoGame.Demo
+#else
 namespace Rigby2D.Fna.Demo
+#endif
 {
     sealed class DemoGame : Game
     {
@@ -43,7 +47,7 @@ namespace Rigby2D.Fna.Demo
             };
             IsFixedTimeStep = false;
             IsMouseVisible = true;
-            Window.Title = "Rigby2D FNA";
+            Window.Title = "Rigby2D " + Program.BackendName;
         }
 
         protected override void LoadContent()
@@ -115,6 +119,8 @@ namespace Rigby2D.Fna.Demo
 
         protected override void Update(GameTime gameTime)
         {
+            // MonoGame may update before the first draw. Count captured frames in Draw.
+            if (options.Screenshot != null) return;
             var keys = Keyboard.GetState();
             if (keys.IsKeyDown(Keys.Escape)) Exit();
             if (Pressed(keys, Keys.Space) && skeleton.Data.Animations.Count > 0)
@@ -132,9 +138,9 @@ namespace Rigby2D.Fna.Demo
                 SetCount(Counts[k]);
             }
             previousKeys = keys;
-            // Screenshots and benchmarks step exactly 1/60 s per frame, so the picture and the work
+            // Benchmarks step exactly 1/60 s per frame, so the picture and the work
             // per frame do not depend on timing.
-            Step(options.Screenshot != null || options.Bench > 0 ? 1.0 / 60.0 : gameTime.ElapsedGameTime.TotalSeconds);
+            Step(options.Bench > 0 ? 1.0 / 60.0 : gameTime.ElapsedGameTime.TotalSeconds);
             base.Update(gameTime);
         }
 
@@ -156,6 +162,7 @@ namespace Rigby2D.Fna.Demo
 
         protected override void Draw(GameTime gameTime)
         {
+            if (options.Screenshot != null) Step(1.0 / 60.0);
             bool capture = options.Screenshot != null && frame + 1 >= options.Frames;
             RenderTarget2D target = null;
             if (capture)
@@ -209,7 +216,7 @@ namespace Rigby2D.Fna.Demo
             if (now - titleTime >= 0.5)
             {
                 Window.Title = string.Format(CultureInfo.InvariantCulture,
-                    "Rigby2D FNA - {0} character(s) - {1:0} fps - {2} draw call(s) - {3} vertices - update {4:0.00} ms, draw {5:0.00} ms",
+                    "Rigby2D " + Program.BackendName + " - {0} character(s) - {1:0} fps - {2} draw call(s) - {3} vertices - update {4:0.00} ms, draw {5:0.00} ms",
                     characters.Length, titleFrames / (now - titleTime), renderer.DrawCalls, renderer.VertexCount, updateMs, drawMs);
                 titleTime = now;
                 titleFrames = 0;

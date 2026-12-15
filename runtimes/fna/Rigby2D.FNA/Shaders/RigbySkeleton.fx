@@ -8,6 +8,26 @@
 // space, with p = c * texel alpha, the tint needs no division:
 //   rgb = light.a * (p * light.rgb + (texel.a - p) * dark.rgb * dark.a),   alpha = texel.a * light.a
 
+// Keep the FNA fx_2_0 path unchanged unless compiling a MonoGame effect.
+#if defined(RIGBY_MGFX)
+    #if defined(OPENGL)
+        #define RIGBY_POSITION POSITION0
+        #define RIGBY_TARGET COLOR0
+        #define RIGBY_VS vs_3_0
+        #define RIGBY_PS ps_3_0
+    #else
+        #define RIGBY_POSITION SV_POSITION
+        #define RIGBY_TARGET SV_Target0
+        #define RIGBY_VS vs_4_0_level_9_1
+        #define RIGBY_PS ps_4_0_level_9_1
+    #endif
+#else
+    #define RIGBY_POSITION POSITION0
+    #define RIGBY_TARGET COLOR0
+    #define RIGBY_VS vs_2_0
+    #define RIGBY_PS ps_2_0
+#endif
+
 float4x4 WorldViewProjection;
 float Pma; // 1 when the atlas page stores premultiplied color, 0 for straight alpha
 
@@ -27,7 +47,7 @@ struct VertexInput
 
 struct VertexOutput
 {
-    float4 Position : POSITION0;
+    float4 Position : RIGBY_POSITION;
     float4 Light    : COLOR0;
     float4 Dark     : COLOR1;
     float2 Uv       : TEXCOORD0;
@@ -47,7 +67,7 @@ VertexOutput VertexMain(VertexInput input)
     return output;
 }
 
-float4 PixelMain(VertexOutput input) : COLOR0
+float4 PixelMain(VertexOutput input) : RIGBY_TARGET
 {
     float4 t = tex2D(TextureSampler, input.Uv);
     float3 p = lerp(t.rgb * t.a, t.rgb, input.Pma);
@@ -59,7 +79,7 @@ technique RigbySkeleton
 {
     pass Main
     {
-        VertexShader = compile vs_2_0 VertexMain();
-        PixelShader = compile ps_2_0 PixelMain();
+        VertexShader = compile RIGBY_VS VertexMain();
+        PixelShader = compile RIGBY_PS PixelMain();
     }
 }
