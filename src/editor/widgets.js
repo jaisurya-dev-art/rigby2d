@@ -64,19 +64,26 @@ export function dragValue(value, onChange, opts = {}) {
     input.value = fmt(cur);
     onChange(cur);
   });
+  const edit = () => {
+    input.readOnly = false;
+    input.value = String(round(cur, decimals));
+    input.select();
+  };
   const end = () => {
     if (startX === null) return;
     startX = null;
     widgetState.dragging = false;
     if (!moved) {
-      input.readOnly = false;
-      input.value = String(round(cur, decimals));
+      edit();
       input.focus();
-      input.select();
     }
   };
   input.addEventListener('pointerup', end);
   input.addEventListener('pointercancel', end);
+  // Keyboard focus (Tab, Shift+Tab) starts editing right away, like a click.
+  input.addEventListener('focus', () => {
+    if (input.readOnly && !disabled && startX === null) edit();
+  });
   input.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter') input.blur();
