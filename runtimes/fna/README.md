@@ -314,6 +314,12 @@ from the CPU group after a device reset.
 
 The renderer leaves the render target and viewport alone, so it draws into whatever is bound.
 
+## Debug drawing
+
+`RigbyDebugRenderer` draws evaluated bones, links and optional local axes.
+Draw it outside Begin/End or after Flush. Like the regular renderer it changes
+graphics states; set the required state for the next pass. Dispose it separately.
+
 ## Shader
 
 The library embeds `Rigby2D.FNA/Shaders/RigbySkeleton.fxb`, a D3D9 Effects binary (`fx_2_0`).

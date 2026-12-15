@@ -174,6 +174,17 @@ sealed class Probe : Game
         var cpu = Render(Matrix.CreateTranslation(-8,0,0), int.MaxValue);
         var gpu = Render(Matrix.CreateTranslation(-8,0,0), 0);
         Check(cpu.SequenceEqual(gpu), "CPU/GPU world transforms agree pixel-for-pixel");
+        using (var debug = new RigbyDebugRenderer(device))
+        {
+            device.SetRenderTarget(target);
+            device.Clear(XnaColor.Transparent);
+            debug.Draw(character, Matrix.Identity, projection);
+            Check(debug.LineCount == 2 && Read(target).Any(pixel => pixel.A != 0),
+                "local axes render on a zero-length root");
+            debug.ShowAxes = false;
+            debug.Draw(character, Matrix.Identity, projection);
+            Check(debug.LineCount == 0, "disabling axes removes the overlay");
+        }
         // Repeat dynamic uploads; this small fixture does not establish a buffer wrap.
         for (int i = 0; i < 12; i++)
             Check(gpu.SequenceEqual(Render(Matrix.CreateTranslation(-8,0,0),0)), "dynamic ring frame " + i);
