@@ -142,6 +142,8 @@ The tree's **Images** section lists every picture in the project. Sort them into
 - Folders start folded. With more than 20 images a find box and an **Unused** switch appear, which
   show only the matching or unused images.
 - Double-click an image to select the part that shows it.
+- Right-click a folder and choose **Color** to label it. Its images get a thin bar of that color, and
+  folders inside it without a color of their own show it too.
 
 With **Image folders from groups** on (in the PSD import options, on by default) the images of each
 PSD group go into a folder, nested like the groups. Folders are saved in the work file only:

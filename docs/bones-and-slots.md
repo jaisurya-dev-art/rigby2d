@@ -141,6 +141,11 @@ near the top or bottom of the tree scrolls it. In long lists a **Find a slot** b
 matching slots with the folders they are in; rows don't drag while it filters. Folders and their
 nesting are saved in the work file.
 
+Right-click a folder and choose **Color** to give it a color label. Its folder icon takes the color
+and its slots get a thin bar of it, so you can tell the groups apart while you scroll. A folder inside
+it with no color of its own shows the same color. Colors are the same in every theme and, like the
+folders, never reach exports.
+
 Click the folder eye to hide or show all its slots, including nested folders. The lock
 prevents picking those slots in the viewport. Both controls leave the folder open or closed
 as you had it. The disclosure arrow only folds the list. Hidden slots are omitted from

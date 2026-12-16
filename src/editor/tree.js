@@ -8,7 +8,8 @@ import { CONSTRAINT_LABELS, PHYSICS_HINT, createConstraint, createTransform } fr
 import { dragBoneRow, dragSlotRow, rootDropTarget } from './bonednd.js';
 import { dragOrderRow } from './draworderdnd.js';
 import { clippedBy } from './slotops.js';
-import { addToGroup, createGroup, deleteGroup, groupOf, groupSlots, renameGroup, stepGroup, ungroupSlots } from './slotgroups.js';
+import { addToGroup, createGroup, deleteGroup, groupColor, groupOf, groupSlots, renameGroup, stepGroup, ungroupSlots } from './slotgroups.js';
+import { colorMenu, tintRow } from './foldercolors.js';
 import { treeMatches } from './treefind.js';
 import * as edit from './edit.js';
 import { onionBonePanel, rgbCss } from './onionui.js';
@@ -681,6 +682,8 @@ function drawOrderList(app, select) {
     const r = row(label(isMask ? 'scissors' : 'layers', name), { selected: selected === i || picked, cls, onclick: pick(i), title: by ? t('Clipped by {mask}. Drag to reorder', { mask: by }) : t('Drag to reorder, or onto a folder to put it in. Ctrl+click picks more slots') });
     dragOrderRow(app, r, i, drags);
     withMenu(app, r, { slot: i }, slotMenu);
+    const g = groupOf(doc, i);
+    if (g) tintRow(r, groupColor(doc, g));
     return h(
       'div',
       { class: 'order-row', 'data-slot': i, 'data-member': member ?? undefined },
@@ -722,6 +725,7 @@ function drawOrderList(app, select) {
       title: t('Slot group: drag it to move its slots, or onto another folder to nest it. Double-click or F2 renames it'),
       extra: [...toggles, h('span', { class: 'twisty right', title: open ? t('Collapse') : t('Expand'), onclick: fold }, chevron(open, open ? null : members.length))],
     });
+    tintRow(r, groupColor(doc, g));
     if (editingGroup === g.name) {
       const nameEl = r.querySelector('.row-name');
       nameEl.hidden = true;
@@ -742,12 +746,17 @@ function drawOrderList(app, select) {
       popupMenu(e.clientX, e.clientY, [
         { label: t('Rename…'), shortcut: 'F2', action: rename },
         { label: t('Ungroup'), shortcut: 'Del', title: t('Removes the folder. Its slots stay where they are'), action: () => ungroupFolder(app, g) },
-        parent ? { label: t('Move out of “{name}”', { name: parent.name }), action: () => {
+        parent ? { label: t('Move out of “{folder}”', { folder: parent.name }), action: () => {
           if (parent.parent) g.parent = parent.parent;
           else delete g.parent;
           groupsEdited(app);
         } } : null,
         { label: t('Add clipping mask'), disabled: app.mode !== Mode.Setup, title: t('A mask drawn just behind the group that clips only its slots. Shape it in the viewport'), action: () => edit.addGroupMask(app, g) },
+        colorMenu(g.color ?? null, (key) => {
+          if (key) g.color = key;
+          else delete g.color;
+          groupsEdited(app);
+        }),
         'separator',
         { label: open ? t('Collapse') : t('Expand'), disabled: finding, action: fold },
       ]);

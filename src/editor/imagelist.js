@@ -6,7 +6,8 @@
 // logic itself is in imagefolders.js (unit-tested); this file is the page side.
 
 import { imagesInUse, slotsUsingImage } from './io.js';
-import { childFolders, folderName, imagesIn, imagesUnder, inFolder, listFolders, parentFolder } from './imagefolders.js';
+import { childFolders, folderColor, folderName, imagesIn, imagesUnder, inFolder, listFolders, parentFolder, setFolderColor } from './imagefolders.js';
+import { colorMenu, tintRow } from './foldercolors.js';
 import { joinStatus, statusMessage, t } from './i18n.js';
 import { askChoice, askText } from './resultui.js';
 import { iconButton, uiIcon } from './ui.js';
@@ -110,6 +111,7 @@ export function imageRows(app, ui) {
       imageMenu(app, pickedList(), folders, e.clientX, e.clientY);
     });
     draggable(app, ui, r, { images: () => (picked.has(i.name) ? pickedList() : [i.name]) });
+    if (i.folder) tintRow(r, folderColor(doc, i.folder));
     return r;
   };
 
@@ -151,6 +153,7 @@ export function imageRows(app, ui) {
       folderMenu(app, f, open, fold, e.clientX, e.clientY);
     });
     draggable(app, ui, r, { folder: f });
+    tintRow(r, folderColor(doc, f));
     return r;
   };
 
@@ -408,6 +411,12 @@ function folderMenu(app, path, open, fold, x, y) {
     'separator',
     { label: t('Remove folder'), title: t('Removes the folder. What is in it moves up a level'), action: () => app.removeImageFolder(path) },
     { label: n ? t('Delete folder and its {count} images', { count: n }) : t('Delete folder'), shortcut: 'Del', action: () => deleteFolder(app, path) },
+    'separator',
+    colorMenu(app.doc.imageFolderColors?.[path] ?? null, (key) => {
+      setFolderColor(app.doc, path, key);
+      app.changed();
+      app.commitHistory?.();
+    }),
     'separator',
     { label: open ? t('Collapse') : t('Expand'), action: fold },
   ]);

@@ -26,6 +26,15 @@ export function groupSlots(doc, group) {
   return out;
 }
 
+/** A group's color key: its own, or the nearest group around it that has one. Null for none. */
+export function groupColor(doc, group) {
+  for (let g = group, k = 0; g && k < 64; k++) {
+    if (g.color) return g.color;
+    g = g.parent ? doc.slotGroups.find((x) => x.name === g.parent) : null;
+  }
+  return null;
+}
+
 /** Drops slots that no longer exist, and groups left empty. */
 export function pruneGroups(doc) {
   const names = new Set(doc.slots.map((s) => s.name));

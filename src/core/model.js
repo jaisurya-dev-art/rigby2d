@@ -117,6 +117,8 @@ export class Skeleton {
     this.images = [];
     /** Editor only: folders of the Images list made by hand, kept while empty ("Character/Face"). */
     this.imageFolders = [];
+    /** Editor only: image folder colors, { path: color key } (see editor/foldercolors.js). */
+    this.imageFolderColors = {};
     /** Skeleton header (hash, version, bounds, fps, folders) when imported from skeleton JSON. */
     this.header = null;
     /** Data Rigby2D keeps for round trips: constraints in their file form and unknown fields. */
@@ -791,6 +793,10 @@ function readSkeleton(o) {
     ...(typeof i.folder === 'string' && i.folder ? { folder: i.folder } : {}),
   }));
   sk.imageFolders = Array.isArray(o.imageFolders) ? [...new Set(o.imageFolders.filter((f) => typeof f === 'string' && f))] : [];
+  sk.imageFolderColors = {};
+  if (o.imageFolderColors && typeof o.imageFolderColors === 'object') {
+    for (const [f, c] of Object.entries(o.imageFolderColors)) if (f && typeof c === 'string' && c) sk.imageFolderColors[f] = c;
+  }
   sk.header = raw(o.header) ?? null;
   sk.extra = raw(o.extra) ?? {};
   sk.settings = readSettings(o.settings);
@@ -831,7 +837,8 @@ function readSlotGroups(list) {
     if (!g || typeof g.name !== 'string' || !g.name || seen.has(g.name) || !Array.isArray(g.slots)) continue;
     seen.add(g.name);
     out.push({ name: g.name, slots: [...new Set(g.slots.filter((n) => typeof n === 'string'))],
-      ...(typeof g.parent === 'string' && g.parent !== g.name ? { parent: g.parent } : {}) });
+      ...(typeof g.parent === 'string' && g.parent !== g.name ? { parent: g.parent } : {}),
+      ...(typeof g.color === 'string' && g.color ? { color: g.color } : {}) });
   }
   return out;
 }
@@ -957,6 +964,7 @@ function writeSkeleton(sk) {
     });
   }
   if (sk.imageFolders?.length) out.imageFolders = sk.imageFolders.slice();
+  if (sk.imageFolderColors && Object.keys(sk.imageFolderColors).length) out.imageFolderColors = { ...sk.imageFolderColors };
   if (sk.header) out.header = raw(sk.header);
   if (Object.keys(sk.extra).length) out.extra = raw(sk.extra);
   // Only when set: saving a file that never had settings must not add them.

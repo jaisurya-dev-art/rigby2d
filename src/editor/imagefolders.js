@@ -100,6 +100,35 @@ function repath(doc, from, to) {
     else delete i.folder;
   }
   doc.imageFolders = [...new Set((doc.imageFolders ?? []).map(swap).filter(Boolean))];
+  recolor(doc, swap);
+}
+
+/** Moves folder colors along with a change of paths (`swap(path)`: the new path, or '' for gone). */
+function recolor(doc, swap) {
+  const out = {};
+  for (const [f, c] of Object.entries(doc.imageFolderColors ?? {})) {
+    const p = swap(f);
+    if (p) out[p] = c;
+  }
+  doc.imageFolderColors = out;
+}
+
+/** A folder's color key: its own, or the nearest folder around it that has one. Null for none. */
+export function folderColor(doc, path) {
+  for (let p = cleanFolder(path); p; p = parentFolder(p)) {
+    const c = doc.imageFolderColors?.[p];
+    if (c) return c;
+  }
+  return null;
+}
+
+/** Sets (or with null clears) a folder's own color. */
+export function setFolderColor(doc, path, key) {
+  const p = cleanFolder(path);
+  if (!p) return;
+  doc.imageFolderColors ??= {};
+  if (key) doc.imageFolderColors[p] = key;
+  else delete doc.imageFolderColors[p];
 }
 
 /**
@@ -138,6 +167,9 @@ export function removeFolder(doc, path) {
     else delete i.folder;
   }
   doc.imageFolders = [...new Set((doc.imageFolders ?? []).map(swap).filter(Boolean))];
+  // The removed folder's own color goes with it; the folders inside keep theirs.
+  delete doc.imageFolderColors?.[p];
+  recolor(doc, swap);
   return true;
 }
 
@@ -153,6 +185,8 @@ export function deleteFolder(doc, path, inUse) {
   const gone = new Set(removed);
   doc.images = doc.images.filter((i) => !gone.has(i.name));
   doc.imageFolders = (doc.imageFolders ?? []).filter((f) => !inFolder(f, p));
+  const still = new Set(listFolders(doc));
+  recolor(doc, (f) => (still.has(f) ? f : ''));
   return { removed, kept };
 }
 

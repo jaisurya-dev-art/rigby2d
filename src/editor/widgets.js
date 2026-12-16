@@ -164,7 +164,8 @@ function menuEntry(it) {
       onpointerleave: it.onpreview ? () => it.onpreview(false) : null,
     },
     // `checked` (true or false): the item is a choice; the current one shows a check.
-    it.checked === undefined ? h('span', null, it.label) : h('span', { class: 'item-label' }, h('span', { class: 'item-check' }, it.checked ? icon('check', 14) : null), it.label),
+    // `swatch` (a CSS color): a small color dot before the label.
+    it.checked === undefined ? h('span', null, it.label) : h('span', { class: 'item-label' }, h('span', { class: 'item-check' }, it.checked ? icon('check', 14) : null), it.swatch ? h('span', { class: 'menu-swatch', style: { background: it.swatch } }) : null, it.label),
     it.shortcut ? h('span', { class: 'shortcut' }, it.shortcut) : null,
   );
 }

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { transform } from '../src/core/math.js';
 import { Skeleton, makeAttachment, makeBone, makeSlot } from '../src/core/model.js';
 import { renameSlotRefs } from '../src/core/constraintdata.js';
-import { addToGroup, createGroup, groupOf, groupSlots, placeSlots, pruneGroups, stepGroup, ungroupSlots } from '../src/editor/slotgroups.js';
+import { addToGroup, createGroup, groupColor, groupOf, groupSlots, placeSlots, pruneGroups, stepGroup, ungroupSlots } from '../src/editor/slotgroups.js';
 import { writeSkeletonJson } from '../src/core/interop.js';
 
 function rig(names = ['a', 'b', 'c', 'd', 'e']) {
@@ -81,4 +81,14 @@ test('groups survive save and undo, follow renames, and never reach exports', ()
   back.slots.splice(back.slotIndex('fringe'), 1);
   pruneGroups(back);
   assert.deepEqual(back.slotGroups, []);
+});
+
+test('a group color is saved, and nested groups without one show the color around them', () => {
+  const doc = new Skeleton();
+  doc.slotGroups = [{ name: 'Head', slots: [], color: 'green' }, { name: 'Eyes', slots: [], parent: 'Head' }];
+  assert.equal(groupColor(doc, doc.slotGroups[1]), 'green');
+  doc.slotGroups[1].color = 'blue';
+  assert.equal(groupColor(doc, doc.slotGroups[1]), 'blue');
+  const back = Skeleton.fromObject(JSON.parse(doc.toSnapshot()));
+  assert.deepEqual(back.slotGroups.map((g) => g.color), ['green', 'blue']);
 });

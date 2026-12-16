@@ -36,6 +36,14 @@
   --ui-accent: #5a8fd6;
   --ui-accent-hover: #6d9de0;
   --ui-accent-soft: rgba(90, 143, 214, 0.2);
+  /* Folder colors (slot groups and image folders, foldercolors.js) */
+  --folder-red: #e5534b;
+  --folder-orange: #e8883a;
+  --folder-yellow: #d4b02a;
+  --folder-green: #46a758;
+  --folder-blue: #3e8ed0;
+  --folder-purple: #9b6bd6;
+  --folder-gray: #8b8d98;
   --ui-selected: #2d4f7c;
   --success: #5fbf86;
   --warning: #d9a03f;
@@ -5296,6 +5304,18 @@ textarea:focus-visible,
 }
 .row.dragging {
   opacity: 0.5;
+}
+.row.tinted.group-row .row-icon {
+  color: var(--folder-color);
+}
+.row.tinted:not(.group-row) {
+  box-shadow: inset 2px 0 0 var(--folder-color);
+}
+.menu-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
 }
 .row.drop-target,
 .order-row.drop-target > .row,

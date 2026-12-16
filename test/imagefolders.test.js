@@ -9,6 +9,7 @@ import {
   childFolders,
   cleanFolder,
   deleteFolder,
+  folderColor,
   imagesIn,
   listFolders,
   moveFolder,
@@ -16,6 +17,7 @@ import {
   naturalCompare,
   removeFolder,
   renameFolder,
+  setFolderColor,
   uniqueFolder,
 } from '../src/editor/imagefolders.js';
 import { imagesInUse, slotsUsingImage } from '../src/editor/io.js';
@@ -101,4 +103,21 @@ test('slots using an image, from the setup and from skins', () => {
   assert.deepEqual(slotsUsingImage(doc, 'spare 2'), []);
   doc.skins.push({ name: 'alt', slots: [{ slot: 2, attachments: [makeAttachment('alt', 'spare 2', transform(0, 0, 0), 8, 8)] }] });
   assert.deepEqual(slotsUsingImage(doc, 'spare 2'), [2]);
+});
+
+test('folder colors follow renames and moves, and inner folders take the color around them', () => {
+  const doc = new Skeleton();
+  doc.images.push({ name: 'eye', path: null, width: 1, height: 1, folder: 'Head/Eyes' });
+  setFolderColor(doc, 'Head', 'red');
+  assert.equal(folderColor(doc, 'Head/Eyes'), 'red', 'from the folder around it');
+  setFolderColor(doc, 'Head/Eyes', 'blue');
+  assert.equal(folderColor(doc, 'Head/Eyes'), 'blue', 'its own wins');
+  renameFolder(doc, 'Head', 'Face');
+  assert.deepEqual(doc.imageFolderColors, { Face: 'red', 'Face/Eyes': 'blue' });
+  removeFolder(doc, 'Face');
+  assert.deepEqual(doc.imageFolderColors, { Eyes: 'blue' }, 'a removed folder takes its own color with it');
+  const back = Skeleton.fromObject(JSON.parse(doc.toSnapshot()));
+  assert.deepEqual(back.imageFolderColors, { Eyes: 'blue' }, 'saved in the work file');
+  setFolderColor(doc, 'Eyes', null);
+  assert.deepEqual(doc.imageFolderColors, {});
 });
