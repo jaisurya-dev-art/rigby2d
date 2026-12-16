@@ -69,7 +69,7 @@ namespace Rigby2D
 
         readonly SkeletonData sk;
         readonly int[] steps; // >= 0: IK constraint; < 0: ~index of another constraint
-        readonly byte[] dirty;
+        readonly int[] dirty;
         /// <summary>While a slider applies its animation, keys go to Applied instead of Local.</summary>
         bool intoApplied;
         readonly List<double> scratch = new List<double>();
@@ -111,7 +111,7 @@ namespace Rigby2D
                 setupStates[i] = SetupState(sk.Constraints[i]);
             }
             physics = new PhysicsSim[sk.Constraints.Count];
-            dirty = new byte[nb];
+            dirty = new int[nb];
             SetToSetup();
         }
 
@@ -566,31 +566,30 @@ namespace Rigby2D
         /// <summary>Sets the world transforms of some bones, updating their applied local transforms to match and moving their descendants along.</summary>
         public void SetWorlds(List<KeyValuePair<int, Affine>> want)
         {
+            // Zero means unchanged, a positive value is the last override index plus one,
+            // and -1 marks a descendant that moved with its parent.
             Array.Clear(dirty, 0, dirty.Length);
             int first = sk.Bones.Count;
-            foreach (var d in want) first = Math.Min(first, d.Key);
+            for (int k = 0; k < want.Count; k++)
+            {
+                int bone = want[k].Key;
+                first = Math.Min(first, bone);
+                if ((uint)bone < (uint)dirty.Length) dirty[bone] = k + 1;
+            }
             for (int i = first; i < sk.Bones.Count; i++)
             {
                 int p = sk.Bones[i].Parent;
-                int found = -1;
-                for (int k = want.Count - 1; k >= 0; k--)
-                    if (want[k].Key == i)
-                    {
-                        found = k;
-                        break;
-                    }
-                if (found >= 0)
+                if (dirty[i] > 0)
                 {
-                    var w = want[found].Value;
+                    var w = want[dirty[i] - 1].Value;
                     if (p < 0 && Placement.HasValue) Applied[i] = LocalFromWorld(Placement.Value, true, w, Rigby2D.Inherit.Normal);
                     else Applied[i] = p < 0 ? LocalFromWorld(Affine.Identity, false, w, Inherit[i]) : LocalFromWorld(World[p], true, w, Inherit[i]);
                     World[i] = w;
-                    dirty[i] = 1;
                 }
                 else if (p >= 0 && dirty[p] != 0)
                 {
                     UpdateBone(i);
-                    dirty[i] = 1;
+                    dirty[i] = -1;
                 }
             }
         }
