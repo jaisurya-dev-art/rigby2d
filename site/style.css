@@ -2407,6 +2407,41 @@ h3 {
   width: 24px;
   height: 24px;
 }
+/* A download that is not out yet: no link, a dashed edge and a small tag. */
+.dl.soon {
+  border-style: dashed;
+  border-color: var(--steel);
+  cursor: default;
+}
+.dl.soon:hover {
+  border-color: var(--steel);
+  background: var(--surface);
+}
+.dl .store-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dl .store-badge img {
+  display: block;
+  height: 44px;
+  width: auto;
+}
+.dl.soon .store-badge img {
+  opacity: 0.85;
+}
+.dl.soon .soon-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--steel);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: 2px;
+}
 .dl .dl-icon.dl-globe { color: #8f7bff; }
 .dl .dl-icon.dl-windows { color: #3fa9f5; }
 .dl .dl-icon.dl-apple { color: #f4f4f5; }
