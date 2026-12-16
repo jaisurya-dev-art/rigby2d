@@ -121,6 +121,25 @@ jobs:
           cp "runtimes/sdl3/dist/rigby2d-sdl3-${V}.zip" release/
           ls -la release
 
+      # Microsoft Store package, from the same program. Unsigned: the Store signs it on certification,
+      # so it is uploaded to Partner Center by hand and not attached to the GitHub release. Built when
+      # the repository variables hold the Partner Center identity (Product management > Product identity).
+      - name: Pack the Microsoft Store package
+        if: vars.MSIX_IDENTITY_NAME != ''
+        shell: bash
+        env:
+          V: ${{ steps.version.outputs.version }}
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: node .github/scripts/msix.mjs "$V" src-tauri/target/release/rigby2d.exe "store/Rigby2D_${V}_x64.msix"
+      - if: vars.MSIX_IDENTITY_NAME != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: rigby2d-${{ steps.version.outputs.version }}-msix
+          path: store/
+          if-no-files-found: error
+
       - id: unsigned
         uses: actions/upload-artifact@v7
         with:

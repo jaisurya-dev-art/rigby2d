@@ -1384,6 +1384,7 @@ export default {
   "The Rigby2D mascot: a robot rig with IK, a meshed body and its hold and release animations.": "Талисман Rigby2D — риг робота с обратной кинематикой, сеткой на корпусе и анимациями захвата и отпускания.",
   "The addon goes into your project as addons/rigby2d, with RigbySkeleton2D and RigbyScene2D nodes.": "Дополнение устанавливается в папку addons/rigby2d вашего проекта и добавляет узлы RigbySkeleton2D и RigbyScene2D.",
   "The browser editor is always up to date.": "В браузере всегда доступна последняя версия редактора.",
+  "The Microsoft Store keeps Rigby2D up to date.": "Microsoft Store сам обновляет Rigby2D.",
   "The current tool has no keyable property": "У текущего инструмента нет свойства, для которого можно поставить ключ",
   "The gallery could not be loaded: {error}": "Не удалось загрузить галерею: {error}",
   "The language of menus and dialogs. Some panels are still in English.": "Язык меню и диалоговых окон. Некоторые панели пока остаются на английском.",

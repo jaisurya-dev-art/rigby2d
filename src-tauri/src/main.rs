@@ -48,6 +48,27 @@ fn render_exit(app: tauri::AppHandle, code: i32) {
     app.exit(code);
 }
 
+/// Whether the app runs as a Windows package (the Microsoft Store MSIX). The Store installs its
+/// updates, so the editor's own updater stays off (updateui.js).
+#[tauri::command]
+fn store_package() -> bool {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+        }
+        const APPMODEL_ERROR_NO_PACKAGE: i32 = 15700;
+        let mut length = 0u32;
+        // Asking with an empty buffer is enough: a packaged process answers "buffer too small".
+        unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) != APPMODEL_ERROR_NO_PACKAGE }
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -56,7 +77,7 @@ fn main() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![launch_file, render_args, render_report, render_exit])
+        .invoke_handler(tauri::generate_handler![launch_file, render_args, render_report, render_exit, store_package])
         .setup(|app| {
             if render_mode() {
                 // A hidden window with its own WebView data folder: its own browser process, which

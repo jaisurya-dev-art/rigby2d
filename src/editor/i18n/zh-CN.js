@@ -1384,6 +1384,7 @@ export default {
   "The Rigby2D mascot: a robot rig with IK, a meshed body and its hold and release animations.": "Rigby2D 吉祥物：带 IK 的机器人绑定、网格身体，以及“抓握”和“松开”动画。",
   "The addon goes into your project as addons/rigby2d, with RigbySkeleton2D and RigbyScene2D nodes.": "插件放在项目的 addons/rigby2d 中，提供 RigbySkeleton2D 和 RigbyScene2D 节点。",
   "The browser editor is always up to date.": "浏览器版编辑器始终是最新的。",
+  "The Microsoft Store keeps Rigby2D up to date.": "Microsoft Store 会让 Rigby2D 保持最新。",
   "The current tool has no keyable property": "当前工具没有可设关键帧的属性",
   "The gallery could not be loaded: {error}": "无法加载插件库：{error}",
   "The language of menus and dialogs. Some panels are still in English.": "菜单和对话框的语言。部分面板仍为英文。",

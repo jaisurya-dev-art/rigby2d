@@ -1365,6 +1365,7 @@ export default {
   "The Rigby2D mascot: a robot rig with IK, a meshed body and its hold and release animations.": "La mascotte di Rigby2D: un rig di robot con IK, corpo in mesh e animazioni hold e release.",
   "The addon goes into your project as addons/rigby2d, with RigbySkeleton2D and RigbyScene2D nodes.": "L’add-on viene salvato in addons/rigby2d nel progetto, con i nodi RigbySkeleton2D e RigbyScene2D.",
   "The browser editor is always up to date.": "L’editor nel browser è sempre aggiornato.",
+  "The Microsoft Store keeps Rigby2D up to date.": "Il Microsoft Store mantiene Rigby2D aggiornato.",
   "The current tool has no keyable property": "Lo strumento corrente non ha proprietà animabili",
   "The gallery could not be loaded: {error}": "Impossibile caricare la galleria: {error}",
   "The language of menus and dialogs. Some panels are still in English.": "Lingua dei menu e delle finestre. Alcuni pannelli possono apparire in inglese.",

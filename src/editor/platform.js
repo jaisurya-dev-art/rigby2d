@@ -474,6 +474,13 @@ export async function launchFile() {
   return invoke('launch_file').catch(() => null);
 }
 
+/** Desktop on Windows: whether this copy is the Microsoft Store package (MSIX). */
+export async function storePackage() {
+  if (!isDesktop) return false;
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke('store_package').then((v) => v === true, () => false);
+}
+
 /**
  * Desktop: files dragged onto the window. `hover(on)` follows a drag over it; `drop(paths)` gets the
  * dropped files' paths.

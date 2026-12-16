@@ -8,7 +8,7 @@ import { LINKS, VERSION, askChoice } from './helpui.js';
 import { statusMessage, t } from './i18n.js';
 import * as log from './log.js';
 import { icon } from './icons.js';
-import { isDesktop, openExternal } from './platform.js';
+import { isDesktop, openExternal, storePackage } from './platform.js';
 import { h } from './widgets.js';
 
 const RECHECK = 6 * 60 * 60 * 1000;
@@ -44,6 +44,10 @@ export async function checkForUpdates(app, { quiet = false } = {}) {
     if (!quiet) app.setStatus(statusMessage('The browser editor is always up to date.'));
     return;
   }
+  if (await isStoreInstall()) {
+    if (!quiet) app.setStatus(statusMessage('The Microsoft Store keeps Rigby2D up to date.'));
+    return;
+  }
   let update;
   try {
     const { check } = await import('@tauri-apps/plugin-updater');
@@ -75,6 +79,14 @@ async function bundleType() {
   } catch {
     return '';
   }
+}
+
+/** Whether this is the Microsoft Store package (MSIX): the Store installs its updates, so the
+ *  editor never checks or downloads them itself. */
+let storeInstall = null;
+async function isStoreInstall() {
+  if (storeInstall === null) storeInstall = await storePackage();
+  return storeInstall;
 }
 
 /** Installs the update can replace in place; the others download the new version instead. */
