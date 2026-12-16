@@ -4,7 +4,8 @@ name: Supporters
 
 on:
   schedule:
-    - cron: '41 3 * * *'
+    # Weekly, Monday 03:41 UTC (09:11 IST). Run it by hand after a new sponsor to show them sooner.
+    - cron: '41 3 * * 1'
   workflow_dispatch:
 
 permissions:
