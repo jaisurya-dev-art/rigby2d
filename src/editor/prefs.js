@@ -37,6 +37,7 @@ export const PREFS = {
   'import.psdHidden': { default: true },
   /** PSD groups become folders in Draw order. */
   'import.psdGroups': { default: true },
+  'import.psdImageFolders': { default: true },
   /** Pixel art is detected on import and the pixel grid turned on to keep it sharp. */
   'import.pixelArt': { default: true },
 };

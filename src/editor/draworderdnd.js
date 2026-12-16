@@ -7,8 +7,10 @@ import { h, widgetState } from './widgets.js';
 import { t } from './i18n.js';
 import { groupOf, groupSlots, placeSlots, ungroupSlots } from './slotgroups.js';
 
+const EDGE_SCROLL = 28; // px from the tree's top or bottom where a drag scrolls it
+
 const THUMB = 52; // preview thumbnail size, px
-const START = 4; // pointer travel before a click turns into a drag, px
+const START = 6; // pointer travel before a click turns into a drag, px (a shaky click stays a click)
 
 /**
  * Glow colour per role, one source of truth for the viewport render and the preview card so they
@@ -53,7 +55,27 @@ function onMove(e) {
     if (Math.abs(e.clientX - d.startX) < START && Math.abs(e.clientY - d.startY) < START) return;
     startDrag(d);
   }
+  d.y = e.clientY;
   update(d, e.clientY);
+}
+
+/** While dragging near the tree's top or bottom edge, it scrolls, and the drop follows. */
+function autoScroll(d) {
+  const tick = () => {
+    if (drag !== d || !d.started) return;
+    const box = d.list.closest('.tree-scroll, .scroll');
+    if (box && d.y !== undefined) {
+      const r = box.getBoundingClientRect();
+      const step = d.y < r.top + EDGE_SCROLL ? -8 : d.y > r.bottom - EDGE_SCROLL ? 8 : 0;
+      if (step) {
+        const was = box.scrollTop;
+        box.scrollTop += step;
+        if (box.scrollTop !== was) update(d, d.y);
+      }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 function onUp(e) {
@@ -70,7 +92,22 @@ function onUp(e) {
     const doc = d.app.doc;
     const before = doc.slots.map((s) => s.name).join('\n') + JSON.stringify(doc.slotGroups);
     const name = doc.slots[d.from].name;
-    if (d.group) {
+    const into = drop.into ? doc.slotGroups.find((g) => g.name === drop.into) : null;
+    if (drop.still) {
+      // Let go where it started: nothing moves, and it stays in its group.
+    } else if (into && d.group) {
+      // A folder dropped on a folder goes inside it, at its front.
+      const moving = doc.slotGroups.find((g) => g.name === d.group);
+      if (moving) moving.parent = into.name;
+      const members = groupSlots(doc, into).filter((i) => !d.moving.includes(i));
+      placeSlots(doc, d.moving, members.length ? members[members.length - 1] : null);
+    } else if (into) {
+      // A slot dropped on a folder joins it, at its front.
+      ungroupSlots(doc, [d.from]);
+      into.slots.push(name);
+      const members = groupSlots(doc, into).filter((i) => i !== doc.slotIndex(name));
+      if (members.length) placeSlots(doc, [doc.slotIndex(name)], members[members.length - 1]);
+    } else if (d.group) {
       // Moving a nested folder outside its parent promotes it to the root.
       const moving = doc.slotGroups.find((g) => g.name === d.group);
       if (moving?.parent) delete moving.parent;
@@ -82,7 +119,7 @@ function onUp(e) {
         join?.slots.push(name);
       }
     }
-    placeSlots(doc, d.moving, drop.below);
+    if (!drop.still && !into) placeSlots(doc, d.moving, drop.below);
     if (doc.slots.map((s) => s.name).join('\n') + JSON.stringify(doc.slotGroups) !== before) {
       d.app.select({ slot: doc.slotIndex(name) });
     } else {
@@ -111,6 +148,17 @@ function startDrag(d) {
   const g = d.group ? doc.slotGroups.find((x) => x.name === d.group) : null;
   d.moving = g ? groupSlots(doc, g) : [d.from];
   d.handle.closest('.order-row').classList.add('dragging');
+  // The rows that move: the dragged one, and for a folder every row under it.
+  const own = d.handle.closest('.order-row');
+  const at = d.rows.indexOf(own);
+  let end = at;
+  if (d.group) {
+    const names = new Set(d.moving.map((i) => String(i)));
+    const groups = new Set(doc.slotGroups.filter((x) => groupSlots(doc, x).every((i) => d.moving.includes(i))).map((x) => x.name));
+    while (end + 1 < d.rows.length && (names.has(d.rows[end + 1].dataset.slot) || groups.has(d.rows[end + 1].dataset.group))) end++;
+  }
+  d.span = [at, end];
+  autoScroll(d);
   const body = d.handle.ownerDocument.body;
   d.line = h('div', { class: 'order-dropline' });
   d.viewer = h('div', { class: 'order-viewer' });
@@ -127,6 +175,15 @@ function startDrag(d) {
 function computeDrop(d, y) {
   const rows = d.rows;
   const doc = d.app.doc;
+  // On the middle of another folder's row: into that folder (not into itself or one inside it).
+  for (const el of rows) {
+    if (el.dataset.group === undefined) continue;
+    const r = el.getBoundingClientRect();
+    if (y < r.top + r.height * 0.25 || y > r.bottom - r.height * 0.25) continue;
+    const g = doc.slotGroups.find((x) => x.name === el.dataset.group);
+    if (!g || el.dataset.group === d.group || (d.group && insideOf(doc, g, d.group))) break;
+    return { gf: -1, above: null, below: null, join: null, into: g.name, row: el };
+  }
   let gf = rows.length; // full gap: below everything by default
   for (let k = 0; k < rows.length; k++) {
     const r = rows[k].getBoundingClientRect();
@@ -153,13 +210,35 @@ function computeDrop(d, y) {
   const above = aboveEntry ? aboveEntry.slots[0] : null; // its backmost slot
   const below = belowEntry ? belowEntry.slots[belowEntry.slots.length - 1] : null; // its frontmost
   const join = belowEntry?.member ?? null;
-  return { gf, above, below, join };
+  // A gap next to the moving rows themselves puts them back where they were.
+  const still = !!d.span && gf >= d.span[0] && gf <= d.span[1] + 1;
+  return { gf, above, below, join, still };
+}
+
+/** True when group `g` sits inside the group named `outer` (at any depth). */
+function insideOf(doc, g, outer) {
+  for (let k = 0, p = g.parent; p && k < 64; k++) {
+    if (p === outer) return true;
+    p = doc.slotGroups.find((x) => x.name === p)?.parent;
+  }
+  return false;
 }
 
 function update(d, y) {
-  const { gf, above, below } = computeDrop(d, y);
+  const drop = computeDrop(d, y);
+  const { gf, above, below } = drop;
   const lr = d.list.getBoundingClientRect();
   const win = d.handle.ownerDocument.defaultView;
+  // Onto a folder: the folder lights up instead of a line between rows.
+  for (const el of d.list.querySelectorAll('.order-row.drop-target')) if (el !== drop.row) el.classList.remove('drop-target');
+  if (drop.into) {
+    drop.row.classList.add('drop-target');
+    d.line.style.display = 'none';
+    d.app.setImageGlow({ above: null, dragged: d.from, below: null });
+    d.viewer.style.display = 'none';
+    return;
+  }
+  d.line.style.display = '';
 
   // Glow the same three images in the viewport (shared, so it shows even with the Tree detached).
   d.app.setImageGlow({ above, dragged: d.from, below });
@@ -266,6 +345,7 @@ function thumb(app, pose, slot) {
 }
 
 function cleanup(d) {
+  for (const el of d.list?.querySelectorAll('.order-row.drop-target') ?? []) el.classList.remove('drop-target');
   d.line?.remove();
   d.viewer?.remove();
   d.handle.closest('.order-row')?.classList.remove('dragging');

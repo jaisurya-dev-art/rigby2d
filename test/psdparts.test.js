@@ -130,6 +130,27 @@ test('a clipped layer joins the nearest pixel layer below it in its group', () =
   assert.deepEqual(clipBases([e(true), e(false, false), e(true)]), [-1, -1, -1], 'nothing below, or clipped to a group');
 });
 
+test('PSD import: images go into folders named after their nested groups', async () => {
+  const layer = (name, left = 0, extra = {}) => ({ name, left, top: 0, imageData: fill(8, 8, [200, 100, 50, 255]), ...extra });
+  const bytes = writePsd(
+    {
+      width: 40,
+      height: 40,
+      children: [
+        layer('Body'),
+        { name: 'Head', children: [layer('Face', 10), { name: ' Eyes ', children: [layer('Eye L', 20), layer('Eye R', 30)] }] },
+      ],
+    },
+    { noBackground: true, generateThumbnail: false },
+  );
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rigby-psd-folders-'));
+  const file = path.join(dir, 'folders.psd');
+  await fs.writeFile(file, new Uint8Array(bytes));
+  const { doc } = await importPsd(file);
+  assert.deepEqual(Object.fromEntries(doc.images.map((i) => [i.name, i.folder ?? ''])), { Body: '', Face: 'Head', 'Eye L': 'Head/Eyes', 'Eye R': 'Head/Eyes' });
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
 test('PSD import: a clipped shading layer is baked into its base, not a part of its own', async () => {
   const layer = (name, rgba, left, top, w, h, extra = {}) => ({ name, left, top, imageData: fill(w, h, rgba), ...extra });
   const bytes = writePsd(

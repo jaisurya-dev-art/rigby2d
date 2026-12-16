@@ -73,9 +73,10 @@ export function askChoice({ title, detail = '', list = [], choices }) {
 
 /**
  * Asks for a line of text, starting from `value`. Resolves with the text (trimmed), or null when
- * cancelled (Cancel or Escape).
+ * cancelled (Cancel or Escape). `suggestions`: names listed under the box, narrowed as you type
+ * (a click picks one, a double-click picks and confirms). Typing a name that isn't listed still works.
  */
-export function askText({ title, detail = '', value = '', okLabel = 'OK' }) {
+export function askText({ title, detail = '', value = '', okLabel = 'OK', suggestions = null }) {
   return new Promise((resolve) => {
     let answer = null;
     const input = h('input', { type: 'text', value, spellcheck: false, style: { width: '100%' } });
@@ -83,6 +84,38 @@ export function askText({ title, detail = '', value = '', okLabel = 'OK' }) {
       answer = input.value.trim();
       close();
     };
+    // Long lists stay quick: only the first matches are drawn, and the count says how many more.
+    const SHOWN = 100;
+    const list = suggestions?.length ? h('div', { class: 'ask-suggestions scroll', role: 'listbox' }) : null;
+    // The whole list shows until you type: the box may start with a name in it.
+    let typed = false;
+    const fill = () => {
+      if (!list) return;
+      const q = typed ? input.value.trim().toLowerCase() : '';
+      const hits = suggestions.filter((n) => !q || n.toLowerCase().includes(q));
+      list.replaceChildren(
+        ...hits.slice(0, SHOWN).map((n) => h('button', {
+          type: 'button',
+          class: `ask-suggestion${n === input.value.trim() ? ' on' : ''}`,
+          role: 'option',
+          onclick: () => {
+            input.value = n;
+            fill();
+            input.focus();
+          },
+          ondblclick: () => {
+            input.value = n;
+            submit();
+          },
+        }, n)),
+        hits.length > SHOWN ? h('div', { class: 'ask-more small weak' }, t('{count} more: type to narrow the list', { count: hits.length - SHOWN })) : null,
+        hits.length ? null : h('div', { class: 'ask-more small weak' }, t('No match. OK creates it')),
+      );
+    };
+    input.addEventListener('input', () => {
+      typed = true;
+      fill();
+    });
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -95,7 +128,8 @@ export function askText({ title, detail = '', value = '', okLabel = 'OK' }) {
       footer: [button(t('Cancel'), { onclick: () => close() }), button(t(okLabel), { kind: 'primary', onclick: submit })],
       onClose: () => resolve(answer),
     });
-    body.append(...[detail ? h('p', null, detail) : null, input].filter(Boolean));
+    body.append(...[detail ? h('p', null, detail) : null, input, list].filter(Boolean));
+    fill();
     input.focus();
     input.select();
   });

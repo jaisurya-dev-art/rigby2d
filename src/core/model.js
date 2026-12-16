@@ -113,8 +113,10 @@ export class Skeleton {
     this.events = [];
     /** @type {Animation[]} */
     this.animations = [];
-    /** Source images used by attachments (editor projects): { name, path, width, height, rev?, source?, vector? (SVG text the editor draws it from) }. */
+    /** Source images used by attachments (editor projects): { name, path, width, height, rev?, source?, vector? (SVG text the editor draws it from), folder? (Images list folder) }. */
     this.images = [];
+    /** Editor only: folders of the Images list made by hand, kept while empty ("Character/Face"). */
+    this.imageFolders = [];
     /** Skeleton header (hash, version, bounds, fps, folders) when imported from skeleton JSON. */
     this.header = null;
     /** Data Rigby2D keeps for round trips: constraints in their file form and unknown fields. */
@@ -785,7 +787,10 @@ function readSkeleton(o) {
     ...(i.svgSource && typeof i.svgSource.file === 'string' && typeof i.svgSource.key === 'string' &&
       [i.svgSource.x, i.svgSource.y, i.svgSource.scale].every(Number.isFinite) && i.svgSource.scale > 0 ? { svgSource: raw(i.svgSource) } : {}),
     ...(typeof i.vector === 'string' && i.vector ? { vector: i.vector } : {}),
+    // Editor only: the folder it is listed under in the Images list (the tree). Exports ignore it.
+    ...(typeof i.folder === 'string' && i.folder ? { folder: i.folder } : {}),
   }));
+  sk.imageFolders = Array.isArray(o.imageFolders) ? [...new Set(o.imageFolders.filter((f) => typeof f === 'string' && f))] : [];
   sk.header = raw(o.header) ?? null;
   sk.extra = raw(o.extra) ?? {};
   sk.settings = readSettings(o.settings);
@@ -947,9 +952,11 @@ function writeSkeleton(sk) {
       if (i.source) o.source = { x: i.source.x, y: i.source.y };
       if (i.svgSource) o.svgSource = raw(i.svgSource);
       if (i.vector) o.vector = i.vector;
+      if (i.folder) o.folder = i.folder;
       return o;
     });
   }
+  if (sk.imageFolders?.length) out.imageFolders = sk.imageFolders.slice();
   if (sk.header) out.header = raw(sk.header);
   if (Object.keys(sk.extra).length) out.extra = raw(sk.extra);
   // Only when set: saving a file that never had settings must not add them.

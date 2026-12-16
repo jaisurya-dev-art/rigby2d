@@ -11,6 +11,7 @@ import * as edit from './edit.js';
 import { Images } from './images.js';
 import { poseSvg } from './posesvg.js';
 import * as io from './io.js';
+import * as folders from './imagefolders.js';
 import * as platform from './platform.js';
 import { freeVersion, saveAsName, splitPath } from './savename.js';
 import { askChoice, askOption, askText, showResult } from './resultui.js';
@@ -1207,7 +1208,7 @@ export class App {
       const had = this.doc.images.length > 0;
       const info = {};
       const pref = (key) => this.prefs?.get(key);
-      const n = await io.importPsd(file, this.doc, this.images, info, { keepClipped: pref('import.psdClipped') === 'parts', hidden: pref('import.psdHidden') !== false, groups: pref('import.psdGroups') !== false });
+      const n = await io.importPsd(file, this.doc, this.images, info, { keepClipped: pref('import.psdClipped') === 'parts', hidden: pref('import.psdHidden') !== false, groups: pref('import.psdGroups') !== false, imageFolders: pref('import.psdImageFolders') !== false });
       this.frameRequest = true;
       this.changed();
       this.commitHistory?.();
@@ -1257,6 +1258,69 @@ export class App {
     this.changed();
     this.commitHistory?.();
     this.setStatus(statusMessage('Removed {count} unused image(s)', { count: gone.length }));
+  }
+
+  /** Deletes images from the Images list. Images a part still uses stay. One undo step. */
+  deleteImages(names) {
+    const { removed, kept } = io.deleteImages(this.doc, names);
+    if (removed.length) {
+      this.changed();
+      this.commitHistory?.();
+    }
+    if (!kept.length) return this.setStatus(statusMessage('Deleted {count} image(s)', { count: removed.length }));
+    const used = kept.length === 1 ? statusMessage('{name} is in use: remove its parts first', { name: kept[0] }) : statusMessage('{count} image(s) are in use: remove their parts first', { count: kept.length });
+    this.setStatus(removed.length ? joinStatus(statusMessage('Deleted {count} image(s)', { count: removed.length }), '. ', used) : used);
+  }
+
+  /** Lists images under a folder of the Images list ('' takes them out). One undo step. */
+  moveImagesToFolder(names, folder) {
+    if (!folders.moveImages(this.doc, names, folder)) return false;
+    this.#imagesEdited();
+    return true;
+  }
+
+  /** Makes a folder in the Images list ("New folder", or the next free name) inside `parent`, moving
+   *  `names` into it. Returns its path. One undo step. */
+  newImageFolder(parent = '', names = []) {
+    const path = folders.uniqueFolder(this.doc, parent, t('New folder'));
+    folders.addFolder(this.doc, path);
+    folders.moveImages(this.doc, names, path);
+    this.#imagesEdited();
+    return path;
+  }
+
+  /** Renames or moves an Images list folder. False (and nothing changes) when the name is taken. */
+  renameImageFolder(from, to) {
+    if (!folders.renameFolder(this.doc, from, to)) return false;
+    this.#imagesEdited();
+    return true;
+  }
+
+  /** Moves a folder into `parent` ('' for the top). False when it can't go there. */
+  moveImageFolder(path, parent) {
+    if (!folders.moveFolder(this.doc, path, parent)) return false;
+    this.#imagesEdited();
+    return true;
+  }
+
+  /** Removes a folder, keeping what is in it (it moves up a level). One undo step. */
+  removeImageFolder(path) {
+    if (!folders.removeFolder(this.doc, path)) return;
+    this.#imagesEdited();
+  }
+
+  /** Deletes a folder and its images. Images a part still uses stay, in their folder. One undo step. */
+  deleteImageFolder(path) {
+    const { removed, kept } = folders.deleteFolder(this.doc, path, io.imagesInUse(this.doc));
+    this.#imagesEdited();
+    this.setStatus(kept.length
+      ? joinStatus(statusMessage('Deleted {count} image(s)', { count: removed.length }), '. ', statusMessage('{count} image(s) are in use: remove their parts first', { count: kept.length }))
+      : statusMessage('Deleted {count} image(s)', { count: removed.length }));
+  }
+
+  #imagesEdited() {
+    this.changed();
+    this.commitHistory?.();
   }
 
   /** Imports an Aseprite file: each layer becomes a part; its frames and tags become animations. */

@@ -4,6 +4,7 @@
 
 
 import { parseAtlas, regionPlacement, textureFilterOf } from '../core/atlas.js';
+import { moveImages } from './imagefolders.js';
 import { readSkeletonBinary, writeSkeletonBinary } from '../core/binary.js';
 import { isSkeletonJson, readSkeletonJson, writeSkeletonJson } from '../core/interop.js';
 
@@ -210,15 +211,23 @@ async function openWorkfile(path, fs, images) {
 /** Every image referenced by an attachment in any skin. */
 export function usedImages(doc) {
   const names = new Set();
-  const visit = (a) => {
-    if (a.type === 'region' || a.type === 'mesh' || a.type === 'linkedmesh' || a.type === undefined) {
-      if (a.sequence) for (let i = 0; i < (a.sequence.count ?? 1); i++) names.add(sequenceFrameName(a, i));
-      else names.add(a.image);
-    }
-  };
+  const visit = (a) => attachmentImages(a).forEach((n) => names.add(n));
   for (const s of doc.slots) s.attachments.forEach(visit);
   for (const skin of doc.skins) for (const e of skin.slots) e.attachments.forEach(visit);
   return [...names].sort();
+}
+
+/** The image names an attachment draws (every frame of a sequence). */
+function attachmentImages(a) {
+  if (!(a.type === 'region' || a.type === 'mesh' || a.type === 'linkedmesh' || a.type === undefined)) return [];
+  if (!a.sequence) return [a.image];
+  return Array.from({ length: a.sequence.count ?? 1 }, (_, i) => sequenceFrameName(a, i));
+}
+
+/** The slots (indices, draw order) with a part showing image `name`, in the setup or in a skin. */
+export function slotsUsingImage(doc, name) {
+  const uses = (list) => list.some((a) => attachmentImages(a).includes(name));
+  return doc.slots.map((s, k) => k).filter((k) => uses(doc.slots[k].attachments) || doc.skins.some((skin) => skin.slots.some((e) => e.slot === k && uses(e.attachments))));
 }
 
 /** Converts premultiplied-alpha pixels to straight alpha in place. */
@@ -544,13 +553,13 @@ async function writePackedAtlas(path, fs, doc, images, options = doc.atlasPackin
  * Names of images something in the project still needs: the project's image list, attachments in
  * any skin, film particle emitters and Play mode backgrounds.
  */
-function imagesInUse(doc) {
+function takenImageNames(doc) {
   return new Set([...doc.images.map((i) => i.name), ...usedImages(doc), ...(doc.film?.emitters ?? []).map((e) => e.image).filter(Boolean), ...stageImages(doc.playStage)]);
 }
 
 export function uniqueImageName(doc, base) {
   base = base.trim() || 'image';
-  const taken = imagesInUse(doc);
+  const taken = takenImageNames(doc);
   return uniqueName(base, (n) => taken.has(n));
 }
 
@@ -570,12 +579,32 @@ export function addImage(doc, images, name, canvas, source = null) {
  * gets the same names. Images that no part ever used stay. Returns the names removed.
  */
 export function dropUnusedImages(doc, before) {
-  const now = new Set([...usedImages(doc), ...(doc.film?.emitters ?? []).map((e) => e.image).filter(Boolean), ...stageImages(doc.playStage)]);
+  const now = imagesInUse(doc);
   const gone = new Set(before.filter((n) => !now.has(n)));
   if (!gone.size) return [];
   const removed = doc.images.filter((i) => gone.has(i.name)).map((i) => i.name);
   doc.images = doc.images.filter((i) => !gone.has(i.name));
   return removed;
+}
+
+/** The names of the images a part, skin, film effect or Play mode background uses. */
+export function imagesInUse(doc) {
+  return new Set([...usedImages(doc), ...(doc.film?.emitters ?? []).map((e) => e.image).filter(Boolean), ...stageImages(doc.playStage)]);
+}
+
+/**
+ * Deletes images by name. Images still in use stay, so no part loses its picture.
+ * Returns { removed, kept } (names).
+ */
+export function deleteImages(doc, names) {
+  const used = imagesInUse(doc);
+  const want = new Set(names);
+  const removed = [];
+  const kept = [];
+  for (const i of doc.images) if (want.has(i.name)) (used.has(i.name) ? kept : removed).push(i.name);
+  const gone = new Set(removed);
+  doc.images = doc.images.filter((i) => !gone.has(i.name));
+  return { removed, kept };
 }
 
 /** Removes the project's images that no part, skin, film effect or Play mode background uses. Returns their names. */
@@ -621,7 +650,7 @@ export function applyPixelArt(doc, hadImages, scale) {
  * Layers clipped to the one below are listed in its `clipped` (to be baked into it), not on their own,
  * unless `keep(layer)` says to keep that one as a layer: then it is listed with `clipTo`, its base.
  */
-function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null, blend: null }, out = [], keep = () => false) {
+function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null, path: [], blend: null }, out = [], keep = () => false) {
   const list = children ?? [];
   const bases = clipBases(list.map((layer) => ({ layer, pixel: !layer.children && !!layer.canvas })));
   const entries = new Map();
@@ -629,14 +658,15 @@ function pixelLayers(children, parent = { hidden: false, opacity: 1, group: null
     const hidden = parent.hidden || !!layer.hidden;
     if (layer.children) {
       const own = layer.blendMode && layer.blendMode !== 'pass through' && layer.blendMode !== 'normal' ? layer.blendMode : null;
-      pixelLayers(layer.children, { hidden, opacity: parent.opacity * (layer.opacity ?? 1), group: (layer.name ?? '').trim() || null, blend: own ?? parent.blend }, out, keep);
+      const group = (layer.name ?? '').trim() || null;
+      pixelLayers(layer.children, { hidden, opacity: parent.opacity * (layer.opacity ?? 1), group, path: group ? [...parent.path, group] : parent.path, blend: own ?? parent.blend }, out, keep);
     } else if (layer.canvas) {
       const base = entries.get(bases[i]);
       if (base && !keep(layer)) {
         if (!layer.hidden) base.clipped.push({ layer, opacity: parent.opacity });
         return;
       }
-      const entry = { layer, hidden, opacity: parent.opacity, group: parent.group, groupBlend: parent.blend, clipped: [], clipTo: base ?? null };
+      const entry = { layer, hidden, opacity: parent.opacity, group: parent.group, groupPath: parent.path, groupBlend: parent.blend, clipped: [], clipTo: base ?? null };
       entries.set(i, entry);
       out.push(entry);
     }
@@ -718,7 +748,7 @@ async function readPsdLayers(file, keep = () => false) {
   const layerName = (layer) => (layer.name ?? 'layer').trim() || 'layer';
   const made = new Map(); // pixel entry -> its output layer
   for (const entry of pixelLayers(psd.children, undefined, undefined, (layer) => keep(layerName(layer)))) {
-    const { layer, hidden, opacity, group, groupBlend, clipped: clips } = entry;
+    const { layer, hidden, opacity, group, groupPath, groupBlend, clipped: clips } = entry;
     const box = layerBox(layer, cw, ch);
     const { l, t, r, b } = box;
     if (r <= l || b <= t) continue;
@@ -743,7 +773,7 @@ async function readPsdLayers(file, keep = () => false) {
     const clip = timeline && layer.timeline ? { start: psdTime(layer.timeline.start), end: psdTime(layer.timeline.start) + psdTime(layer.timeline.duration) } : null;
     const own = layer.blendMode ?? 'normal';
     const mode = own === 'normal' && groupBlend ? groupBlend : own;
-    const out = { name: layerName(layer), canvas: crop, x: l, y: t, hidden, group, mode, clip, clipTo: made.get(entry.clipTo) ?? null };
+    const out = { name: layerName(layer), canvas: crop, x: l, y: t, hidden, group, groupPath, mode, clip, clipTo: made.get(entry.clipTo) ?? null };
     made.set(entry, out);
     layers.push(out);
   }
@@ -761,7 +791,7 @@ const psdCenter = (x, y, w, h, cw, ch) => [x + w * 0.5 - cw * 0.5, ch - (y + h *
  * `file` is { name, bytes }. Layers clipped to the one below are baked into it, or with
  * `keepClipped` come in as parts of their own, clipped by a mask traced from the layer below.
  */
-export async function importPsd(file, doc, images, info = {}, { keepClipped = false, hidden = true, groups = true } = {}) {
+export async function importPsd(file, doc, images, info = {}, { keepClipped = false, hidden = true, groups = true, imageFolders = true } = {}) {
   const read = await readPsdLayers(file, () => keepClipped);
   const { width: cw, height: ch, timeline, clipped, approximated } = read;
   // Without hidden layers, a kept clipped layer whose base is left out is left out too.
@@ -777,7 +807,7 @@ export async function importPsd(file, doc, images, info = {}, { keepClipped = fa
       const rgba = rgbaOf(l.canvas);
       const { blend, exact } = psdBlend(l.mode, l.mode === 'normal' ? 0.5 : averageLuminance(rgba.data));
       if (!exact) info.approximated.push({ name: l.name, mode: l.mode, blend });
-      return { name: l.name, group: l.group, hidden: l.hidden, blend, clip: l.clip, picture: { name: l.name, canvas: l.canvas, x: l.x, y: l.y, width: l.canvas.width, height: l.canvas.height } };
+      return { name: l.name, group: l.group, hidden: l.hidden, blend, clip: l.clip, picture: { name: l.name, canvas: l.canvas, x: l.x, y: l.y, width: l.canvas.width, height: l.canvas.height, folder: imageFolders ? (l.groupPath ?? []).join('/') : '' } };
     }),
     timeline,
     stem(fileName(file.name)) || 'animation',
@@ -785,6 +815,8 @@ export async function importPsd(file, doc, images, info = {}, { keepClipped = fa
   const result = addAsepriteParts({ width: cw, height: ch, ...parts, baked: [], skipped: [] }, doc, 0, (base, pic) => {
     const name = uniqueImageName(doc, pic.name);
     addImage(doc, images, name, pic.canvas, { x: pic.x, y: pic.y });
+    // The PSD's groups (nested) become folders of the Images list.
+    if (pic.folder) moveImages(doc, [name], pic.folder);
     return name;
   });
   // PSD groups become slot groups: folders in the Draw order list.

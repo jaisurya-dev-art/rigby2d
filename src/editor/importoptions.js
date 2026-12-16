@@ -21,6 +21,7 @@ export function openImportOptions(app) {
     ),
     row(t('Hidden layers'), t('Come in as hidden parts you can show later. Off: they are left out.'), check(app, 'import.psdHidden')),
     row(t('Groups as folders'), t('Each PSD group becomes a folder in Draw order.'), check(app, 'import.psdGroups')),
+    row(t('Image folders from groups'), t('The images of each PSD group go into a folder in the Images list, nested like the groups.'), check(app, 'import.psdImageFolders')),
     h('h4', null, t('All imports')),
     row(t('Detect pixel art'), t('When the art is pixel art, the pixel grid is turned on and textures stay sharp.'), check(app, 'import.pixelArt')),
   );

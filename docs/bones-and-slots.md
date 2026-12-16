@@ -124,11 +124,21 @@ files are kept and exported).
 
 ### Slot groups and masks
 
-In **Draw order**, Ctrl+click to pick several slots or Shift+click to select a range.
-Press **Ctrl+G** or click the folder button. Drag the group to move the slots together,
-double-click its name to rename it or right-click and choose **Ungroup** to keep the slots
-in place without the folder. You can also select a member slot and press **Ctrl+Shift+G**.
-To take out just one slot, right-click it and choose **Remove from group**. Folders and their
+In **Draw order**, Ctrl+click to pick several slots or Shift+click to pick a range (the header
+shows how many are picked, Ctrl+A picks every slot shown and Esc clears the picks). Press **Ctrl+G**
+or click the folder button: the new group opens with its name box, so type a name and press Enter.
+
+To put a slot in a group, drag it onto the group's folder row (the folder lights up), or right-click
+it and choose **Move to group…** (type to find a group, or a new name to make one). The groups you
+used last are listed in the same menu. Slots join at the front of the group. To take a slot out,
+right-click it and choose **Remove from group**: it keeps its place in the draw order. Drag a folder
+onto another folder to nest it, and choose **Move out of** in its menu to bring it back up.
+
+Click a folder to pick it: <kbd>F2</kbd> or a double-click renames it in place and <kbd>Del</kbd>
+ungroups it (its slots stay where they are). Drag a folder to move all its slots together. A small
+wobble while clicking is not a drag, and letting go where a row started changes nothing. Dragging
+near the top or bottom of the tree scrolls it. In long lists a **Find a slot** box shows only the
+matching slots with the folders they are in; rows don't drag while it filters. Folders and their
 nesting are saved in the work file.
 
 Click the folder eye to hide or show all its slots, including nested folders. The lock

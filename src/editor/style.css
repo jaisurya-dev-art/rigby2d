@@ -5007,6 +5007,9 @@ body.drop-open::after {
 .row .row-icon.faint {
   opacity: 0.45;
 }
+.row.image-unused .row-name {
+  opacity: 0.6;
+}
 .row.selected .row-icon {
   color: inherit;
 }
@@ -5295,6 +5298,7 @@ textarea:focus-visible,
   opacity: 0.5;
 }
 .row.drop-target,
+.order-row.drop-target > .row,
 .tree-heading.drop-target {
   outline: 1px solid var(--ui-accent);
   outline-offset: -1px;
@@ -7008,3 +7012,106 @@ input[type='range'] {
 
 /* Weight tools (mesh Weights mode): a value and the button that applies it. */
 .weight-tool { display: flex; align-items: center; gap: 6px; }
+
+/* Names to pick from under a text box (askText suggestions): folders of the Images list. */
+.ask-suggestions {
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px;
+}
+.ask-suggestion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-suggestion:hover {
+  background: var(--hover);
+}
+.ask-suggestion.on {
+  background: var(--accent-soft, var(--hover));
+}
+.ask-more {
+  padding: 4px 8px;
+}
+
+/* The Images list (imagelist.js): filter bar, folders, empty folders, the drag ghost. */
+.image-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) var(--space-1) var(--space-2) 0;
+}
+.image-filter .image-search {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+.image-unused-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-h);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  background: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.image-unused-toggle:hover {
+  color: var(--fg);
+}
+.image-unused-toggle.on {
+  color: var(--fg);
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+}
+.image-folder .count {
+  margin-left: auto;
+  font-size: var(--text-xs, 11px);
+  color: var(--fg-faint);
+}
+.row.image-empty {
+  cursor: default;
+  font-style: italic;
+}
+.picked-count {
+  margin-right: var(--space-1);
+  white-space: nowrap;
+}
+.image-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-popover);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--fg);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-popover);
+  pointer-events: none;
+}
+body.image-dragging,
+body.image-dragging * {
+  cursor: grabbing !important;
+}

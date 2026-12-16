@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { transform } from '../src/core/math.js';
 import { Skeleton, makeAttachment, makeSlot } from '../src/core/model.js';
 import { Pose } from '../src/core/pose.js';
-import { dropUnusedImages, refitAttachments, removeUnusedImages, usedImages } from '../src/editor/io.js';
+import { deleteImages, dropUnusedImages, refitAttachments, removeUnusedImages, usedImages } from '../src/editor/io.js';
 import { Images } from '../src/editor/images.js';
 
 function rig() {
@@ -39,6 +39,12 @@ test('remove unused images drops only images nothing shows', () => {
   const doc = rig();
   assert.deepEqual(removeUnusedImages(doc), ['Spare']);
   assert.deepEqual(removeUnusedImages(doc), []);
+});
+
+test('deleting images keeps the ones a part still uses', () => {
+  const doc = rig();
+  assert.deepEqual(deleteImages(doc, ['Head', 'Spare', 'Missing']), { removed: ['Spare'], kept: ['Head'] });
+  assert.deepEqual(doc.images.map((i) => i.name), ['Head', 'Arm']);
 });
 
 test('image revision and PSD position survive a work file round trip', () => {

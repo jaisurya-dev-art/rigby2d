@@ -22,22 +22,24 @@ const ROLES = { type: 'object', additionalProperties: { type: 'string', enum: [.
 const SIDES = { type: 'object', additionalProperties: { type: ['string', 'null'], enum: ['l', 'r', null] }, description: "Override sides: { layerName: 'l' | 'r' }. The character's left (l) is on the image's right when it faces the viewer." };
 const MAPPING = { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: 'Override bone matches: { sourceBone: targetBone }, or null to leave a source bone out.' };
 
-/** Pixel layers of a PSD, bottom-most first (the draw order), with their hidden state. */
-function pixelLayers(children, parentHidden = false, out = []) {
+/** Pixel layers of a PSD, bottom-most first (the draw order), with their hidden state and the
+ *  groups they sit in ("Head/Eyes", for the Images list's folders). */
+function pixelLayers(children, parentHidden = false, out = [], groups = []) {
   const list = children ?? [];
   // Layers clipped to the one below are baked into it (see bakeClipped), not parts of their own.
   const bases = clipBases(list.map((layer) => ({ layer, pixel: !layer.children && !!layer.imageData })));
   const entries = new Map();
   list.forEach((layer, i) => {
     const hidden = parentHidden || !!layer.hidden;
-    if (layer.children) pixelLayers(layer.children, hidden, out);
+    const group = (layer.name ?? '').trim();
+    if (layer.children) pixelLayers(layer.children, hidden, out, group ? [...groups, group] : groups);
     else if (layer.imageData) {
       const base = entries.get(bases[i]);
       if (base) {
         if (!layer.hidden) base.clipped.push(layer);
         return;
       }
-      const entry = { layer, hidden, clipped: [] };
+      const entry = { layer, hidden, clipped: [], folder: groups.join('/') };
       entries.set(i, entry);
       out.push(entry);
     }
@@ -101,7 +103,7 @@ export async function importPsd(file) {
   doc.name = path.basename(file, path.extname(file));
   const entries = new Map();
   const pixels = new Map();
-  for (const { layer, hidden, clipped } of pixelLayers(psd.children)) {
+  for (const { layer, hidden, clipped, folder } of pixelLayers(psd.children)) {
     const crop = cropLayer(layer, psd.width, psd.height);
     if (!crop) continue;
     const { width: w, height: h, x: l, y: t } = crop;
@@ -112,7 +114,7 @@ export async function importPsd(file) {
     const rgba = { width: w, height: h, data };
     pixels.set(name, rgba);
     entries.set(`images/${name}.png`, encodePng(rgba));
-    doc.images.push({ name, path: null, width: w, height: h });
+    doc.images.push({ name, path: null, width: w, height: h, ...(folder ? { folder } : {}) });
     const att = makeAttachment(name, name, transform((l + r) / 2 - psd.width / 2, psd.height - (t + b) / 2, 0), w, h);
     const slot = makeSlot(doc.uniqueSlotName(name), 0, att);
     if (hidden) slot.attachment = null;

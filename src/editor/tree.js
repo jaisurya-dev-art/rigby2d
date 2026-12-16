@@ -8,7 +8,7 @@ import { CONSTRAINT_LABELS, PHYSICS_HINT, createConstraint, createTransform } fr
 import { dragBoneRow, dragSlotRow, rootDropTarget } from './bonednd.js';
 import { dragOrderRow } from './draworderdnd.js';
 import { clippedBy } from './slotops.js';
-import { deleteGroup, groupOf, groupSlots, renameGroup, stepGroup, ungroupSlots } from './slotgroups.js';
+import { addToGroup, createGroup, deleteGroup, groupOf, groupSlots, renameGroup, stepGroup, ungroupSlots } from './slotgroups.js';
 import { treeMatches } from './treefind.js';
 import * as edit from './edit.js';
 import { onionBonePanel, rgbCss } from './onionui.js';
@@ -18,6 +18,7 @@ import { button, iconButton, uiIcon } from './ui.js';
 import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked, setViewState, toggleBone, toggleSlot } from './visibility.js';
 import { has } from './workspaces.js';
 import { askText } from './resultui.js';
+import { imageActions, imageHeadingDrop, imageKeys, imageRows, treePressed } from './imagelist.js';
 import { addActorMenu, sceneRows } from './sceneui.js';
 import { joinStatus, statusMessage, t, tn } from './i18n.js';
 
@@ -30,6 +31,14 @@ let query = '';
 const openSlots = new Set();
 /** Slots picked in the Draw order list with Ctrl or Shift+click, for grouping (by slot name). */
 const orderPicks = new Set();
+let pressedAt = -Infinity; // when the last press in the tree was: its selection needs no revealing
+// Draw order: the picked group (its folder row), the group whose name box is open, the find text,
+// whether the keyboard is with the list (the last press in the tree was in it) and recent groups.
+let pickedGroup = null;
+let editingGroup = null;
+let orderQuery = '';
+let orderActive = false;
+const recentGroups = [];
 
 /** The app and the tree's root, so bone-hover updates reach the live DOM between rebuilds. */
 let treeApp = null;
@@ -51,7 +60,7 @@ export function section(app, id, title, count, children, actions = null) {
   const open = !collapsed.has(id);
   return h(
     'div',
-    { class: 'tree-section' },
+    { class: 'tree-section', 'data-section': id },
     h(
       'div',
       {
@@ -75,7 +84,7 @@ export function section(app, id, title, count, children, actions = null) {
 export const label = (iconName, text, faint = false) => [h('span', { class: `row-icon${faint ? ' faint' : ''}` }, uiIcon(iconName, 'sm')), h('span', { class: 'row-name' }, text)];
 
 /** A fold toggle: chevron right (folded) or down (open), with an optional count. */
-const chevron = (open, count = null) => [uiIcon(open ? 'chevron-down' : 'chevron-right', 'sm'), count !== null ? h('span', { class: 'twisty-count' }, String(count)) : null];
+export const chevron = (open, count = null) => [uiIcon(open ? 'chevron-down' : 'chevron-right', 'sm'), count !== null ? h('span', { class: 'twisty-count' }, String(count)) : null];
 
 /**
  * A row's eye or lock toggle (`kind` 'hidden' or 'locked'), shown on hover and always while on.
@@ -199,15 +208,7 @@ export function slotMenu(app, slot, x, y) {
     { label: t('Add clipping mask'), disabled: !setup, title: t('A mask drawn just behind this slot that clips only this slot. Shape it in the viewport'), action: () => edit.addSlot(app, { behind: slot, mask: true }) },
     { label: t('Add slot behind'), disabled: !setup, title: t('An empty slot on the same bone, drawn just behind this one'), action: () => edit.addSlot(app, { behind: slot }) },
     'separator',
-    { label: t('Group'), title: t('Puts this slot (and the slots picked with Ctrl+click) in a new folder of the Draw order list'), action: () => {
-      const picks = pickedSlots(app);
-      edit.groupSlots(app, picks.includes(slot) ? picks : [slot]);
-      clearPickedSlots();
-    } },
-    groupOf(doc, slot) ? { label: t('Remove from group'), action: () => {
-      ungroupSlots(doc, [slot]);
-      app.changed();
-    } } : null,
+    ...groupItems(app, slot),
     'separator',
     { label: isSlotHidden(doc, slot) ? t('Show') : t('Hide'), action: view('hidden') },
     { label: isSlotLocked(doc, slot) ? t('Unlock') : t('Lock'), action: view('locked') },
@@ -371,10 +372,12 @@ export function render(app, el) {
   treeApp = app;
   const doc = app.doc;
   const selKey = JSON.stringify(app.sel ?? null);
-  const revealing = selKey !== shownSel;
-  if (revealing) {
+  // A selection made by clicking a row in the tree stays where it was clicked: revealing it would
+  // jump to its other place (a slot clicked in Draw order to its row under its bone).
+  const revealing = selKey !== shownSel && performance.now() - pressedAt > 300;
+  if (selKey !== shownSel) {
     shownSel = selKey;
-    revealSelection(app);
+    if (revealing) revealSelection(app);
   }
   const selected = new Set(app.selectedBones());
   const select = (item) => (e) => app.select(item, e.ctrlKey || e.metaKey);
@@ -550,7 +553,7 @@ export function render(app, el) {
   const expandAll = iconButton('chevrons-up-down', { size: 'sm', title: t('Expand all bones'), onclick: foldAll(false) });
 
   // Draw order: front of the list is drawn on top. Slot groups show as folders holding their slots.
-  const { orderList, groupButton } = drawOrderList(app, select);
+  const { orderList, orderActions } = drawOrderList(app, select);
   const n = doc.slots.length;
 
   const animations = doc.animations.map((a, i) =>
@@ -601,9 +604,12 @@ export function render(app, el) {
       class: 'tree-scroll scroll',
       tabindex: '0',
       'aria-label': t('Tree'),
-      onkeydown: (e) => treeKeys(app, el, e),
+      onkeydown: (e) => imageKeys(app, e) || orderKeys(app, el, e) || treeKeys(app, el, e),
       // A click on a row leaves the keyboard in the tree, so the arrow keys move from there.
       onpointerdown: (e) => {
+        pressedAt = performance.now();
+        orderActive = !!e.target.closest('[data-section="draworder"]');
+        treePressed(e);
         if (!e.target.closest('input, button, select, textarea')) e.currentTarget.focus({ preventScroll: true });
       },
     },
@@ -611,13 +617,13 @@ export function render(app, el) {
         ? section(app, 'scene', t('Scene'), doc.scene?.actors.length ?? 0, doc.scene?.actors.length ? sceneRows(app, row) : [h('div', { class: 'small weak pad' }, t('Characters acting together: + Actor adds one (File ▸ New ▸ Scene starts a stage with a camera).'))], addButton(t('Actor'), { title: t('Add a character to the scene'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); addActorMenu(app, r.left, r.bottom); } }))
         : null,
       rootDropTarget(section(app, 'skeleton', doc.name || t('Skeleton'), doc.bones.length, skeletonBody, [collapseAll, expandAll, addBone, addPoint, addSlot])),
-      section(app, 'draworder', t('Draw order'), n, orderList, groupButton),
+      section(app, 'draworder', t('Draw order'), n, orderList, orderActions),
       // With the Rig panel open (rigpanel.js), skins, constraints and events are listed there instead.
       app.rigPanel ? null : skinsSection(app),
       app.rigPanel ? null : constraintsSection(app),
       app.rigPanel ? null : eventsSection(app),
       section(app, 'animations', t('Animations'), doc.animations.length, animations),
-      section(app, 'images', t('Images'), doc.images.length, doc.images.map((i) => row(label('image', i.name), { title: `${i.width}×${i.height}` })), doc.images.length ? iconButton('image-minus', { size: 'sm', title: t('Remove unused images'), onclick: () => app.removeUnusedImages() }) : null),
+      imageHeadingDrop(section(app, 'images', t('Images'), doc.images.length, imageRows(app, { row, label, chevron, rerender: () => (treeRoot && render(app, treeRoot), treeRoot) }), imageActions(app))),
     ),
   );
   const scroller = el.querySelector('.tree-scroll');
@@ -645,6 +651,11 @@ function drawOrderList(app, select) {
   const names = new Set(doc.slots.map((s) => s.name));
   for (const name of [...orderPicks]) if (!names.has(name)) orderPicks.delete(name);
   if (selected === null) orderPicks.clear();
+  if (pickedGroup !== null && !doc.slotGroups.some((g) => g.name === pickedGroup)) pickedGroup = null;
+  // Find: only the matching slots, with the folders they are in (open). Rows do not drag then.
+  const q = orderQuery.trim().toLowerCase();
+  const finding = q !== '' && n > FIND_FROM;
+  const drags = finding ? 0 : n;
   const move = (from, to) => () => {
     doc.moveSlot(from, to);
     // Stepping out past the end of its group takes a slot out of it.
@@ -667,8 +678,8 @@ function drawOrderList(app, select) {
     const isMask = clippedBy(doc, i).length > 0;
     const by = clipped.get(i);
     const cls = [member ? 'in-group' : '', by ? 'clipped' : '', isMask ? 'mask' : ''].filter(Boolean).join(' ');
-    const r = row(label(isMask ? 'scissors' : 'layers', name), { selected: selected === i || picked, cls, onclick: pick(i), title: by ? t('Clipped by {mask}. Drag to reorder', { mask: by }) : t('Drag to reorder. Ctrl+click picks more slots to group') });
-    dragOrderRow(app, r, i, n);
+    const r = row(label(isMask ? 'scissors' : 'layers', name), { selected: selected === i || picked, cls, onclick: pick(i), title: by ? t('Clipped by {mask}. Drag to reorder', { mask: by }) : t('Drag to reorder, or onto a folder to put it in. Ctrl+click picks more slots') });
+    dragOrderRow(app, r, i, drags);
     withMenu(app, r, { slot: i }, slotMenu);
     return h(
       'div',
@@ -680,7 +691,7 @@ function drawOrderList(app, select) {
   };
   const folderRow = (g, members) => {
     const key = `group:${g.name}`;
-    const open = !collapsed.has(key);
+    const open = finding || !collapsed.has(key);
     const all = (test) => members.every((i) => test(doc, i));
     const hidden = all(isSlotHidden);
     const toggles = ['hidden', 'locked'].map((kind) => {
@@ -692,41 +703,53 @@ function drawOrderList(app, select) {
     });
     const fold = (e) => {
       e?.stopPropagation();
+      if (finding) return;
       if (open) collapsed.add(key);
       else collapsed.delete(key);
       app.changed();
     };
+    // A click picks the group (for F2 and Delete) and folds or opens it.
+    const click = (e) => {
+      pickedGroup = g.name;
+      orderPicks.clear();
+      fold(e);
+      if (finding) app.changed();
+    };
     const r = row(label(open ? 'folder-open' : 'folder', g.name), {
+      selected: pickedGroup === g.name,
       cls: `group-row${hidden ? ' view-hidden' : ''}`,
-      onclick: fold,
-      title: t('Slot group: drag to move it with its slots, double-click to rename'),
+      onclick: click,
+      title: t('Slot group: drag it to move its slots, or onto another folder to nest it. Double-click or F2 renames it'),
       extra: [...toggles, h('span', { class: 'twisty right', title: open ? t('Collapse') : t('Expand'), onclick: fold }, chevron(open, open ? null : members.length))],
     });
-    dragOrderRow(app, r, members[members.length - 1], n, g.name);
-    const rename = () => renameRow(app, t('Rename group'), g.name, (name) => {
-      const was = `group:${g.name}`;
-      if (!renameGroup(doc, g, name)) return false;
-      if (collapsed.delete(was)) collapsed.add(`group:${g.name}`);
-      app.changed();
-      return true;
-    });
+    if (editingGroup === g.name) {
+      const nameEl = r.querySelector('.row-name');
+      nameEl.hidden = true;
+      nameEl.after(groupNameBox(app, g));
+    }
+    dragOrderRow(app, r, members[members.length - 1], drags, g.name);
+    const rename = () => nameGroup(app, g.name);
     r.addEventListener('dblclick', (e) => {
-      if (e.target.closest('button, .twisty')) return;
+      if (e.target.closest('button, .twisty, input')) return;
       e.preventDefault();
       rename();
     });
     r.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      pickedGroup = g.name;
+      const parent = g.parent ? doc.slotGroups.find((x) => x.name === g.parent) : null;
       popupMenu(e.clientX, e.clientY, [
-        { label: t('Rename…'), action: rename },
-        { label: t('Ungroup'), title: t('Removes the folder. Its slots stay where they are'), action: () => {
-          deleteGroup(doc, g);
-          app.changed();
-        } },
+        { label: t('Rename…'), shortcut: 'F2', action: rename },
+        { label: t('Ungroup'), shortcut: 'Del', title: t('Removes the folder. Its slots stay where they are'), action: () => ungroupFolder(app, g) },
+        parent ? { label: t('Move out of “{name}”', { name: parent.name }), action: () => {
+          if (parent.parent) g.parent = parent.parent;
+          else delete g.parent;
+          groupsEdited(app);
+        } } : null,
         { label: t('Add clipping mask'), disabled: app.mode !== Mode.Setup, title: t('A mask drawn just behind the group that clips only its slots. Shape it in the viewport'), action: () => edit.addGroupMask(app, g) },
         'separator',
-        { label: open ? t('Collapse') : t('Expand'), action: fold },
+        { label: open ? t('Collapse') : t('Expand'), disabled: finding, action: fold },
       ]);
     });
     const step = (dir) => () => {
@@ -735,7 +758,7 @@ function drawOrderList(app, select) {
     };
     return h(
       'div',
-      { class: 'order-row', 'data-group': g.name },
+      { class: `order-row${pickedGroup === g.name ? ' picked-group' : ''}`, 'data-group': g.name },
       iconButton('chevron-up', { size: 'sm', disabled: members[members.length - 1] + 1 >= n, onclick: step(1), title: t('Draw in front') }),
       iconButton('chevron-down', { size: 'sm', disabled: members[0] === 0, onclick: step(-1), title: t('Draw behind') }),
       r,
@@ -746,6 +769,7 @@ function drawOrderList(app, select) {
   const shown = new Set();
   // Follow the slot's folder chain in draw order, guarding against circular work-file data.
   for (let i = n - 1; i >= 0; i--) {
+    if (finding && !doc.slots[i].name.toLowerCase().includes(q)) continue;
     const group = groupOf(doc, i);
     const chain = [];
     for (let g = group; g && !chain.includes(g); g = groups.get(g.parent)) chain.unshift(g);
@@ -757,7 +781,7 @@ function drawOrderList(app, select) {
         order.push(folder);
         shown.add(g);
       }
-      if (collapsed.has('group:' + g.name)) {
+      if (!finding && collapsed.has('group:' + g.name)) {
         visible = false;
         break;
       }
@@ -773,12 +797,12 @@ function drawOrderList(app, select) {
     size: 'sm',
     disabled: selected === null,
     title: t('Group the selected slots into a folder (Ctrl+G). Ctrl+click picks more slots'),
-    onclick: () => {
-      edit.groupSlots(app, picks.length > 1 ? picks : undefined);
-      orderPicks.clear();
-    },
+    onclick: () => groupPicked(app),
   });
-  return { orderList: h('div', { class: 'order-list' }, ...order), groupButton };
+  const orderActions = [picks.length > 1 ? h('span', { class: 'picked-count small weak' }, t('{count} picked', { count: picks.length })) : null, groupButton];
+  if (finding && !order.length) order.push(h('div', { class: 'row image-empty' }, h('span', { class: 'row-name' }, t('No slot matches'))));
+  const list = h('div', { class: 'order-list' }, ...order);
+  return { orderList: n > FIND_FROM ? [orderFind(app), list] : list, orderActions };
 }
 
 /**
@@ -803,6 +827,7 @@ function pickSlot(app, i, e) {
     return;
   }
   orderPicks.clear();
+  pickedGroup = null;
   app.select({ slot: i });
 }
 
@@ -814,9 +839,208 @@ export function pickedSlots(app) {
   return s === null ? [] : [s];
 }
 
-/** Forgets the Draw order picks (after grouping). */
-export function clearPickedSlots() {
+/** The Draw order list gets a find box once it is this long. */
+const FIND_FROM = 20;
+
+/** Groups the picked slots (or the selected one) and opens the new group's name box. Ctrl+G. */
+export function groupPicked(app, slots = pickedSlots(app)) {
+  const group = edit.groupSlots(app, slots);
   orderPicks.clear();
+  if (group) {
+    remember(group.name);
+    nameGroup(app, group.name);
+  }
+  return group;
+}
+
+/** Opens the name box on a group's folder row (when the Draw order list shows it). */
+export function nameGroup(app, name) {
+  if (collapsed.has('draworder')) return;
+  editingGroup = name;
+  pickedGroup = name;
+  orderQuery = '';
+  // Its parent folders open, so the row is there.
+  const doc = app.doc;
+  for (let g = doc.slotGroups.find((x) => x.name === name), k = 0; g?.parent && k < 64; k++) {
+    collapsed.delete(`group:${g.parent}`);
+    g = doc.slotGroups.find((x) => x.name === g.parent);
+  }
+  app.changed();
+}
+
+/** The name box of a group's row: Enter or leaving it renames, Escape keeps the name. */
+function groupNameBox(app, g) {
+  let done = false;
+  const finish = (apply) => {
+    if (done) return;
+    done = true;
+    editingGroup = null;
+    const was = g.name;
+    const name = input.value.trim();
+    // Out of the page first: the tree is not redrawn while a box in it has the keyboard.
+    input.remove();
+    if (apply && name && name !== was) {
+      if (renameGroup(app.doc, g, name)) {
+        if (collapsed.delete(`group:${was}`)) collapsed.add(`group:${name}`);
+        if (pickedGroup === was) pickedGroup = name;
+        const k = recentGroups.indexOf(was);
+        if (k >= 0) recentGroups[k] = name;
+        groupsEdited(app);
+        return;
+      }
+      app.setStatus(statusMessage('That name is already used'));
+    }
+    app.changed();
+  };
+  const input = h('input', {
+    class: 'row-rename',
+    value: g.name,
+    spellcheck: false,
+    'aria-label': t('Group name'),
+    onkeydown: (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    },
+    onblur: () => finish(true),
+    onclick: (e) => e.stopPropagation(),
+    onpointerdown: (e) => e.stopPropagation(),
+    ondblclick: (e) => e.stopPropagation(),
+  });
+  queueMicrotask(() => {
+    input.focus();
+    input.select();
+  });
+  return input;
+}
+
+/** A group change done: redraw and one undo step. */
+function groupsEdited(app) {
+  app.changed();
+  app.commitHistory?.();
+}
+
+/** Removes a group's folder; its slots stay where they are. */
+function ungroupFolder(app, g) {
+  deleteGroup(app.doc, g);
+  if (pickedGroup === g.name) pickedGroup = null;
+  app.setStatus(statusMessage('Ungrouped {name}', { name: g.name }));
+  groupsEdited(app);
+}
+
+/** Keeps the last few groups slots were put in, for the menu. */
+function remember(name) {
+  const k = recentGroups.indexOf(name);
+  if (k >= 0) recentGroups.splice(k, 1);
+  recentGroups.unshift(name);
+  recentGroups.length = Math.min(recentGroups.length, 4);
+}
+
+/**
+ * Puts slots (indices) in the group `name`, making it when there is none: they move to the front
+ * of the group in the draw order, keeping their order. One undo step.
+ */
+function moveSlotsToGroup(app, slots, name) {
+  const doc = app.doc;
+  const keep = slots.map((i) => doc.slots[i].name);
+  let group = doc.slotGroups.find((g) => g.name === name);
+  if (!group) group = createGroup(doc, slots, name);
+  else for (const s of keep) addToGroup(doc, doc.slotIndex(s), group);
+  remember(group.name);
+  orderPicks.clear();
+  const sel = selSlot(app.sel);
+  if (sel !== null) app.select({ slot: doc.slotIndex(keep.includes(doc.slots[sel]?.name) ? doc.slots[sel].name : keep[0]) });
+  app.setStatus(statusMessage('Moved {count} slot(s) into {name}', { count: keep.length, name: group.name }));
+  groupsEdited(app);
+}
+
+/** The group items of a slot's menu: for it, or for all the picked slots when it is one of them. */
+function groupItems(app, slot) {
+  const doc = app.doc;
+  const picks = pickedSlots(app);
+  const slots = picks.includes(slot) ? picks : [slot];
+  const many = slots.length > 1;
+  const inGroups = slots.filter((i) => groupOf(doc, i));
+  const own = groupOf(doc, slot)?.name;
+  const recent = recentGroups.filter((name) => name !== own && doc.slotGroups.some((g) => g.name === name)).slice(0, 3);
+  const names = doc.slotGroups.map((g) => g.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  return [
+    { label: many ? t('New group with {count} slots', { count: slots.length }) : t('New group with this slot'), shortcut: 'Ctrl+G', action: () => groupPicked(app, slots) },
+    names.length ? { label: t('Move to group…'), title: t('Puts it in a group, at the front of the group in the draw order'), action: async () => {
+      const name = await askText({ title: many ? t('Move {count} slots to a group', { count: slots.length }) : t('Move to group'), value: '', okLabel: 'Move', suggestions: names });
+      if (name?.trim()) moveSlotsToGroup(app, slots, name.trim());
+    } } : null,
+    ...recent.map((name) => ({ label: t('Move to “{name}”', { name }), action: () => moveSlotsToGroup(app, slots, name) })),
+    inGroups.length ? { label: t('Remove from group'), title: t('Takes it out of its folder. It stays where it is in the draw order'), action: () => {
+      ungroupSlots(doc, inGroups);
+      groupsEdited(app);
+    } } : null,
+  ];
+}
+
+/** The Draw order find box (long lists only). Finding shows the matches without dragging. */
+function orderFind(app) {
+  const redraw = () => (treeRoot && render(app, treeRoot), treeRoot?.querySelector('.order-search'));
+  return h('div', { class: 'image-filter' }, h('input', {
+    type: 'search',
+    class: 'tree-search order-search',
+    value: orderQuery,
+    placeholder: t('Find a slot'),
+    'aria-label': t('Find a slot'),
+    spellcheck: false,
+    oninput: (e) => {
+      orderQuery = e.target.value;
+      const caret = e.target.selectionStart;
+      const box = redraw();
+      box?.focus();
+      box?.setSelectionRange(caret, caret);
+    },
+    onkeydown: (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape' && orderQuery) {
+        orderQuery = '';
+        redraw()?.focus();
+      }
+    },
+  }));
+}
+
+/** The tree's keys while the Draw order list has them. Returns true when the key was handled. */
+function orderKeys(app, el, e) {
+  if (!orderActive || editingGroup !== null || e.target.closest?.('input, textarea')) return false;
+  const doc = app.doc;
+  const ctrl = e.ctrlKey || e.metaKey;
+  const group = pickedGroup === null ? null : doc.slotGroups.find((g) => g.name === pickedGroup);
+  const handled = () => {
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  };
+  if (group && e.key === 'F2') {
+    nameGroup(app, group.name);
+    return handled();
+  }
+  if (group && (e.key === 'Delete' || e.key === 'Backspace') && !ctrl) {
+    ungroupFolder(app, group);
+    return handled();
+  }
+  if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'a') {
+    const shown = [...el.querySelectorAll('.order-list .order-row[data-slot]')].map((r) => +r.dataset.slot);
+    if (!shown.length) return false;
+    orderPicks.clear();
+    for (const i of shown) orderPicks.add(doc.slots[i].name);
+    pickedGroup = null;
+    if (!shown.includes(selSlot(app.sel))) app.select({ slot: shown[0] });
+    else app.changed();
+    return handled();
+  }
+  if (e.key === 'Escape' && (orderPicks.size || pickedGroup !== null)) {
+    orderPicks.clear();
+    pickedGroup = null;
+    app.changed();
+    return handled();
+  }
+  return false;
 }
 
 // ---- skins, constraints and events ----------------------------------------------------------------

@@ -92,6 +92,7 @@ and used by every import from then on:
 | Clipped layers | Painted into the layer below, or as parts with a clipping mask (see above). |
 | Hidden layers | On: hidden PSD layers come in as hidden parts you can show later. Off: they are left out. |
 | Groups as folders | Each PSD group becomes a folder in **Draw order**. |
+| Image folders from groups | The images of each PSD group go into a folder in the **Images** list, nested like the groups. |
 | Detect pixel art | When the art is pixel art, the pixel grid is turned on and textures stay sharp (see [Pixel grid](#pixel-grid)). |
 
 ![The Import options dialog](images/import-options.jpg "File ▸ Import ▸ Import options…")
@@ -127,12 +128,36 @@ pixels:
   and the status bar names them.
 - The reimport is one undo step.
 
+## Organizing images
+
+The tree's **Images** section lists every picture in the project. Sort them into folders:
+
+- Click the folder button in the header or press **Ctrl+G** to make a folder. Picked images go into
+  it, and its name box opens so you can type a name. Right-click a folder for **New folder inside**.
+- Ctrl+click and Shift+click pick several images. Ctrl+A picks every image shown, Esc clears the picks.
+- Drag images onto a folder, or a folder into another one. Drop on the **Images** title to take them
+  out to the top. A folded folder opens if you hold the drag over it.
+- Right-click an image for **Move to folder…**, the folders you used last, and **Take out of the
+  folder**. Click a folder and press <kbd>F2</kbd> to rename it.
+- Folders start folded. With more than 20 images a find box and an **Unused** switch appear, which
+  show only the matching or unused images.
+- Double-click an image to select the part that shows it.
+
+With **Image folders from groups** on (in the PSD import options, on by default) the images of each
+PSD group go into a folder, nested like the groups. Folders are saved in the work file only:
+exports are the same with or without them.
+
 ## Removing unused images
 
 Deleting a part also removes its images when nothing else uses them, so a reimported PSD gets its
 layer names back instead of numbered copies (`Hair_Side2`). Images left over in older projects can be
 removed with the **Remove unused images** button in the header of the tree's **Images** section.
 Images used by an attachment, a particle emitter or a stage are kept.
+
+To delete images yourself, pick them and press <kbd>Del</kbd>. Images still used by parts are never
+deleted: when some of the picked ones are in use, Rigby2D lists them and asks before deleting the
+rest. Deleting a folder asks first and keeps the images that are in use. **Remove folder** keeps
+everything and moves its contents up one level.
 
 ## Importing an Aseprite file
 
