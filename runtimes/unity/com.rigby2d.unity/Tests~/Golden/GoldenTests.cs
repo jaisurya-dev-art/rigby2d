@@ -157,6 +157,35 @@ static class GoldenTests
         return (worst, 0, at);
     }
 
+    static void CheckWorldOverrides(List<string> failures)
+    {
+        var sk = new SkeletonData();
+        sk.Bones.Add(new BoneData { Name = "root" });
+        sk.Bones.Add(new BoneData { Name = "child", Parent = 0 });
+        sk.Bones.Add(new BoneData { Name = "sibling", Parent = 0 });
+        sk.Bones.Add(new BoneData { Name = "tip", Parent = 1 });
+        var pose = new SkeletonPose(sk);
+        pose.Local[3].X = 1;
+        pose.UpdateWorld();
+
+        // The parent is requested last. Resolve it first and use the final child override.
+        var want = new List<KeyValuePair<int, Affine>>();
+        void Move(int bone, double x) =>
+            want.Add(new KeyValuePair<int, Affine>(bone, new Affine(1, 0, 0, 1, x, 0)));
+        Move(1, 3);
+        Move(1, 8);
+        Move(0, 2);
+        pose.SetWorlds(want);
+        if (pose.Applied[1].X != 6 || pose.World[2].Tx != 2 || pose.World[3].Tx != 9)
+            failures.Add("pose: unordered or repeated world overrides changed the result");
+
+        want.Clear();
+        Move(0, 4);
+        pose.SetWorlds(want);
+        if (pose.World[1].Tx != 10 || pose.World[2].Tx != 4 || pose.World[3].Tx != 11)
+            failures.Add("pose: stale world override survived a new request");
+    }
+
     static void CheckMovingMask(List<string> failures)
     {
         // The mask has its own bone. Keep drawing the same 12x12 region as the mask moves.
@@ -593,6 +622,7 @@ static class GoldenTests
         CheckRandomClipping(failures);
         int machines = 0;
         CheckMovingMask(failures);
+        CheckWorldOverrides(failures);
         foreach (var file in files)
         {
             var golden = Json.Parse(File.ReadAllText(file));
