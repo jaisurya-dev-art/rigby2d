@@ -263,10 +263,20 @@ export function installDock({ appEl, onPopOut = null, onChange = null }) {
     if (x < c.left || x > c.right || y < c.top || y > c.bottom) return null;
     const w = Math.min(EDGE * 3, c.width / 3);
     const hgt = Math.min(EDGE * 3, c.height / 3);
-    if (x - c.left < EDGE) return { target: { region: 'left', where: 'new' }, rect: { left: c.left, top: c.top, width: w, height: c.height } };
-    if (c.right - x < EDGE) return { target: { region: 'right', where: 'new' }, rect: { left: c.right - w, top: c.top, width: w, height: c.height } };
-    if (c.bottom - y < EDGE) return { target: { region: 'bottom', where: 'new' }, rect: { left: c.left, top: c.bottom - hgt, width: c.width, height: hgt } };
+    if (x - c.left < EDGE) return edgeDrop('left', { left: c.left, top: c.top, width: w, height: c.height });
+    if (c.right - x < EDGE) return edgeDrop('right', { left: c.right - w, top: c.top, width: w, height: c.height });
+    if (c.bottom - y < EDGE) return edgeDrop('bottom', { left: c.left, top: c.bottom - hgt, width: c.width, height: hgt });
     return null;
+  }
+
+  /** A drop at the viewport's edge. An empty region opens beside the viewport (`strip`); a region
+   *  that has groups takes the panel as its last group, so the highlight shows that spot instead. */
+  function edgeDrop(region, strip) {
+    const target = { region, where: 'new' };
+    const groups = [...document.querySelectorAll(`.dock-group[data-region="${region}"]`)];
+    const last = groups.sort((a, b) => Number(a.dataset.group) - Number(b.dataset.group)).pop();
+    if (!last) return { target, rect: strip };
+    return { target, rect: half(last.getBoundingClientRect(), region === 'bottom', 1) };
   }
 
   const half = (r, across, which) =>
