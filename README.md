@@ -123,9 +123,10 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
 - **Coming from other tools**: opens Spine exports (with a migration checker), DragonBones projects and
   Aseprite files (tags become animations). See [Coming from Spine](https://rigby2d.com/docs/migrating-from-spine.html)
   and [Coming from DragonBones](https://rigby2d.com/docs/migrating-from-dragonbones.html).
-- **Automation**: Python scripting, the `rigby` command line (convert, validate, export, AutoRig and GPU
-  renders from scripts and CI, see [Command line](https://rigby2d.com/docs/cli.html)), and a built-in
-  **MCP server** so AI assistants such as Claude can inspect, rig and animate your projects.
+- **Automation**: Python scripting and the `rigby` command line (convert, validate, export, AutoRig and
+  GPU renders from scripts and CI, see [Command line](https://rigby2d.com/docs/cli.html)). An optional,
+  separate **MCP server** opens the same project files to an AI assistant you choose, if you want one
+  (see [below](#is-rigby2d-an-ai-tool)).
 - **Lossless skeleton JSON (3.8, 4.2, 4.3) and binary `.skel`** with texture atlases, played by nine
   runtimes: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator and Python
   (Ren'Py)**, all checked frame by frame against the editor. *Help ▸ Get runtimes* installs them.
@@ -136,6 +137,27 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
   [Demos page](https://rigby2d.com/demos/) with their game-ready exports (demo content © Rigby2D,
   under its own [demo license](branding/DEMO-LICENSE.md)).
 
+## Is Rigby2D an AI tool?
+
+No. Rigby2D is an animation editor for artists: you draw the art, you rig it and you animate it.
+There is no generative AI in it. Nothing in Rigby2D makes images, characters or animation from a
+prompt, and every feature works without an AI model or an AI service.
+
+- **The MCP server is optional and separate.** [MCP](https://modelcontextprotocol.io) (Model Context
+  Protocol) is an open standard for connecting apps to assistants, much like a scripting API. Rigby2D's
+  MCP server is not part of the editor: it is a separate download that only runs if you install it in
+  an assistant yourself, and it can only read and edit project files in the folders you allow. It
+  works like the `rigby` command line and Python scripting, for people who want to automate repetitive
+  work. You never need it to use Rigby2D.
+- **Two optional features use small recognition models on your computer, not generative ones:**
+  - *Lip-sync transcription* uses Whisper to turn the speech in your recording into words and their
+    timing, like subtitles. It is downloaded only when you press *Transcribe*, and your audio never
+    leaves your computer. You can always type the line yourself instead.
+  - *Motion from video* uses MediaPipe Pose to follow a person you filmed, like motion capture. It
+    runs on your computer, and the result is ordinary keys you edit by hand.
+- **Your work stays yours.** Nothing is uploaded, there is no account, and no project is used to train
+  anything. See [Privacy](https://rigby2d.com/docs/privacy.html).
+
 ## Getting started
 
 - **In your browser:** [open the editor](https://rigby2d.com/editor/), nothing to install.
@@ -145,7 +167,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
   (Apple silicon and Intel). **Linux:** [download the AppImage](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage)
   or the `.deb` from [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases). See
   [Installation](https://rigby2d.com/docs/installation.html) for the first start.
-- **AI assistants:** install [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)
+- **AI assistants (optional):** install [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)
   in Claude Desktop, or see the [MCP guide](https://rigby2d.com/docs/mcp.html).
 - **From source** (Node.js 20+ and the [Tauri prerequisites](https://tauri.app/start/prerequisites/)):
 
