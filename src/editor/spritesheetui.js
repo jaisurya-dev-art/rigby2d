@@ -175,7 +175,9 @@ export function openSpriteSheetDialog(app) {
         ? t('Frames of {size}: one sheet of at most {max}.', { size: px(e.frameWidth, e.frameHeight), max: px(e.width, e.height) })
         : t('Frames of {size}: up to {count} sheets of at most {max}, fewer after trimming.', { size: px(e.frameWidth, e.frameHeight), count: e.sheets, max: px(e.width, e.height) });
     const fit = e.sheets > 1 && e.fitsOne && e.fitsOne !== choice.scale ? e.fitsOne : null;
-    const line = hint(text, { tone: e.sheets > 1 ? 'warning' : 'muted', docs: e.sheets > 1 ? 'export#sprite-sheets' : null });
+    // A grid: what to type into an engine that slices sheets by rows and columns.
+    const gridText = e.grid ? ` ${t('Grid of {columns} × {rows} cells, each {size}.', { columns: e.grid.columns, rows: e.grid.rows, size: px(e.grid.cell[0], e.grid.cell[1]) })}` : '';
+    const line = hint(text + gridText, { tone: e.sheets > 1 ? 'warning' : 'muted', docs: e.sheets > 1 ? 'export#sprite-sheets' : null });
     if (fit) line.append(button(t('Use {scale} for one sheet', { scale: SCALES.find(([v]) => v === fit)[1] }), { kind: 'ghost', size: 'sm', onclick: () => set('scale')(fit) }));
     return line;
   }

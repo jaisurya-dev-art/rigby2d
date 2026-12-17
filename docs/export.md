@@ -124,6 +124,10 @@ For engines and tools that play frames instead of bones (or to hand an animation
 - **Sheets** are packed tight or laid out in a grid, with padding, trimmed to each frame's visible
   pixels (the JSON keeps where each frame sits on the full canvas), and identical frames are stored
   once. **Power-of-two sheet sizes** round each sheet up for engines and GPUs that need them.
+- **Grid** sheets are made to be sliced by rows and columns, as in Godot's sprite frames editor or
+  Unity's grid slicing: every frame gets its own cell, in order, all the same size, and the sheet
+  is exactly that many cells (never rounded to a power of two). Trimming cuts every frame to one
+  shared box, so the character stays put. The dialog shows the columns, rows and cell size to enter.
 - **Max sheet size** is the largest side of each sheet: 2048 loads on every phone, 4096 on most
   devices, 16384 on desktop GPUs. Frames that don't fit go on more sheets: `name-0.png` +
   `name-0.json`, `name-1.png` + `name-1.json` … (each JSON names the others in

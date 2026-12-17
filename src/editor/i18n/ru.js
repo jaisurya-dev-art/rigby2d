@@ -469,6 +469,7 @@ export default {
   "Frame {done} of {total}": "Кадр {done} из {total}",
   "Frame {n} of {count}": "Кадр {n} из {count}",
   "Frames": "Кадры",
+  "Grid of {columns} × {rows} cells, each {size}.": "Сетка {columns} × {rows} ячеек, каждая {size}.",
   "Frames of {size}: one sheet of at most {max}.": "Кадры размером {size} на одном листе размером до {max}.",
   "Frames of {size}: up to {count} sheets of at most {max}, fewer after trimming. Phaser loads them with load.multiatlas, PixiJS through the first sheet's JSON.": "Кадры размером {size}. Листов: до {count}, размер каждого — до {max}. После обрезки листов может быть меньше. Phaser загружает их через load.multiatlas, а PixiJS — через JSON первого листа.",
   "Framing": "Кадрирование",

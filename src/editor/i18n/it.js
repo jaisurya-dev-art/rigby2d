@@ -460,6 +460,7 @@ export default {
   "Frame {done} of {total}": "Fotogramma {done} di {total}",
   "Frame {n} of {count}": "Fotogramma {n} di {count}",
   "Frames": "Fotogrammi",
+  "Grid of {columns} × {rows} cells, each {size}.": "Griglia di {columns} × {rows} celle, ciascuna da {size}.",
   "Frames of {size}: one sheet of at most {max}.": "Fotogrammi da {size}: un foglio da massimo {max}.",
   "Frames of {size}: up to {count} sheets of at most {max}, fewer after trimming. Phaser loads them with load.multiatlas, PixiJS through the first sheet's JSON.": "Fotogrammi da {size}: fino a {count} fogli da massimo {max}, meno dopo il ritaglio. Phaser li carica con load.multiatlas, PixiJS tramite il JSON del primo foglio.",
   "Framing": "Inquadratura",

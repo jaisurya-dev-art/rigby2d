@@ -124,8 +124,9 @@ export function hashBytes(bytes) {
  */
 export function packRects(sizes, { layout = 'packed', padding = 2, maxWidth = 4096, maxHeight = Infinity, pot = false } = {}) {
   const result = packShelves(sizes, { layout, padding, maxWidth, maxHeight });
-  // Power-of-two sheets (some engines and older GPUs need them): each side rounds up.
-  if (pot) for (const p of result.pages) [p.width, p.height] = [nextPow2(p.width), nextPow2(p.height)];
+  // Power-of-two sheets (some engines and older GPUs need them): each side rounds up. Not a grid: it
+  // stays an exact number of cells, so engines that slice by rows and columns cut it evenly.
+  if (pot && layout !== 'grid') for (const p of result.pages) [p.width, p.height] = [nextPow2(p.width), nextPow2(p.height)];
   result.width = result.pages[0].width;
   result.height = result.pages[0].height;
   return result;
@@ -138,19 +139,23 @@ function packShelves(sizes, { layout, padding, maxWidth, maxHeight }) {
   if (!sizes.length) return { width: 1, height: 1, places, pages: [{ width: 1, height: 1 }] };
   const widest = Math.max(...sizes.map((s) => s.w));
   if (layout === 'grid') {
+    // Equal cells with the padding inside them (half on each side), so a sheet is exactly
+    // columns × cell wide and rows × cell tall: slicing it by rows and columns cuts every frame
+    // in the same place.
     const cw = widest + padding;
     const ch = Math.max(...sizes.map((s) => s.h)) + padding;
-    const columns = Math.max(1, Math.min(sizes.length, Math.ceil(Math.sqrt((sizes.length * ch) / cw)), Math.floor((maxWidth - padding) / cw) || 1));
+    const inset = [Math.floor(padding / 2), Math.floor(padding / 2)];
+    const columns = Math.max(1, Math.min(sizes.length, Math.ceil(Math.sqrt((sizes.length * ch) / cw)), Math.floor(maxWidth / cw) || 1));
     // Rows per sheet: as many as fit under maxHeight (always at least one).
     const allRows = Math.ceil(sizes.length / columns);
-    const rows = Number.isFinite(maxHeight) ? Math.max(1, Math.min(allRows, Math.floor((maxHeight - padding) / ch) || 1)) : allRows;
+    const rows = Number.isFinite(maxHeight) ? Math.max(1, Math.min(allRows, Math.floor(maxHeight / ch) || 1)) : allRows;
     const perPage = rows * columns;
     sizes.forEach((_, i) => {
       const k = i % perPage;
-      places[i] = { x: padding + (k % columns) * cw, y: padding + Math.floor(k / columns) * ch, page: Math.floor(i / perPage) };
+      places[i] = { x: inset[0] + (k % columns) * cw, y: inset[1] + Math.floor(k / columns) * ch, page: Math.floor(i / perPage) };
     });
     const count = Math.ceil(sizes.length / perPage);
-    const pages = Array.from({ length: count }, (_, p) => ({ width: padding + columns * cw, height: padding + Math.ceil(Math.min(perPage, sizes.length - p * perPage) / columns) * ch }));
+    const pages = Array.from({ length: count }, (_, p) => ({ width: columns * cw, height: Math.ceil(Math.min(perPage, sizes.length - p * perPage) / columns) * ch, columns, rows: Math.ceil(Math.min(perPage, sizes.length - p * perPage) / columns), cell: [cw, ch] }));
     return { width: pages[0].width, height: pages[0].height, places, pages };
   }
   const area = sizes.reduce((n, s) => n + (s.w + padding) * (s.h + padding), 0);
@@ -280,6 +285,7 @@ export function estimateSheet(doc, names, options = {}, sizes = []) {
       frameWidth: r.width,
       frameHeight: r.height,
       sheets: packed.pages.length,
+      grid: o.layout === 'grid' ? { columns: packed.pages[0].columns, rows: packed.pages[0].rows, cell: packed.pages[0].cell } : null,
       width: Math.max(...packed.pages.map((p) => p.width)),
       height: Math.max(...packed.pages.map((p) => p.height)),
       tooBig: r.width > MAX_SHEET_SIDE || r.height > MAX_SHEET_SIDE || r.width * r.height > MAX_SHEET_AREA,
@@ -300,6 +306,14 @@ function hasPixels(rgba) {
   return false;
 }
 
+/** The box around every rectangle given, or null when there are none. */
+function unionRect(rects) {
+  if (!rects.length) return null;
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
+}
+
 /**
  * A sprite sheet of rendered frames (from renderFrames): trimmed and deduplicated as asked, packed.
  * Returns { width, height, rgba, sprites: [{ name, animation, index, frame: {x,y,w,h},
@@ -310,11 +324,16 @@ export function packSheet(rendered, options = {}) {
   const { width: W, height: H } = rendered;
   const unique = [];
   const byHash = new Map();
+  // A grid is sliced by position: every frame keeps its own cell, in order (no dedupe), and trimming
+  // cuts every frame to the same box (all frames' art together), so the character never shifts.
+  const grid = o.layout === 'grid';
+  const dedupe = o.dedupe && !grid;
+  const shared = grid && o.trim ? unionRect(rendered.frames.map((f) => opaqueRect(f.rgba, W, H)).filter(Boolean)) : null;
   const sprites = rendered.frames.map((f) => {
-    const r = (o.trim ? opaqueRect(f.rgba, W, H) : null) ?? (o.trim ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0, y: 0, w: W, h: H });
+    const r = shared ?? (o.trim && !grid ? opaqueRect(f.rgba, W, H) : null) ?? (o.trim && !grid ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0, y: 0, w: W, h: H });
     const pixels = r.w === W && r.h === H ? f.rgba : crop(f.rgba, W, r);
     let u = -1;
-    if (o.dedupe) {
+    if (dedupe) {
       const key = `${r.x},${r.y},${r.w},${r.h},${hashBytes(pixels)}`;
       const same = byHash.get(key);
       if (same !== undefined && equalBytes(unique[same].pixels, pixels)) u = same;

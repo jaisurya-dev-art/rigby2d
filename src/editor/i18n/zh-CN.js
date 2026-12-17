@@ -469,6 +469,7 @@ export default {
   "Frame {done} of {total}": "第 {done} 帧，共 {total} 帧",
   "Frame {n} of {count}": "第 {n} 帧，共 {count} 帧",
   "Frames": "帧数",
+  "Grid of {columns} × {rows} cells, each {size}.": "网格 {columns} × {rows} 格，每格 {size}。",
   "Frames of {size}: one sheet of at most {max}.": "帧尺寸 {size}：一张最大 {max} 的图集。",
   "Frames of {size}: up to {count} sheets of at most {max}, fewer after trimming. Phaser loads them with load.multiatlas, PixiJS through the first sheet's JSON.": "帧尺寸 {size}：最多 {count} 张最大 {max} 的图集，裁剪后会更少。Phaser 用 load.multiatlas 加载，PixiJS 通过第一张图集的 JSON 加载。",
   "Framing": "取景",

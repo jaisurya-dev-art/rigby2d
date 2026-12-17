@@ -162,3 +162,32 @@ test('frames the GPU draws empty are drawn again on the CPU', async () => {
   assert.ok(disposed, 'the GPU renderer is released');
   assert.ok(r.frames.some((f) => f.rgba.some((v, i) => i % 4 === 3 && v > 0)), 'the CPU drew the frames');
 });
+
+test('a grid sheet is an exact number of equal cells, so slicing by rows and columns is even', async () => {
+  const { packSheet, packRects } = await import('../src/editor/spritesheet.js');
+  // Frames whose art moves around: trimming must keep one box for all, or the character jumps.
+  const W = 50;
+  const H = 80;
+  const frames = Array.from({ length: 24 }, (_, i) => {
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    for (let y = 10; y < 70; y++) for (let x = 5 + (i % 4); x < 40 + (i % 4); x++) rgba[(y * W + x) * 4 + 3] = 255;
+    return { name: `idle_${i}`, animation: 'idle', index: i, rgba };
+  });
+  for (const padding of [0, 2, 3]) {
+    const sheet = packSheet({ width: W, height: H, origin: [0, 0], frames }, { layout: 'grid', trim: true, dedupe: true, pot: true, padding, maxWidth: 4096 });
+    assert.equal(sheet.sprites.length, 24);
+    const { w, h } = sheet.sprites[0].frame;
+    const cw = w + padding;
+    const ch = h + padding;
+    assert.equal(sheet.width % cw, 0, `width is whole cells (padding ${padding})`);
+    assert.equal(sheet.height % ch, 0, `height is whole cells (padding ${padding})`);
+    const columns = sheet.width / cw;
+    sheet.sprites.forEach((s, i) => {
+      assert.deepEqual([s.frame.w, s.frame.h], [w, h], 'every frame has the same size');
+      assert.deepEqual([s.frame.x, s.frame.y], [Math.floor(padding / 2) + (i % columns) * cw, Math.floor(padding / 2) + Math.floor(i / columns) * ch], 'frame i sits in cell i');
+      assert.deepEqual(s.source, sheet.sprites[0].source, 'one trim box for every frame');
+    });
+  }
+  const r = packRects(Array.from({ length: 24 }, () => ({ w: 140, h: 222 })), { layout: 'grid', padding: 0, pot: true });
+  assert.deepEqual([r.pages[0].columns, r.pages[0].rows, r.pages[0].cell], [7, 4, [140, 222]]);
+});
