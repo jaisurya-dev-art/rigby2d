@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <b>为艺术家而做。绝不使用生成式 AI。</b> <a href="#no-generative-ai">这意味着什么</a>
+</p>
+
+<p align="center">
   <a href="https://rigby2d.com/editor/"><img alt="Try it in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Try%20it-in%20your%20browser-b5d3e7?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://rigby2d.com/#download"><img alt="Download" src="https://img.shields.io/badge/%E2%AC%87%20Download-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-5ea2ff?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://discord.gg/VQZ875eq6s"><img alt="Join our Discord" src="https://img.shields.io/badge/Join-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0a0a0b" height="34"></a>
@@ -95,10 +99,33 @@
 - **作品安全有保障**：保存绝不留下写了一半的文件，类似 Blender `.blend1` 的 `.rigby1` 备份，自动保存和崩溃恢复。参见[保存与恢复](https://rigby2d.com/docs/recovery.html)。
 - **偏好设置与插件**：界面语言（英语、日语、中文、韩语、西班牙语、葡萄牙语）、界面缩放、可选 Reference 或 Blender 风格按键的快捷键，以及在沙盒中运行的 Python 插件库。参见[插件](https://rigby2d.com/docs/addons.html)。
 - **从其他工具迁移**：可打开 Spine 导出文件（附迁移检查器）、DragonBones 项目和 Aseprite 文件（标签会变成动画）。参见[从 Spine 迁移](https://rigby2d.com/docs/migrating-from-spine.html)和[从 DragonBones 迁移](https://rigby2d.com/docs/migrating-from-dragonbones.html)。
-- **自动化**：Python 脚本、`rigby` 命令行（在脚本和 CI 中转换、校验、导出、AutoRig 和 GPU 渲染，参见[命令行](https://rigby2d.com/docs/cli.html)），以及内置的 **MCP 服务器**，让 Claude 等 AI 助手检查、绑定和制作你的项目动画。
+- **自动化**：Python 脚本、`rigby` 命令行（在脚本和 CI 中转换、校验、导出、AutoRig 和 GPU 渲染，参见[命令行](https://rigby2d.com/docs/cli.html)）。另有可选、单独提供的 **MCP 服务器**，可让你自己选择的 AI 助手读写同样的项目文件（参见[没有生成式 AI](#no-generative-ai)）。
 - **无损的骨架 JSON（3.8、4.2、4.3）和二进制 `.skel`**，附纹理图集，可由九个运行时播放：**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator 和 Python（Ren'Py）**，全部逐帧与编辑器比对。*帮助 ▸ 获取运行时* 即可安装。
 - **精灵表**：面向逐帧播放的引擎，打包为 TexturePacker/Aseprite 风格的 JSON、Defold 图集或 PNG 帧，循环首尾相接。
 - **欢迎界面、教程和演示**：应用内课程、桌面版的签名自动更新，以及演示项目（**Mammoth**、**NILA**、**Rigbytron** 和两人同台的**场景**），也可在[演示页面](https://rigby2d.com/demos/)获取可直接用于游戏的导出（演示内容 © Rigby2D，适用其[演示许可](../branding/DEMO-LICENSE.md)）。
+
+<a id="no-generative-ai"></a>
+## 没有生成式 AI。Rigby2D 是艺术家的工具。
+
+**Rigby2D 不生成图像或动画，将来也永远不会。** 画图、绑定、制作动画，都由你亲手完成，就像 2D 动画一直以来的做法。Rigby2D 为你提供骨骼、网格、约束和时间轴，让你把这些做好。它不会替你去做。
+
+| Rigby2D 会不会 | |
+| --- | --- |
+| 根据提示词生成图像、角色或动画 | **不会，永远不会。** |
+| 包含或下载生成式 AI 模型 | **不会** |
+| 把你的美术或项目发送给 AI 服务 | **不会。** 不上传任何内容，也没有账号。 |
+| 用你的作品训练任何东西 | **不会** |
+| 任何功能需要 AI | **不需要。** 所有功能都能完全离线、手工完成。 |
+| 在 *Made with Rigby2D* 展示中接受 AI 生成的作品 | **不接受** |
+
+**关于 MCP。** [MCP](https://modelcontextprotocol.io)（Model Context Protocol，模型上下文协议）是一个把应用与其他软件连接起来的开放标准，类似脚本 API，如今在创作工具中已很常见。Rigby2D 的 MCP 服务器**不是编辑器的一部分**。它是单独、可选的下载，本身不包含任何 AI，除非你自己安装，否则什么都不做。它只能读写你允许的文件夹中的项目文件，和 `rigby` 命令行以及 Python 脚本已经能做的事情相同。它是为想要自动化重复工作的人准备的。大多数艺术家永远不会用到它，Rigby2D 的任何功能也都不依赖它。
+
+**两个可选的辅助功能会在你的电脑上使用小型识别模型。** 它们只读取你提供的内容，不创造任何东西：
+
+- *口型同步转写*（Whisper）把你自己录音中的语音转成文字和时间，就像字幕一样。只有在你点击*转写*时才会下载，音频绝不会离开你的电脑，你也随时可以自己输入台词。
+- *视频动作捕捉*（MediaPipe Pose）跟踪你拍摄的人物动作，就像动作捕捉一样。结果是可以手动编辑的普通关键帧。
+
+应用从网络读取的所有内容见[隐私](https://rigby2d.com/docs/privacy.html)。
 
 ## 开始使用
 
@@ -106,7 +133,7 @@
 - **Windows：**[下载便携版](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe)，或从 [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases) 下载安装程序。
 - **macOS：**[下载 .dmg](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg)（Apple 芯片和 Intel）。首次打开时右键 ▸ 打开（见[安装说明](https://rigby2d.com/docs/installation.html)）。
 - **Linux：**[下载 AppImage](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage)，或从 [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases) 下载 `.deb`。
-- **AI 助手：**在 Claude Desktop 中安装 [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)，或参阅 [MCP 指南](https://rigby2d.com/docs/mcp.html)。
+- **AI 助手（可选）：**在 Claude Desktop 中安装 [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)，或参阅 [MCP 指南](https://rigby2d.com/docs/mcp.html)。
 - **从源码构建**（Node.js 20+ 和 [Tauri 前置条件](https://tauri.app/start/prerequisites/)）：
 
 ```bash

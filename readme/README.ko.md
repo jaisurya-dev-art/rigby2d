@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <b>아티스트를 위해 만들었습니다. 생성형 AI는 절대 쓰지 않습니다.</b> <a href="#no-generative-ai">무슨 뜻인가요</a>
+</p>
+
+<p align="center">
   <a href="https://rigby2d.com/editor/"><img alt="Try it in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Try%20it-in%20your%20browser-b5d3e7?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://rigby2d.com/#download"><img alt="Download" src="https://img.shields.io/badge/%E2%AC%87%20Download-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-5ea2ff?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://discord.gg/VQZ875eq6s"><img alt="Join our Discord" src="https://img.shields.io/badge/Join-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0a0a0b" height="34"></a>
@@ -95,10 +99,33 @@
 - **작업을 안전하게**: 반쯤 쓰인 파일을 남기지 않는 저장, Blender의 `.blend1` 같은 `.rigby1` 백업, 자동 저장, 충돌 복구. [저장과 복구](https://rigby2d.com/docs/recovery.html) 참고.
 - **환경설정과 애드온**: 언어(영어, 일본어, 중국어, 한국어, 스페인어, 포르투갈어), 인터페이스 배율, Reference 및 Blender 방식 키를 고를 수 있는 단축키, 샌드박스에서 실행되는 Python 애드온 갤러리. [애드온](https://rigby2d.com/docs/addons.html) 참고.
 - **다른 도구에서 옮겨오기**: Spine 내보내기 파일(마이그레이션 검사기 포함), DragonBones 프로젝트, Aseprite 파일(태그가 애니메이션이 됨)을 엽니다. [Spine에서 옮겨오기](https://rigby2d.com/docs/migrating-from-spine.html)와 [DragonBones에서 옮겨오기](https://rigby2d.com/docs/migrating-from-dragonbones.html) 참고.
-- **자동화**: Python 스크립팅, `rigby` 명령줄(스크립트와 CI에서 변환, 검증, 내보내기, AutoRig, GPU 렌더링. [명령줄](https://rigby2d.com/docs/cli.html) 참고), 그리고 Claude 같은 AI 어시스턴트가 프로젝트를 살펴보고 리깅하고 애니메이션할 수 있는 내장 **MCP 서버**.
+- **자동화**: Python 스크립팅, `rigby` 명령줄(스크립트와 CI에서 변환, 검증, 내보내기, AutoRig, GPU 렌더링. [명령줄](https://rigby2d.com/docs/cli.html) 참고). 선택 사항으로 따로 제공되는 **MCP 서버**를 쓰면 직접 고른 AI 어시스턴트에서 같은 프로젝트 파일을 다룰 수 있습니다([생성형 AI는 없습니다](#no-generative-ai) 참고).
 - **무손실 스켈레톤 JSON(3.8, 4.2, 4.3)과 바이너리 `.skel`**, 텍스처 아틀라스 지원. **JavaScript, Phaser, PixiJS, Rust, C++(Defold), Unity, Godot, Cocos Creator, Python(Ren'Py)** 아홉 가지 런타임에서 재생되며 모두 에디터와 프레임 단위로 대조됩니다. *도움말 ▸ 런타임 받기*로 설치합니다.
 - **스프라이트 시트**: 프레임을 재생하는 엔진용으로 TexturePacker/Aseprite 방식 JSON, Defold 아틀라스, PNG 프레임으로 패킹하며, 반복이 자연스럽게 이어집니다.
 - **시작 화면, 튜토리얼, 데모**: 앱 안의 강좌, 데스크톱의 서명된 자동 업데이트, 데모 프로젝트(**Mammoth**, **NILA**, **Rigbytron**, 둘이 함께 나오는 **장면**). [데모 페이지](https://rigby2d.com/demos/)에서 게임용 내보내기도 받을 수 있습니다(데모 콘텐츠 © Rigby2D, 별도의 [데모 라이선스](../branding/DEMO-LICENSE.md)).
+
+<a id="no-generative-ai"></a>
+## 생성형 AI는 없습니다. Rigby2D는 아티스트를 위한 도구입니다.
+
+**Rigby2D는 그림이나 애니메이션을 생성하지 않으며, 앞으로도 절대 그러지 않습니다.** 그림을 그리고, 리깅하고, 애니메이션하는 것은 당신의 손입니다. 2D 애니메이션이 늘 그렇게 만들어져 온 것처럼요. Rigby2D는 그 일을 잘 해낼 수 있도록 본, 메시, 제약, 타임라인을 제공합니다. 대신 해 주지는 않습니다.
+
+| Rigby2D가 | |
+| --- | --- |
+| 프롬프트로 이미지, 캐릭터, 애니메이션 생성 | **아니요. 절대로.** |
+| 생성형 AI 모델을 포함하거나 다운로드 | **아니요** |
+| 그림이나 프로젝트를 AI 서비스로 전송 | **아니요.** 아무것도 업로드하지 않고, 계정도 없습니다. |
+| 당신의 작업으로 무언가를 학습 | **아니요** |
+| 어떤 기능이든 AI가 필요 | **아니요.** 모든 기능이 완전히 오프라인에서, 손으로 동작합니다. |
+| *Made with Rigby2D* 쇼케이스에 AI 생성 그림 허용 | **아니요** |
+
+**MCP에 대해.** [MCP](https://modelcontextprotocol.io)(Model Context Protocol)는 앱을 다른 소프트웨어와 연결하는 개방형 표준으로, 스크립팅 API와 비슷하며 이제 여러 크리에이티브 도구에서 흔히 쓰입니다. Rigby2D의 MCP 서버는 **에디터의 일부가 아닙니다**. 따로 받는 선택 사항이며, AI를 포함하지 않고, 직접 설치하지 않으면 아무것도 하지 않습니다. 허용한 폴더 안의 프로젝트 파일만 읽고 쓸 수 있으며, 이미 `rigby` 명령줄과 Python 스크립팅으로 할 수 있는 일과 같습니다. 반복 작업을 자동화하려는 사람을 위한 것이며, 대부분의 아티스트는 쓸 일이 없고 Rigby2D의 어떤 기능도 이것에 의존하지 않습니다.
+
+**선택 사항인 보조 기능 두 가지가 당신의 컴퓨터에서 작은 인식 모델을 사용합니다.** 주어진 것을 읽을 뿐, 아무것도 만들어 내지 않습니다.
+
+- *립싱크 받아쓰기*(Whisper)는 당신이 녹음한 말소리를 자막처럼 단어와 타이밍으로 바꿉니다. *받아쓰기*를 누를 때만 다운로드되고, 오디오는 컴퓨터 밖으로 나가지 않으며, 대사를 직접 입력할 수도 있습니다.
+- *영상에서 모션*(MediaPipe Pose)은 당신이 촬영한 사람의 움직임을 모션 캡처처럼 따라갑니다. 결과는 손으로 편집하는 평범한 키입니다.
+
+앱이 네트워크에서 읽는 모든 것은 [개인정보](https://rigby2d.com/docs/privacy.html)에 있습니다.
 
 ## 시작하기
 
@@ -106,7 +133,7 @@
 - **Windows:** [포터블 버전 다운로드](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe) 또는 [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases)에서 설치 프로그램.
 - **macOS:** [.dmg 다운로드](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg)(Apple 실리콘과 Intel). 처음 열 때는 오른쪽 클릭 ▸ 열기([설치 안내](https://rigby2d.com/docs/installation.html)).
 - **Linux:** [AppImage 다운로드](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage) 또는 [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases)에서 `.deb`.
-- **AI 어시스턴트:** Claude Desktop에 [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb) 설치, 또는 [MCP 가이드](https://rigby2d.com/docs/mcp.html) 참고.
+- **AI 어시스턴트(선택):** Claude Desktop에 [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb) 설치, 또는 [MCP 가이드](https://rigby2d.com/docs/mcp.html) 참고.
 - **소스에서**(Node.js 20 이상과 [Tauri 사전 요구 사항](https://tauri.app/start/prerequisites/)):
 
 ```bash

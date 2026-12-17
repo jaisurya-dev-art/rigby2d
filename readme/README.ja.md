@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <b>アーティストのためのツール。生成 AI は今後も一切使いません。</b> <a href="#no-generative-ai">詳しく</a>
+</p>
+
+<p align="center">
   <a href="https://rigby2d.com/editor/"><img alt="Try it in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Try%20it-in%20your%20browser-b5d3e7?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://rigby2d.com/#download"><img alt="Download" src="https://img.shields.io/badge/%E2%AC%87%20Download-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-5ea2ff?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://discord.gg/VQZ875eq6s"><img alt="Join our Discord" src="https://img.shields.io/badge/Join-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0a0a0b" height="34"></a>
@@ -95,10 +99,33 @@
 - **作業を守る仕組み**：書きかけのファイルを残さない保存、Blender の `.blend1` のような `.rigby1` バックアップ、自動保存、クラッシュ復元。[保存と復元](https://rigby2d.com/docs/recovery.html)を参照。
 - **環境設定とアドオン**：言語（英語、日本語、中国語、韓国語、スペイン語、ポルトガル語）、インターフェースの拡大率、Reference と Blender 風キーを選べるショートカット、サンドボックスで動く Python アドオンのギャラリー。[アドオン](https://rigby2d.com/docs/addons.html)を参照。
 - **他のツールからの移行**：Spine の書き出しファイル（移行チェッカー付き）、DragonBones のプロジェクト、Aseprite ファイル（タグがアニメーションに）を開けます。[Spine からの移行](https://rigby2d.com/docs/migrating-from-spine.html)と[DragonBones からの移行](https://rigby2d.com/docs/migrating-from-dragonbones.html)を参照。
-- **自動化**：Python スクリプト、`rigby` コマンドライン（変換、検証、書き出し、AutoRig、GPU レンダリングをスクリプトや CI から。[コマンドライン](https://rigby2d.com/docs/cli.html)を参照）、そして Claude などの AI アシスタントがプロジェクトを調べ、リグし、アニメーションできる **MCP サーバー**を内蔵。
+- **自動化**：Python スクリプト、`rigby` コマンドライン（変換、検証、書き出し、AutoRig、GPU レンダリングをスクリプトや CI から。[コマンドライン](https://rigby2d.com/docs/cli.html)を参照）。任意で別配布の **MCP サーバー**を使えば、同じプロジェクトファイルを自分で選んだ AI アシスタントから扱えます（[生成 AI はありません](#no-generative-ai)を参照）。
 - **ロスレスなスケルトン JSON（3.8、4.2、4.3）とバイナリ `.skel`**、テクスチャアトラス。**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator、Python（Ren'Py）**の 9 つのランタイムで再生でき、すべてエディターとフレーム単位で照合済み。*ヘルプ ▸ ランタイムを入手* でインストールできます。
 - **スプライトシート**：フレームを再生するエンジン向けに、TexturePacker／Aseprite 形式の JSON、Defold アトラス、PNG フレームとしてパック。ループはつなぎ目なくつながります。
 - **ようこそ画面・チュートリアル・デモ**：アプリ内のレッスン、デスクトップ版の署名付き自動アップデート、デモプロジェクト（**Mammoth**、**NILA**、**Rigbytron**、2 人が登場する**シーン**）。[デモページ](https://rigby2d.com/demos/)ではゲーム用の書き出しデータも配布（デモコンテンツ © Rigby2D、[デモライセンス](../branding/DEMO-LICENSE.md)）。
+
+<a id="no-generative-ai"></a>
+## 生成 AI はありません。Rigby2D はアーティストのためのツールです。
+
+**Rigby2D は絵やアニメーションを生成しません。これからも決して生成しません。** 絵を描き、リグを組み、アニメーションを付けるのはあなた自身の手です。2D アニメーションがずっとそうして作られてきたように。Rigby2D はそのためのボーン、メッシュ、コンストレイント、タイムラインを用意します。あなたの代わりに作ることはしません。
+
+| Rigby2D は | |
+| --- | --- |
+| プロンプトから画像、キャラクター、アニメーションを生成する | **しません。今後も決して。** |
+| 生成 AI モデルを含む、またはダウンロードする | **しません** |
+| 絵やプロジェクトを AI サービスに送る | **送りません。** 何もアップロードされず、アカウントもありません。 |
+| あなたの作品を学習に使う | **使いません** |
+| どこかの機能に AI が必要 | **ありません。** すべての機能がオフラインで、手作業で使えます。 |
+| *Made with Rigby2D* ショーケースで AI 生成アートを受け付ける | **受け付けません** |
+
+**MCP について。** [MCP](https://modelcontextprotocol.io)（Model Context Protocol）は、アプリを他のソフトウェアとつなぐためのオープンな規格で、スクリプト API に近いものです。今では多くのクリエイティブツールが対応しています。Rigby2D の MCP サーバーは**エディターの一部ではありません**。別にダウンロードする任意のもので、AI は含まれておらず、自分でインストールしない限り何もしません。読み書きできるのは許可したフォルダー内のプロジェクトファイルだけで、`rigby` コマンドラインや Python スクリプトですでにできることと同じです。繰り返し作業を自動化したい人のためのもので、ほとんどのアーティストは触れることもなく、Rigby2D のどの機能もこれに依存していません。
+
+**任意の補助機能が 2 つ、小さな認識モデルをあなたのコンピューター上で使います。** 渡されたものを読み取るだけで、何も作り出しません。
+
+- *リップシンクの文字起こし*（Whisper）は、あなた自身の録音の話し声を、字幕のように単語とそのタイミングに変換します。*文字起こし*を押したときだけダウンロードされ、音声がコンピューターの外に出ることはありません。セリフを自分で入力することもいつでもできます。
+- *動画からモーション*（MediaPipe Pose）は、あなたが撮影した人の動きをモーションキャプチャのように追います。結果は手で編集できる普通のキーです。
+
+アプリがネットワークから読み込むものはすべて[プライバシー](https://rigby2d.com/docs/privacy.html)に載っています。
 
 ## はじめ方
 
@@ -106,7 +133,7 @@
 - **Windows：**[ポータブル版をダウンロード](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe)、または [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases) からインストーラー。
 - **macOS：**[.dmg をダウンロード](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg)（Apple シリコンと Intel）。初回は右クリック ▸ 開く（[インストール方法](https://rigby2d.com/docs/installation.html)）。
 - **Linux：**[AppImage をダウンロード](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage)、または [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases) から `.deb`。
-- **AI アシスタント：**[Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb) を Claude Desktop にインストール、または [MCP ガイド](https://rigby2d.com/docs/mcp.html) を参照。
+- **AI アシスタント（任意）：**[Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb) を Claude Desktop にインストール、または [MCP ガイド](https://rigby2d.com/docs/mcp.html) を参照。
 - **ソースから**（Node.js 20 以上と [Tauri の前提条件](https://tauri.app/start/prerequisites/)）：
 
 ```bash

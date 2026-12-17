@@ -16,6 +16,10 @@
 </p>
 
 <p align="center">
+  <b>Hecho para artistas. Sin IA generativa, nunca.</b> <a href="#no-generative-ai">Qué significa</a>
+</p>
+
+<p align="center">
   <a href="https://rigby2d.com/editor/"><img alt="Try it in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Try%20it-in%20your%20browser-b5d3e7?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://rigby2d.com/#download"><img alt="Download" src="https://img.shields.io/badge/%E2%AC%87%20Download-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-5ea2ff?style=for-the-badge&labelColor=0a0a0b" height="34"></a>
   <a href="https://discord.gg/VQZ875eq6s"><img alt="Join our Discord" src="https://img.shields.io/badge/Join-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0a0a0b" height="34"></a>
@@ -95,10 +99,33 @@
 - **Tu trabajo está a salvo**: guardados que nunca dejan un archivo a medias, copias `.rigby1` como el `.blend1` de Blender, autoguardado y recuperación tras fallos. Consulta [Guardado y recuperación](https://rigby2d.com/docs/recovery.html).
 - **Preferencias y complementos**: idioma (inglés, japonés, chino, coreano, español, portugués), escala de la interfaz, atajos con teclas Reference o al estilo de Blender, y una galería de complementos en Python que se ejecutan aislados. Consulta [Complementos](https://rigby2d.com/docs/addons.html).
 - **Desde otras herramientas**: abre exportaciones de Spine (con un comprobador de migración), proyectos de DragonBones y archivos de Aseprite (las etiquetas se convierten en animaciones). Consulta [Venir de Spine](https://rigby2d.com/docs/migrating-from-spine.html) y [Venir de DragonBones](https://rigby2d.com/docs/migrating-from-dragonbones.html).
-- **Automatización**: scripts en Python, la línea de comandos `rigby` (convertir, validar, exportar, AutoRig y renders en GPU desde scripts y CI; consulta [Línea de comandos](https://rigby2d.com/docs/cli.html)) y un **servidor MCP** integrado para que asistentes de IA como Claude inspeccionen, monten y animen tus proyectos.
+- **Automatización**: scripts en Python, la línea de comandos `rigby` (convertir, validar, exportar, AutoRig y renders en GPU desde scripts y CI; consulta [Línea de comandos](https://rigby2d.com/docs/cli.html)). Un **servidor MCP** opcional y aparte abre los mismos archivos de proyecto a un asistente de IA que tú elijas, si quieres uno (consulta [Sin IA generativa](#no-generative-ai)).
 - **JSON de esqueleto (3.8, 4.2, 4.3) y `.skel` binario sin pérdidas**, con atlas de texturas, reproducidos por nueve runtimes: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator y Python (Ren'Py)**, todos comprobados fotograma a fotograma contra el editor. *Ayuda ▸ Obtener runtimes* los instala.
 - **Hojas de sprites** para motores que reproducen fotogramas: empaquetadas con JSON al estilo de TexturePacker/Aseprite, un atlas de Defold o fotogramas PNG, con bucles que enlazan sin saltos.
 - **Pantalla de bienvenida, tutoriales y demos**: lecciones en la app, actualizaciones automáticas firmadas en el escritorio y proyectos de demostración (el **Mammoth**, **NILA**, **Rigbytron** y una **escena** con ambos), también en la [página de demos](https://rigby2d.com/demos/) con sus exportaciones para juegos (contenido de demostración © Rigby2D, bajo su propia [licencia de demos](../branding/DEMO-LICENSE.md)).
+
+<a id="no-generative-ai"></a>
+## Sin IA generativa. Rigby2D es una herramienta para artistas.
+
+**Rigby2D no genera arte ni animación, y nunca lo hará.** Tú dibujas el arte, lo montas y lo animas, a mano, como siempre se ha hecho la animación 2D. Rigby2D te da los huesos, las mallas, las restricciones y la línea de tiempo para hacerlo bien. No lo hace por ti.
+
+| Rigby2D | |
+| --- | --- |
+| Genera imágenes, personajes o animación a partir de un prompt | **No. Nunca.** |
+| Incluye o descarga un modelo de IA generativa | **No** |
+| Envía tu arte o tus proyectos a un servicio de IA | **No.** No se sube nada y no hay cuenta. |
+| Usa tu trabajo para entrenar algo | **No** |
+| Necesita IA para alguna función | **No.** Todas las funciones van sin conexión, a mano. |
+| Acepta arte generado con IA en la vitrina *Made with Rigby2D* | **No** |
+
+**Sobre MCP.** [MCP](https://modelcontextprotocol.io) (Model Context Protocol) es un estándar abierto para conectar aplicaciones con otro software, parecido a una API de scripts, y hoy es habitual en las herramientas creativas. El servidor MCP de Rigby2D **no forma parte del editor**. Es una descarga aparte y opcional, no contiene IA y no hace nada a menos que lo instales tú. Solo puede leer y editar archivos de proyecto en las carpetas que permitas, lo mismo que ya hacen la línea de comandos `rigby` y los scripts en Python. Existe para quien quiere automatizar trabajo repetitivo. La mayoría de los artistas nunca lo tocará, y nada en Rigby2D depende de él.
+
+**Dos ayudas opcionales usan pequeños modelos de reconocimiento, en tu ordenador.** Leen lo que les das. No crean nada:
+
+- La *transcripción para sincronía labial* (Whisper) convierte la voz de tu propia grabación en palabras y sus tiempos, como unos subtítulos. Solo se descarga si pulsas *Transcribir*, tu audio nunca sale de tu ordenador y siempre puedes escribir la frase tú mismo.
+- *Movimiento desde vídeo* (MediaPipe Pose) sigue a una persona que tú grabaste, como una captura de movimiento. El resultado son claves normales que editas a mano.
+
+Consulta [Privacidad](https://rigby2d.com/docs/privacy.html) para ver todo lo que la aplicación lee de la red.
 
 ## Primeros pasos
 
@@ -106,7 +133,7 @@
 - **Windows:** [descarga el editor portátil](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe) o un instalador desde [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases).
 - **macOS:** [descarga el .dmg](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg) (Apple silicon e Intel). La primera vez, clic derecho ▸ Abrir (ver [Instalación](https://rigby2d.com/docs/installation.html)).
 - **Linux:** [descarga el AppImage](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage) o el `.deb` desde [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases).
-- **Asistentes de IA:** instala [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb) en Claude Desktop, o consulta la [guía de MCP](https://rigby2d.com/docs/mcp.html).
+- **Asistentes de IA (opcional):** instala [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb) en Claude Desktop, o consulta la [guía de MCP](https://rigby2d.com/docs/mcp.html).
 - **Desde el código fuente** (Node.js 20+ y los [requisitos de Tauri](https://tauri.app/start/prerequisites/)):
 
 ```bash
