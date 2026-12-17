@@ -241,6 +241,9 @@ The inspector shows what is selected:
 - **A slot**: its attachments, color and blending, and the selected attachment's settings.
 - **A constraint, skin or event**: every setting of it.
 
+Drag a number field left or right to change its value (hold <kbd>Shift</kbd> for fine steps), or click it to type. <kbd>Tab</kbd> moves to the next
+field and starts editing it, so you can type several values in a row.
+
 At the bottom, **Poses & face controls** is always there. See [Poses and face controls](poses-and-faces.md).
 
 ## Timeline

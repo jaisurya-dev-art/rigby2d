@@ -9,6 +9,7 @@ characters on a stage with a moving camera and parallax.
 <div class="cards engines">
 <a href="#godot" data-mark="godot"><strong>Godot <span class="status">Complete</span></strong><code>RigbySkeleton2D</code> and <code>RigbyScene2D</code> nodes, a GDExtension on the Rust core. <small>Godot 4.3+ · Windows, macOS, Linux</small></a>
 <a href="#unity" data-mark="unity"><strong>Unity <span class="status">Complete</span></strong><code>RigbySkeleton</code> and <code>RigbyScene</code> components in C#, multi-core, no garbage. <small>Unity 2021.3+ and Unity 6 · every platform</small></a>
+<a href="#fna-and-monogame"><strong>FNA and MonoGame <span class="status">New</span></strong><code>RigbyCharacter</code> and a batching <code>RigbyRenderer</code> on the Unity package's C# core, from C# or VB.NET. <small>FNA 26.12+ · MonoGame 3.8.5+ DesktopGL and WindowsDX</small></a>
 <a href="#defold" data-mark="defold"><strong>Defold <span class="status">New</span></strong>A native extension: the runtime in C++, golden-tested like the Rust one, a model component the Defold editor plays live, and a Lua player. <small>Defold 1.14+ · every platform</small></a>
 <a href="#sdl3"><strong>SDL3 <span class="status">Preview</span></strong>C++ for SDL3's 2D renderer: the Defold runtime's golden-tested core, drawn with <code>SDL_RenderGeometry</code>. <small>SDL 3.2+ · CMake · every SDL3 renderer</small></a>
 <a href="#cocos-creator" data-mark="cocos"><strong>Cocos Creator <span class="status">Complete</span></strong>A <code>RigbySkeleton</code> component for 2D scenes, drawn in order with sprites and UI. <small>Cocos Creator 3.8 · web and native</small></a>
@@ -315,8 +316,51 @@ gun.position = hero.GetBoneWorldPosition("gun-tip");
   atlases itself, with two-color tint and every blend mode.
 - **The same animation as the editor**: the C# runtime is tested frame by frame against the
   JavaScript runtime, like the Rust one.
+- **Unity 6.5** and newer use the new drag and drop handlers and `EntityId`, so imports work there
+  without warnings.
 
 See the [Unity guide](https://github.com/jaisurya-dev-art/rigby2d/blob/develop/runtimes/unity/com.rigby2d.unity/README.md) for every component, property and event.
+
+## FNA and MonoGame
+
+Rigby2D plays in [FNA](https://fna-xna.github.io) and [MonoGame](https://monogame.net) games, from
+C# or VB.NET. Both draw with the same renderer on **Rigby2D.Core**, the C# runtime the Unity package
+uses, so they play every feature the Unity runtime does (state machines and scenes included) and
+are tested frame by frame against the editor the same way.
+
+```csharp
+var hero = RigbySkeleton.Load(GraphicsDevice, "Content/hero.skel", "Content/hero.atlas");
+var player = new RigbyCharacter(hero);          // one character: pose, tracks, vertices
+var renderer = new RigbyRenderer(GraphicsDevice);
+player.State.SetAnimation(hero.Data, 0, "walk", true, 0.2);
+
+// Update
+player.Update(gameTime.ElapsedGameTime.TotalSeconds);
+foreach (var e in player.Events) { /* footsteps and other keyed events */ }
+
+// Draw: world units, Y up like the editor
+renderer.Begin(viewProjection);
+renderer.Draw(player, world);
+renderer.End();
+```
+
+- **FNA** (`runtimes/fna`, FNA 26.12 or newer): the library builds against your FNA checkout and
+  works with every FNA3D driver (Direct3D 11, Vulkan and others).
+- **MonoGame** (`runtimes/monogame`, MonoGame 3.8.5 or newer): **DesktopGL** (Windows, Linux) and
+  **WindowsDX**. The effects are embedded, so no content pipeline step is needed.
+- **Characters batch together**: many characters with the same atlas draw in few calls.
+- **Load from streams** as well as files: `RigbySkeleton.Load(device, skeletonStream, atlasStream,
+  openPage)`, for packed content and mobile storage.
+- **Debug drawing**: `RigbyDebugRenderer` draws the posed bones, their links and local axes over
+  the art.
+- Pack the atlas with *Premultiplied alpha* on for the cleanest edges; straight pages work too.
+
+**Rigby2D.Core** (`runtimes/csharp`) is also a plain `netstandard2.0` library with no dependencies,
+for any other .NET engine: .NET Framework 4.6.1+, Mono and .NET 6+. It loads exports and scenes,
+plays them and builds the vertices to draw. See the
+[FNA guide](https://github.com/jaisurya-dev-art/rigby2d/blob/develop/runtimes/fna/README.md),
+the [MonoGame guide](https://github.com/jaisurya-dev-art/rigby2d/blob/develop/runtimes/monogame/README.md)
+and the [Core API](https://github.com/jaisurya-dev-art/rigby2d/blob/develop/runtimes/csharp/README.md).
 
 ## Godot
 

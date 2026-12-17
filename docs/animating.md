@@ -80,7 +80,8 @@ draw order and events. Diamonds are keys; their color tells the curve (stepped k
 Rows are grouped by bone and slot: bones in hierarchy order (parents first), then slots, each with
 its channels together. A group's name is written once, in bold, on its first row; the rows below show
 only the channel. The **filter** button next to *Dopesheet* and *Graph* shows only the selected bones'
-and slots' rows (every row when nothing is selected), which keeps a 40-bone rig readable.
+and slots' rows (every row when nothing is selected), which keeps a 40-bone rig readable. Click a
+group's name to select its bone or slot.
 
 Above the rows, the ruler marks every frame that has a key in the rows shown, so the timing of the
 whole animation reads at a glance. Right-click the ruler to **select the keys at that frame** (to move
