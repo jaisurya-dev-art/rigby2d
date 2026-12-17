@@ -3,6 +3,8 @@
 // and demo projects anywhere. Files the browser opened through a picker cannot be reopened by
 // path, so on the web only demos are remembered. Newest first; kept in localStorage.
 
+import { t } from './i18n.js';
+
 const KEY = 'rigby.recent';
 const MAX = 12;
 
@@ -46,13 +48,18 @@ export function splitPath(path) {
   return { name: path.slice(i + 1), folder: i > 0 ? path.slice(0, i) : '' };
 }
 
-/** "just now", "5 min ago", "yesterday", "3 days ago", or a date. */
+/**
+ * How long ago `time` was, in the interface language: "just now", "5 min ago",
+ * "yesterday", "3 days ago", or a short date after a week.
+ * `now` is the clock treated as the present, so tests can pass a fixed time.
+ */
 export function ago(time, now = Date.now()) {
-  const s = Math.max(0, (now - time) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 2 * 86400) return 'yesterday';
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} days ago`;
+  const seconds = Math.max(0, (now - time) / 1000);
+  // The English phrase is the translation key. t() fills {count} and picks the language.
+  if (seconds < 60) return t('just now');
+  if (seconds < 3600) return t('{count} min ago', { count: Math.floor(seconds / 60) });
+  if (seconds < 86400) return t('{count} h ago', { count: Math.floor(seconds / 3600) });
+  if (seconds < 2 * 86400) return t('yesterday');
+  if (seconds < 7 * 86400) return t('{count} days ago', { count: Math.floor(seconds / 86400) });
   return new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
