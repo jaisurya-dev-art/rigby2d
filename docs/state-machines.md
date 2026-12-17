@@ -195,7 +195,7 @@ triggers fired, the events and where the machine was edited.
 - **Log** lists the states entered, the transitions and the events.
 - **Save session…** writes the session to a file, and **Load session…** opens one. A saved session
   replays exactly, in the editor and in the runtimes' tests (see
-  [State machines format](state-machines-format.md#debugger-sessions)), so a bug a tester found can be
+  [State machine format](state-machines-format.md#debugger-sessions)), so a bug a tester found can be
   sent as a file.
 
 To try the machine with a keyboard or a gamepad, with the character moving on a stage, use
@@ -222,4 +222,4 @@ arrows can never fire, and dimmed states are never reached. The same checks run 
 The machine is exported inside the skeleton JSON and the binary `.skel`. In the game, start it by
 name, set its inputs every frame and listen for its states and events. Each engine's calls are in
 [Runtimes](runtimes.md#state-machines). The full format and the exact behaviour every runtime
-follows are in [State machines format](state-machines-format.md).
+follows are in [State machine format](state-machines-format.md).

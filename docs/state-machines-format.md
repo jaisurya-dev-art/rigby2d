@@ -1,7 +1,7 @@
-# State machine format and behaviour (version 1)
+# State machine format
 
-Status: **draft for 0.7**. Nothing here is final until 0.7 ships; after that, version 1 files stay
-readable forever.
+This is **version 1** of the format and its behaviour, introduced in Rigby2D 0.7. Version 1 files
+stay readable forever.
 
 A state machine is stored with the skeleton. The artist builds it in the editor (see [State machines](state-machines.md)). The game sets
 **inputs**, and every runtime picks the same states, blends them the same way and fires the same

@@ -143,4 +143,4 @@ the cards. It is saved as WebM (MP4 on macOS) when you press <kbd>F9</kbd> again
 Every play is also recorded as a session of the State machine panel's debugger. With the panel open, the
 play stays there after you stop, paused: scrub its timeline to see what each layer did at any moment,
 or save the session. A saved session can become a test for every runtime, see
-[State machines format](state-machines-format.md).
+[State machine format](state-machines-format.md).
