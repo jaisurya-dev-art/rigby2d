@@ -70,3 +70,20 @@ test('constraint keys: set, update and ease curves in the stored layout', async 
   setConstraintCurve(keys, 0, ['value'], { value: 0 }, 'stepped');
   assert.equal(sampleRaw(keys, 0.4, (k) => [k.value])[0], 0);
 });
+
+test('explicitKeyTimes writes missing key times once, so reading keys later changes nothing', async () => {
+  const { explicitKeyTimes, keyedChannels } = await import('../src/core/constraintkeys.js');
+  const doc = readSkeletonJson({
+    skeleton: { [V]: '4.3.0' },
+    bones: [{ name: 'root' }, { name: 'hair', parent: 'root', length: 10 }],
+    slots: [],
+    skins: [{ name: 'default', attachments: {} }],
+    physics: [{ name: 'hair', bone: 'hair', rotate: 1 }],
+    animations: { idle: { physics: { hair: { mix: [{ value: 0.5 }, { time: 1, value: 1 }] } } } },
+  }).skeleton;
+  explicitKeyTimes(doc, listConstraints(doc));
+  const before = doc.toSnapshot();
+  assert.deepEqual(doc.animations[0].extra.physics.hair.mix.map((k) => k.time), [0, 1]);
+  keyedChannels(doc.animations[0], listConstraints(doc));
+  assert.equal(doc.toSnapshot(), before, 'reading the keys again leaves the document as it was');
+});

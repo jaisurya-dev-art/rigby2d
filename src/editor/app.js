@@ -3,6 +3,8 @@
 
 import { Pose } from '../core/pose.js';
 import { invalidateConstraints } from '../core/constraints.js';
+import { listConstraints } from '../core/constraintdata.js';
+import { explicitKeyTimes } from '../core/constraintkeys.js';
 import { loadCustom, loadPreset, onKeymapStorage, saveCustom, savePreset } from './keymap.js';
 import { Skeleton } from '../core/model.js';
 import { remEuclid } from '../core/state.js';
@@ -424,6 +426,8 @@ export class App {
     this.playing = false;
     this.history = { undo: [], redo: [], undoLabels: [], redoLabels: [] };
     this.labelledSerial = this.statusSerial;
+    // Keys saved without a time get it written out now, not on the timeline's first look.
+    explicitKeyTimes(doc, listConstraints(doc));
     this.docJson = this.baseline = this.saved = doc.toSnapshot();
     this.frameRequest = true;
     this.changed();

@@ -49,6 +49,24 @@ export function channelKeys(anim, type, name, channel, create = false) {
   return keys;
 }
 
+/**
+ * Writes every constraint and sequence key's time out in full (a key without one is at 0). Reading
+ * keys does this too (channelKeys), so the editor does it once when a project opens: otherwise the
+ * first look at the timeline changes the document and an untouched project counts as unsaved.
+ */
+export function explicitKeyTimes(doc, constraints) {
+  for (const anim of doc.animations) {
+    if (!anim.extra) continue;
+    keyedChannels(anim, constraints);
+    // Sequence keys: extra.attachments[skin][slot][attachment].sequence.
+    for (const skin of Object.values(anim.extra.attachments ?? {})) {
+      for (const slot of Object.values(skin ?? {})) {
+        for (const attachment of Object.values(slot ?? {})) for (const k of Array.isArray(attachment?.sequence) ? attachment.sequence : []) k.time ??= 0;
+      }
+    }
+  }
+}
+
 /** Every keyed channel of the animation's non-IK constraints: [{ type, name, channel, keys, fields, defaults }]. */
 export function keyedChannels(anim, constraints) {
   const out = [];
