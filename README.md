@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>Made for artists. No generative AI, ever.</b> <a href="#no-generative-ai-rigby2d-is-a-tool-for-artists">What that means</a>
+  <b>Made for artists. By hand or with AI, your choice.</b> <a href="#no-generative-ai-rigby2d-is-a-tool-for-artists">What that means</a>
 </p>
 
 <p align="center">
@@ -83,9 +83,11 @@
 
 ## Featured in
 
+- **Defold:** shared by the [official Defold account](https://x.com/defold/status/2125677864360325210), with the Rigby2D runtime on the [Defold Asset Portal](https://defold.com/assets/rigby2d/).
 - **Polydium (CG · VFX · Game Daily Briefing):** [Rigby2D — 레이어 PSD를 자동으로 리깅하는 오픈소스 2D 스켈레탈 애니메이션 에디터](https://polydium.net/briefing/8df9db93-0abf-4032-bd88-acbdf95ec431) — featured in the [Polydium Pipeline Briefing](https://polydium.net/briefing) for Korean game and VFX studios.
 - **Portable Linux Apps:** [Rigby2D AppImage for Linux](https://portable-linux-apps.github.io/en/app/rigby2d.html) — listed in the AppImage catalog of the [AM package manager](https://github.com/ivan-hc/AM).
 - **Open-source & AI indexes:** Listed in [Trendshift Top Game Engine Open-Source Projects (2026)](https://trendshift.io/topics/game-engine), [Nicheloom](https://www.nicheloom.com/launches/57217/), and [Context7](https://context7.com/jaisurya-dev-art/rigby2d).
+- **AlternativeTo:** [listed as an alternative](https://alternativeto.net/software/rigby2d/about/) next to Spine and DragonBones.
 
 ## Documentation
 
@@ -130,7 +132,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
 - **Automation**: Python scripting and the `rigby` command line (convert, validate, export, AutoRig and
   GPU renders from scripts and CI, see [Command line](https://rigby2d.com/docs/cli.html)). An optional,
   separate **MCP server** opens the same project files to an AI assistant you choose, if you want one
-  (see [No generative AI](#no-generative-ai-rigby2d-is-a-tool-for-artists)).
+  (see [Rigby2D and AI](#no-generative-ai-rigby2d-is-a-tool-for-artists)).
 - **Lossless skeleton JSON (3.8, 4.2, 4.3) and binary `.skel`** with texture atlases, played by nine
   runtimes: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator and Python
   (Ren'Py)**, all checked frame by frame against the editor. *Help ▸ Get runtimes* installs them.
@@ -141,28 +143,39 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
   [Demos page](https://rigby2d.com/demos/) with their game-ready exports (demo content © Rigby2D,
   under its own [demo license](branding/DEMO-LICENSE.md)).
 
-## No generative AI. Rigby2D is a tool for artists.
+<a id="no-generative-ai-rigby2d-is-a-tool-for-artists"></a>
 
-**Rigby2D does not generate art or animation, and it never will.** You draw the art, you rig it and
-you animate it, by hand, the way 2D animation has always been made. Rigby2D gives you the bones,
-meshes, constraints and timeline to do that well. It does not do it for you.
+## By hand or with AI. Your choice.
+
+**Rigby2D gives you both ways of working, and neither depends on the other.**
+
+- **By hand.** You draw the art, you rig it and you animate it. Nothing needs AI and everything
+  works offline: AutoRig builds a rig from a layered PSD, weights come from your bones, IK and
+  physics drive the secondary motion, lip-sync follows your own recording, and motion can come from
+  a video you filmed.
+- **With AI.** Connect an AI assistant of your choice through the optional MCP server, and it can
+  work in your projects for you: rig, animate and take on the repetitive parts. In an upcoming
+  release it can draw art too, as SVG.
+
+Use one, the other or a mix of both. If you never install the MCP server, no AI ever touches your
+work.
 
 | Rigby2D | |
 | --- | --- |
-| Generates images, characters or animation from a prompt | **No. Never.** |
-| Includes or downloads a generative AI model | **No** |
-| Sends your art or projects to an AI service | **No.** Nothing is uploaded, there is no account. |
+| Needs AI for any feature | **No.** Every feature works offline, by hand. |
+| Includes or downloads a generative AI model | **No.** Any AI is one you connect yourself. |
+| Sends your art or projects to an AI service | **No.** Nothing is uploaded and there is no account. An assistant you connect sees only the folders you allow. |
 | Uses your work to train anything | **No** |
-| Needs AI for any feature | **No.** Every feature works fully offline, by hand. |
+| Works with an AI assistant of your choice | **Yes, if you want it to.** Through the optional MCP server. |
 | Accepts AI-generated art in the *Made with Rigby2D* showcase | **No** |
 
 **About MCP.** [MCP](https://modelcontextprotocol.io) (Model Context Protocol) is an open standard
 for connecting apps to other software, much like a scripting API, and it is now common across
 creative tools. Rigby2D's MCP server is **not part of the editor**. It is a separate, optional
 download, it contains no AI, and it does nothing unless you install it yourself. It can only read
-and edit project files in the folders you allow, the same things the `rigby` command line and
-Python scripting already do. It exists for people who want to automate repetitive work. Most
-artists will never touch it, and nothing in Rigby2D depends on it.
+and edit project files in the folders you allow, the same things the `rigby` command line and Python
+scripting already do. It is how an AI assistant of your choice works in Rigby2D, and nothing else in
+Rigby2D depends on it.
 
 **Two optional helpers use small recognition models, on your computer.** They read what you give
 them. They create nothing:

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>为艺术家而做。绝不使用生成式 AI。</b> <a href="#no-generative-ai">这意味着什么</a>
+  <b>为艺术家而做。手工或借助 AI，由你选择。</b> <a href="#no-generative-ai">这意味着什么</a>
 </p>
 
 <p align="center">
@@ -73,8 +73,10 @@
 
 ## 媒体报道与社区收录
 
+- **Defold：** 由 [Defold 官方账号](https://x.com/defold/status/2125677864360325210)分享，Rigby2D 运行时已上架 [Defold Asset Portal](https://defold.com/assets/rigby2d/)。
 - **Polydium（CG · VFX · 游戏每日简报）：** [Rigby2D — 自动绑定分层 PSD 的开源 2D 骨骼动画编辑器](https://polydium.net/briefing/8df9db93-0abf-4032-bd88-acbdf95ec431) —— 入选韩国 [Polydium 管线简报](https://polydium.net/briefing) 重点推荐工具。
 - **开源与 AI 索引目录：** 收录于 [Trendshift 2026 开源游戏引擎项目](https://trendshift.io/topics/game-engine)、[Nicheloom](https://www.nicheloom.com/launches/57217/) 与 [Context7](https://context7.com/jaisurya-dev-art/rigby2d)。
+- **AlternativeTo：** 与 Spine、DragonBones 一起[列为替代工具](https://alternativeto.net/software/rigby2d/about/)。
 
 ## 文档
 
@@ -99,26 +101,31 @@
 - **作品安全有保障**：保存绝不留下写了一半的文件，类似 Blender `.blend1` 的 `.rigby1` 备份，自动保存和崩溃恢复。参见[保存与恢复](https://rigby2d.com/docs/recovery.html)。
 - **偏好设置与插件**：界面语言（英语、日语、中文、韩语、西班牙语、葡萄牙语）、界面缩放、可选 Reference 或 Blender 风格按键的快捷键，以及在沙盒中运行的 Python 插件库。参见[插件](https://rigby2d.com/docs/addons.html)。
 - **从其他工具迁移**：可打开 Spine 导出文件（附迁移检查器）、DragonBones 项目和 Aseprite 文件（标签会变成动画）。参见[从 Spine 迁移](https://rigby2d.com/docs/migrating-from-spine.html)和[从 DragonBones 迁移](https://rigby2d.com/docs/migrating-from-dragonbones.html)。
-- **自动化**：Python 脚本、`rigby` 命令行（在脚本和 CI 中转换、校验、导出、AutoRig 和 GPU 渲染，参见[命令行](https://rigby2d.com/docs/cli.html)）。另有可选、单独提供的 **MCP 服务器**，可让你自己选择的 AI 助手读写同样的项目文件（参见[没有生成式 AI](#no-generative-ai)）。
+- **自动化**：Python 脚本、`rigby` 命令行（在脚本和 CI 中转换、校验、导出、AutoRig 和 GPU 渲染，参见[命令行](https://rigby2d.com/docs/cli.html)）。另有可选、单独提供的 **MCP 服务器**，可让你自己选择的 AI 助手读写同样的项目文件（参见[Rigby2D 与 AI](#no-generative-ai)）。
 - **无损的骨架 JSON（3.8、4.2、4.3）和二进制 `.skel`**，附纹理图集，可由九个运行时播放：**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator 和 Python（Ren'Py）**，全部逐帧与编辑器比对。*帮助 ▸ 获取运行时* 即可安装。
 - **精灵表**：面向逐帧播放的引擎，打包为 TexturePacker/Aseprite 风格的 JSON、Defold 图集或 PNG 帧，循环首尾相接。
 - **欢迎界面、教程和演示**：应用内课程、桌面版的签名自动更新，以及演示项目（**Mammoth**、**NILA**、**Rigbytron** 和两人同台的**场景**），也可在[演示页面](https://rigby2d.com/demos/)获取可直接用于游戏的导出（演示内容 © Rigby2D，适用其[演示许可](../branding/DEMO-LICENSE.md)）。
 
 <a id="no-generative-ai"></a>
-## 没有生成式 AI。Rigby2D 是艺术家的工具。
+## 手工，或借助 AI。由你选择。
 
-**Rigby2D 不生成图像或动画，将来也永远不会。** 画图、绑定、制作动画，都由你亲手完成，就像 2D 动画一直以来的做法。Rigby2D 为你提供骨骼、网格、约束和时间轴，让你把这些做好。它不会替你去做。
+**Rigby2D 同时提供两种工作方式，彼此互不依赖。**
+
+- **手工。** 画图、绑定、制作动画的都是你。完全不需要 AI，一切都能离线运行：AutoRig 从分层 PSD 搭建绑定，权重由你的骨骼生成，IK 和物理负责次级运动，口型同步跟随你自己的录音，动作也可以来自你拍摄的视频。
+- **借助 AI。** 通过可选的 MCP 服务器连接你选择的 AI 助手，它就能在你的项目里替你干活：绑定、制作动画、承担重复的工作。在即将推出的版本中，它还能以 SVG 绘制美术。
+
+只用一种，或两者混用，都可以。如果你从不安装 MCP 服务器，就没有任何 AI 会碰你的作品。
 
 | Rigby2D 会不会 | |
 | --- | --- |
-| 根据提示词生成图像、角色或动画 | **不会，永远不会。** |
-| 包含或下载生成式 AI 模型 | **不会** |
-| 把你的美术或项目发送给 AI 服务 | **不会。** 不上传任何内容，也没有账号。 |
-| 用你的作品训练任何东西 | **不会** |
 | 任何功能需要 AI | **不需要。** 所有功能都能完全离线、手工完成。 |
+| 包含或下载生成式 AI 模型 | **不会。** 任何 AI 都只能由你自己连接。 |
+| 把你的美术或项目发送给 AI 服务 | **不会。** 不上传任何内容，也没有账号。你连接的助手只能看到你允许的文件夹。 |
+| 用你的作品训练任何东西 | **不会** |
+| 配合你选择的 AI 助手使用 | **可以，只要你愿意。** 通过可选的 MCP 服务器。 |
 | 在 *Made with Rigby2D* 展示中接受 AI 生成的作品 | **不接受** |
 
-**关于 MCP。** [MCP](https://modelcontextprotocol.io)（Model Context Protocol，模型上下文协议）是一个把应用与其他软件连接起来的开放标准，类似脚本 API，如今在创作工具中已很常见。Rigby2D 的 MCP 服务器**不是编辑器的一部分**。它是单独、可选的下载，本身不包含任何 AI，除非你自己安装，否则什么都不做。它只能读写你允许的文件夹中的项目文件，和 `rigby` 命令行以及 Python 脚本已经能做的事情相同。它是为想要自动化重复工作的人准备的。大多数艺术家永远不会用到它，Rigby2D 的任何功能也都不依赖它。
+**关于 MCP。** [MCP](https://modelcontextprotocol.io)（Model Context Protocol，模型上下文协议）是一个把应用与其他软件连接起来的开放标准，类似脚本 API，如今在创作工具中已很常见。Rigby2D 的 MCP 服务器**不是编辑器的一部分**。它是单独、可选的下载，本身不包含任何 AI，除非你自己安装，否则什么都不做。它只能读写你允许的文件夹中的项目文件，和 `rigby` 命令行以及 Python 脚本已经能做的事情相同。它是你选择的 AI 助手在 Rigby2D 中工作的通道，Rigby2D 的其他功能都不依赖它。
 
 **两个可选的辅助功能会在你的电脑上使用小型识别模型。** 它们只读取你提供的内容，不创造任何东西：
 

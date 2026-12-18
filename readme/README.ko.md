@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>아티스트를 위해 만들었습니다. 생성형 AI는 절대 쓰지 않습니다.</b> <a href="#no-generative-ai">무슨 뜻인가요</a>
+  <b>아티스트를 위해 만들었습니다. 손으로든 AI와 함께든, 선택은 당신의 몫입니다.</b> <a href="#no-generative-ai">무슨 뜻인가요</a>
 </p>
 
 <p align="center">
@@ -73,8 +73,10 @@
 
 ## 미디어 및 커뮤니티 소개
 
+- **Defold:** [Defold 공식 계정](https://x.com/defold/status/2125677864360325210)이 소개했고, Rigby2D 런타임은 [Defold Asset Portal](https://defold.com/assets/rigby2d/)에 올라 있습니다.
 - **Polydium (CG·VFX·게임 데일리 브리핑):** [Rigby2D — 레이어 PSD를 자동으로 리깅하는 오픈소스 2D 스켈레탈 애니메이션 에디터](https://polydium.net/briefing/8df9db93-0abf-4032-bd88-acbdf95ec431) — [Polydium 파이프라인 브리핑](https://polydium.net/briefing)에 선정되어 PSD 자동 리깅, 리타게팅, 온디바이스 립싱크 및 런타임 워크플로우가 소개되었습니다.
 - **오픈소스 및 AI 디렉토리:** [Trendshift 2026 게임 엔진 오픈소스 프로젝트](https://trendshift.io/topics/game-engine), [Nicheloom](https://www.nicheloom.com/launches/57217/), [Context7](https://context7.com/jaisurya-dev-art/rigby2d)에 등재되었습니다.
+- **AlternativeTo:** Spine, DragonBones와 함께 [대안 도구로 등록](https://alternativeto.net/software/rigby2d/about/).
 
 ## 문서
 
@@ -99,26 +101,31 @@
 - **작업을 안전하게**: 반쯤 쓰인 파일을 남기지 않는 저장, Blender의 `.blend1` 같은 `.rigby1` 백업, 자동 저장, 충돌 복구. [저장과 복구](https://rigby2d.com/docs/recovery.html) 참고.
 - **환경설정과 애드온**: 언어(영어, 일본어, 중국어, 한국어, 스페인어, 포르투갈어), 인터페이스 배율, Reference 및 Blender 방식 키를 고를 수 있는 단축키, 샌드박스에서 실행되는 Python 애드온 갤러리. [애드온](https://rigby2d.com/docs/addons.html) 참고.
 - **다른 도구에서 옮겨오기**: Spine 내보내기 파일(마이그레이션 검사기 포함), DragonBones 프로젝트, Aseprite 파일(태그가 애니메이션이 됨)을 엽니다. [Spine에서 옮겨오기](https://rigby2d.com/docs/migrating-from-spine.html)와 [DragonBones에서 옮겨오기](https://rigby2d.com/docs/migrating-from-dragonbones.html) 참고.
-- **자동화**: Python 스크립팅, `rigby` 명령줄(스크립트와 CI에서 변환, 검증, 내보내기, AutoRig, GPU 렌더링. [명령줄](https://rigby2d.com/docs/cli.html) 참고). 선택 사항으로 따로 제공되는 **MCP 서버**를 쓰면 직접 고른 AI 어시스턴트에서 같은 프로젝트 파일을 다룰 수 있습니다([생성형 AI는 없습니다](#no-generative-ai) 참고).
+- **자동화**: Python 스크립팅, `rigby` 명령줄(스크립트와 CI에서 변환, 검증, 내보내기, AutoRig, GPU 렌더링. [명령줄](https://rigby2d.com/docs/cli.html) 참고). 선택 사항으로 따로 제공되는 **MCP 서버**를 쓰면 직접 고른 AI 어시스턴트에서 같은 프로젝트 파일을 다룰 수 있습니다([Rigby2D와 AI](#no-generative-ai) 참고).
 - **무손실 스켈레톤 JSON(3.8, 4.2, 4.3)과 바이너리 `.skel`**, 텍스처 아틀라스 지원. **JavaScript, Phaser, PixiJS, Rust, C++(Defold), Unity, Godot, Cocos Creator, Python(Ren'Py)** 아홉 가지 런타임에서 재생되며 모두 에디터와 프레임 단위로 대조됩니다. *도움말 ▸ 런타임 받기*로 설치합니다.
 - **스프라이트 시트**: 프레임을 재생하는 엔진용으로 TexturePacker/Aseprite 방식 JSON, Defold 아틀라스, PNG 프레임으로 패킹하며, 반복이 자연스럽게 이어집니다.
 - **시작 화면, 튜토리얼, 데모**: 앱 안의 강좌, 데스크톱의 서명된 자동 업데이트, 데모 프로젝트(**Mammoth**, **NILA**, **Rigbytron**, 둘이 함께 나오는 **장면**). [데모 페이지](https://rigby2d.com/demos/)에서 게임용 내보내기도 받을 수 있습니다(데모 콘텐츠 © Rigby2D, 별도의 [데모 라이선스](../branding/DEMO-LICENSE.md)).
 
 <a id="no-generative-ai"></a>
-## 생성형 AI는 없습니다. Rigby2D는 아티스트를 위한 도구입니다.
+## 손으로, 또는 AI와 함께. 선택은 당신의 몫입니다.
 
-**Rigby2D는 그림이나 애니메이션을 생성하지 않으며, 앞으로도 절대 그러지 않습니다.** 그림을 그리고, 리깅하고, 애니메이션하는 것은 당신의 손입니다. 2D 애니메이션이 늘 그렇게 만들어져 온 것처럼요. Rigby2D는 그 일을 잘 해낼 수 있도록 본, 메시, 제약, 타임라인을 제공합니다. 대신 해 주지는 않습니다.
+**Rigby2D는 두 가지 작업 방식을 모두 제공하며, 어느 쪽도 다른 쪽에 의존하지 않습니다.**
+
+- **손으로.** 그림을 그리고, 리깅하고, 애니메이션하는 것은 당신입니다. AI는 전혀 필요 없고 모든 것이 오프라인에서 동작합니다. AutoRig는 레이어로 나뉜 PSD로 리그를 만들고, 웨이트는 본에서 만들어지며, IK와 물리가 2차 동작을 맡고, 립싱크는 당신의 녹음을 따라가며, 동작은 당신이 촬영한 영상에서 만들 수도 있습니다.
+- **AI와 함께.** 선택 사항인 MCP 서버로 원하는 AI 어시스턴트를 연결하면 프로젝트 안에서 일을 맡길 수 있습니다. 리깅, 애니메이션, 반복 작업까지요. 앞으로 나올 릴리스에서는 SVG로 그림도 그릴 수 있게 됩니다.
+
+한쪽만 써도, 둘을 섞어 써도 됩니다. MCP 서버를 설치하지 않으면 어떤 AI도 당신의 작업에 손대지 않습니다.
 
 | Rigby2D가 | |
 | --- | --- |
-| 프롬프트로 이미지, 캐릭터, 애니메이션 생성 | **아니요. 절대로.** |
-| 생성형 AI 모델을 포함하거나 다운로드 | **아니요** |
-| 그림이나 프로젝트를 AI 서비스로 전송 | **아니요.** 아무것도 업로드하지 않고, 계정도 없습니다. |
+| 어떤 기능이든 AI가 필요 | **아니요.** 모든 기능이 오프라인에서, 손으로 동작합니다. |
+| 생성형 AI 모델을 포함하거나 다운로드 | **아니요.** AI는 당신이 직접 연결한 것만 쓰입니다. |
+| 그림이나 프로젝트를 AI 서비스로 전송 | **아니요.** 아무것도 업로드하지 않고, 계정도 없습니다. 연결한 어시스턴트는 허용한 폴더만 볼 수 있습니다. |
 | 당신의 작업으로 무언가를 학습 | **아니요** |
-| 어떤 기능이든 AI가 필요 | **아니요.** 모든 기능이 완전히 오프라인에서, 손으로 동작합니다. |
+| 원하는 AI 어시스턴트와 함께 동작 | **네, 원할 때만.** 선택 사항인 MCP 서버로. |
 | *Made with Rigby2D* 쇼케이스에 AI 생성 그림 허용 | **아니요** |
 
-**MCP에 대해.** [MCP](https://modelcontextprotocol.io)(Model Context Protocol)는 앱을 다른 소프트웨어와 연결하는 개방형 표준으로, 스크립팅 API와 비슷하며 이제 여러 크리에이티브 도구에서 흔히 쓰입니다. Rigby2D의 MCP 서버는 **에디터의 일부가 아닙니다**. 따로 받는 선택 사항이며, AI를 포함하지 않고, 직접 설치하지 않으면 아무것도 하지 않습니다. 허용한 폴더 안의 프로젝트 파일만 읽고 쓸 수 있으며, 이미 `rigby` 명령줄과 Python 스크립팅으로 할 수 있는 일과 같습니다. 반복 작업을 자동화하려는 사람을 위한 것이며, 대부분의 아티스트는 쓸 일이 없고 Rigby2D의 어떤 기능도 이것에 의존하지 않습니다.
+**MCP에 대해.** [MCP](https://modelcontextprotocol.io)(Model Context Protocol)는 앱을 다른 소프트웨어와 연결하는 개방형 표준으로, 스크립팅 API와 비슷하며 이제 여러 크리에이티브 도구에서 흔히 쓰입니다. Rigby2D의 MCP 서버는 **에디터의 일부가 아닙니다**. 따로 받는 선택 사항이며, AI를 포함하지 않고, 직접 설치하지 않으면 아무것도 하지 않습니다. 허용한 폴더 안의 프로젝트 파일만 읽고 쓸 수 있으며, 이미 `rigby` 명령줄과 Python 스크립팅으로 할 수 있는 일과 같습니다. 원하는 AI 어시스턴트가 Rigby2D에서 일하는 통로이며, Rigby2D의 다른 기능은 이것에 의존하지 않습니다.
 
 **선택 사항인 보조 기능 두 가지가 당신의 컴퓨터에서 작은 인식 모델을 사용합니다.** 주어진 것을 읽을 뿐, 아무것도 만들어 내지 않습니다.
 

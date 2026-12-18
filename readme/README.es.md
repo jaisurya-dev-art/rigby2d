@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>Hecho para artistas. Sin IA generativa, nunca.</b> <a href="#no-generative-ai">Qué significa</a>
+  <b>Hecho para artistas. A mano o con IA, tú eliges.</b> <a href="#no-generative-ai">Qué significa</a>
 </p>
 
 <p align="center">
@@ -73,8 +73,10 @@
 
 ## Destacado en
 
+- **Defold:** compartido por la [cuenta oficial de Defold](https://x.com/defold/status/2125677864360325210), con el runtime de Rigby2D en el [Asset Portal de Defold](https://defold.com/assets/rigby2d/).
 - **Polydium (Briefing diario de CG · VFX · Videojuegos):** [Rigby2D — Editor de animación esquelética 2D de código abierto con AutoRig para PSD por capas](https://polydium.net/briefing/8df9db93-0abf-4032-bd88-acbdf95ec431) — destacado en el [Briefing de Pipeline de Polydium](https://polydium.net/briefing).
 - **Directorios open-source e IA:** Listado en [Trendshift Top Game Engine Projects (2026)](https://trendshift.io/topics/game-engine), [Nicheloom](https://www.nicheloom.com/launches/57217/) y [Context7](https://context7.com/jaisurya-dev-art/rigby2d).
+- **AlternativeTo:** [listado como alternativa](https://alternativeto.net/software/rigby2d/about/) junto a Spine y DragonBones.
 
 ## Documentación
 
@@ -99,26 +101,31 @@
 - **Tu trabajo está a salvo**: guardados que nunca dejan un archivo a medias, copias `.rigby1` como el `.blend1` de Blender, autoguardado y recuperación tras fallos. Consulta [Guardado y recuperación](https://rigby2d.com/docs/recovery.html).
 - **Preferencias y complementos**: idioma (inglés, japonés, chino, coreano, español, portugués), escala de la interfaz, atajos con teclas Reference o al estilo de Blender, y una galería de complementos en Python que se ejecutan aislados. Consulta [Complementos](https://rigby2d.com/docs/addons.html).
 - **Desde otras herramientas**: abre exportaciones de Spine (con un comprobador de migración), proyectos de DragonBones y archivos de Aseprite (las etiquetas se convierten en animaciones). Consulta [Venir de Spine](https://rigby2d.com/docs/migrating-from-spine.html) y [Venir de DragonBones](https://rigby2d.com/docs/migrating-from-dragonbones.html).
-- **Automatización**: scripts en Python, la línea de comandos `rigby` (convertir, validar, exportar, AutoRig y renders en GPU desde scripts y CI; consulta [Línea de comandos](https://rigby2d.com/docs/cli.html)). Un **servidor MCP** opcional y aparte abre los mismos archivos de proyecto a un asistente de IA que tú elijas, si quieres uno (consulta [Sin IA generativa](#no-generative-ai)).
+- **Automatización**: scripts en Python, la línea de comandos `rigby` (convertir, validar, exportar, AutoRig y renders en GPU desde scripts y CI; consulta [Línea de comandos](https://rigby2d.com/docs/cli.html)). Un **servidor MCP** opcional y aparte abre los mismos archivos de proyecto a un asistente de IA que tú elijas, si quieres uno (consulta [Rigby2D y la IA](#no-generative-ai)).
 - **JSON de esqueleto (3.8, 4.2, 4.3) y `.skel` binario sin pérdidas**, con atlas de texturas, reproducidos por nueve runtimes: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator y Python (Ren'Py)**, todos comprobados fotograma a fotograma contra el editor. *Ayuda ▸ Obtener runtimes* los instala.
 - **Hojas de sprites** para motores que reproducen fotogramas: empaquetadas con JSON al estilo de TexturePacker/Aseprite, un atlas de Defold o fotogramas PNG, con bucles que enlazan sin saltos.
 - **Pantalla de bienvenida, tutoriales y demos**: lecciones en la app, actualizaciones automáticas firmadas en el escritorio y proyectos de demostración (el **Mammoth**, **NILA**, **Rigbytron** y una **escena** con ambos), también en la [página de demos](https://rigby2d.com/demos/) con sus exportaciones para juegos (contenido de demostración © Rigby2D, bajo su propia [licencia de demos](../branding/DEMO-LICENSE.md)).
 
 <a id="no-generative-ai"></a>
-## Sin IA generativa. Rigby2D es una herramienta para artistas.
+## A mano o con IA. Tú eliges.
 
-**Rigby2D no genera arte ni animación, y nunca lo hará.** Tú dibujas el arte, lo montas y lo animas, a mano, como siempre se ha hecho la animación 2D. Rigby2D te da los huesos, las mallas, las restricciones y la línea de tiempo para hacerlo bien. No lo hace por ti.
+**Rigby2D te da las dos formas de trabajar, y ninguna depende de la otra.**
+
+- **A mano.** Tú dibujas el arte, lo montas y lo animas. Nada necesita IA y todo funciona sin conexión: AutoRig monta un rig a partir de un PSD por capas, los pesos salen de tus huesos, la IK y la física se encargan del movimiento secundario, la sincronía labial sigue tu propia grabación y el movimiento puede venir de un vídeo que tú grabaste.
+- **Con IA.** Conecta el asistente de IA que prefieras mediante el servidor MCP opcional y podrá trabajar en tus proyectos: montar, animar y encargarse de las partes repetitivas. En una próxima versión también podrá dibujar arte, en SVG.
+
+Usa una, la otra o las dos. Si nunca instalas el servidor MCP, ninguna IA toca tu trabajo.
 
 | Rigby2D | |
 | --- | --- |
-| Genera imágenes, personajes o animación a partir de un prompt | **No. Nunca.** |
-| Incluye o descarga un modelo de IA generativa | **No** |
-| Envía tu arte o tus proyectos a un servicio de IA | **No.** No se sube nada y no hay cuenta. |
-| Usa tu trabajo para entrenar algo | **No** |
 | Necesita IA para alguna función | **No.** Todas las funciones van sin conexión, a mano. |
+| Incluye o descarga un modelo de IA generativa | **No.** Cualquier IA es una que conectas tú. |
+| Envía tu arte o tus proyectos a un servicio de IA | **No.** No se sube nada y no hay cuenta. Un asistente que conectes solo ve las carpetas que permitas. |
+| Usa tu trabajo para entrenar algo | **No** |
+| Funciona con el asistente de IA que elijas | **Sí, si quieres.** Mediante el servidor MCP opcional. |
 | Acepta arte generado con IA en la vitrina *Made with Rigby2D* | **No** |
 
-**Sobre MCP.** [MCP](https://modelcontextprotocol.io) (Model Context Protocol) es un estándar abierto para conectar aplicaciones con otro software, parecido a una API de scripts, y hoy es habitual en las herramientas creativas. El servidor MCP de Rigby2D **no forma parte del editor**. Es una descarga aparte y opcional, no contiene IA y no hace nada a menos que lo instales tú. Solo puede leer y editar archivos de proyecto en las carpetas que permitas, lo mismo que ya hacen la línea de comandos `rigby` y los scripts en Python. Existe para quien quiere automatizar trabajo repetitivo. La mayoría de los artistas nunca lo tocará, y nada en Rigby2D depende de él.
+**Sobre MCP.** [MCP](https://modelcontextprotocol.io) (Model Context Protocol) es un estándar abierto para conectar aplicaciones con otro software, parecido a una API de scripts, y hoy es habitual en las herramientas creativas. El servidor MCP de Rigby2D **no forma parte del editor**. Es una descarga aparte y opcional, no contiene IA y no hace nada a menos que lo instales tú. Solo puede leer y editar archivos de proyecto en las carpetas que permitas, lo mismo que ya hacen la línea de comandos `rigby` y los scripts en Python. Es la forma en que un asistente de IA de tu elección trabaja en Rigby2D, y nada más en Rigby2D depende de él.
 
 **Dos ayudas opcionales usan pequeños modelos de reconocimiento, en tu ordenador.** Leen lo que les das. No crean nada:
 
