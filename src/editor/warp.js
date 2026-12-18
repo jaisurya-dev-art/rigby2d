@@ -411,3 +411,14 @@ export function removeWarp(doc, name) {
 
 /** Number of lattice points of a warp. */
 export { pointsOf };
+
+/** The indices of the screen points inside the box from a to b (either corner first). */
+export function pointsInBox(points, a, b) {
+  const [x0, x1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+  const [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  const out = [];
+  points.forEach(([x, y], i) => {
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) out.push(i);
+  });
+  return out;
+}

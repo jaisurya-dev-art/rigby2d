@@ -6,7 +6,7 @@
 
 import { Mode } from './app.js';
 import { statusMessage } from './i18n.js';
-import { applyToSetup, bakeWarps, chainOffsetsAt, keyWarp, latticeWorld, pointsOf, warpOffsetsAt } from './warp.js';
+import { applyToSetup, bakeWarps, chainOffsetsAt, keyWarp, latticeWorld, pointsInBox, pointsOf, warpOffsetsAt } from './warp.js';
 
 const HIT = 9; // px
 
@@ -18,6 +18,7 @@ export class WarpTool {
     this.app = app;
     this.viewport = viewport;
     this.drag = null;
+    this.box = null;
     this.hover = -1;
   }
 
@@ -99,8 +100,10 @@ export class WarpTool {
   }
 
   /**
-   * A press: on a point, picks it (Shift adds or removes it) and drags the picked points; inside
-   * the lattice, drags every point (moves the whole shape).
+   * A press: on a point, picks it (Shift or Ctrl adds or removes it) and drags the picked points;
+   * inside the lattice, drags every point (moves the whole shape). Outside the lattice, or anywhere
+   * with Shift or Ctrl held, a drag draws a box that picks the points in it (Shift or Ctrl adds to
+   * the picks).
    */
   down(pos, e = {}) {
     const w = this.warp();
@@ -111,9 +114,10 @@ export class WarpTool {
     }
     const picked = this.picked();
     const index = this.pointAt(w, pos);
+    const add = !!(e.shiftKey || e.ctrlKey || e.metaKey);
     let moving;
     if (index >= 0) {
-      if (e.shiftKey) {
+      if (add) {
         if (picked.has(index)) picked.delete(index);
         else picked.add(index);
         this.app.changed();
@@ -124,10 +128,11 @@ export class WarpTool {
         picked.add(index);
       }
       moving = [...picked];
-    } else if (this.inside(w, pos)) {
+    } else if (!add && this.inside(w, pos)) {
       moving = Array.from({ length: pointsOf(w) }, (_, i) => i);
     } else {
-      picked.clear();
+      if (!add) picked.clear();
+      this.box = { from: pos, to: pos };
       this.app.changed();
       return;
     }
@@ -137,6 +142,11 @@ export class WarpTool {
   }
 
   move(pos) {
+    if (this.box) {
+      this.box.to = pos;
+      this.app.changed();
+      return;
+    }
     const w = this.warp();
     const d = this.drag;
     if (!w || !d) return;
@@ -169,6 +179,18 @@ export class WarpTool {
   }
 
   up() {
+    if (this.box) {
+      const { from, to } = this.box;
+      this.box = null;
+      const w = this.warp();
+      if (w) {
+        const picked = this.picked();
+        for (const i of pointsInBox(this.screenPoints(w), from, to)) picked.add(i);
+        if (picked.size) this.app.setStatus(statusMessage('{count} point(s) picked', { count: picked.size }));
+      }
+      this.app.changed();
+      return;
+    }
     if (!this.drag) return;
     this.drag = null;
     this.app.changed();
@@ -208,6 +230,12 @@ export class WarpTool {
       ctx.strokeStyle = line;
       ctx.stroke();
     });
+    if (this.box) {
+      const { from, to } = this.box;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = line;
+      ctx.strokeRect(Math.min(from[0], to[0]) + 0.5, Math.min(from[1], to[1]) + 0.5, Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
+    }
     ctx.restore();
   }
 }

@@ -36,7 +36,7 @@ function startShaping(app, turn, side) {
   app.meshEdit = null;
   app.warpEdit = { name: r.warp.name, anim: r.anim, time: r.time, preview: true, side, turn: turn.name, picked: new Set() };
   bakeWarps(doc);
-  app.setStatus(statusMessage('Shaping {side}: drag the orange points until it looks right. Shift+click picks several. Drag inside the grid to move them all.', { side: statusMessage(SIDE_LABELS[side]) }));
+  app.setStatus(statusMessage('Shaping {side}: drag the orange points until it looks right. Shift+click or drag a box to pick several. Drag inside the grid to move them all.', { side: statusMessage(SIDE_LABELS[side]) }));
   app.changed();
 }
 

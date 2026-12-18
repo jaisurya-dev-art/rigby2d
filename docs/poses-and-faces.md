@@ -100,8 +100,9 @@ nose that should poke out further), shape it by hand:
 
 1. Under **Shape a side by hand**, press **Left**, **Right**, **Up** or **Down** (in Setup mode).
    The head turns fully that way in the viewport and an orange grid appears over it.
-2. Drag the orange points until that view looks right. Shift-click picks several points; dragging
-   inside the grid moves them all.
+2. Drag the orange points until that view looks right. Shift-click picks several points, and so does
+   a box: drag from outside the grid, or hold Shift or Ctrl and drag anywhere. Dragging inside the
+   grid moves them all.
 3. Press **Done**. The head goes back to straight ahead.
 
 Every angle in between blends from straight ahead to the shape you drew, so you only fix the far
