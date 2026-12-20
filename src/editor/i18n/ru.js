@@ -2792,4 +2792,9 @@ export default {
   "Copies the weights of the left half onto the right half, swapping left and right bones by name": "Копирует веса левой половины на правую, меняя левые и правые кости по имени",
   "Mirror": "Отразить",
   "{tool}: {count} vertices": "{tool}: вершин {count}",
+  "Ctrl+click bones in the viewport or tree to select them for binding.": "Выберите кости для привязки с помощью Ctrl+щелчка в окне просмотра или в дереве.",
+  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "Изменить привязку «{name}»? Текущие веса и несовместимые дорожки деформации будут потеряны.",
+  "To reduce the only influence, paint another bone first.": "Чтобы уменьшить вес единственной кости, сначала добавьте вес другой кости.",
+  "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "Под кистью нет вершин. Увеличьте размер кисти или рисуйте ближе к вершине.",
+  "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "Веса не изменились: рисуйте другой костью (для вычитания нужна вторая кость у вершины).",
 };

@@ -74,8 +74,13 @@ export function setWeight(weights, bone, value, only = null) {
     const others = list.filter((w) => w.bone !== bone);
     const rest = others.reduce((s, w) => s + w.weight, 0);
     if (!others.length) return [{ bone, weight: 1 }];
-    const scaled = others.map((w) => ({ bone: w.bone, weight: rest > 0 ? (w.weight / rest) * (1 - v) : (1 - v) / others.length }));
-    return tidy(v > 0 ? [{ bone, weight: v }, ...scaled] : scaled);
+    // Deform offsets use influence order, so replace an existing value in place.
+    const scaled = list.map((w) => {
+      if (w.bone === bone) return { bone, weight: v };
+      return { bone: w.bone, weight: rest > 0 ? (w.weight / rest) * (1 - v) : (1 - v) / others.length };
+    });
+    if (v > 0 && others.length === list.length) scaled.push({ bone, weight: v });
+    return tidy(scaled);
   });
 }
 

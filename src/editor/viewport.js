@@ -1452,6 +1452,11 @@ export class Viewport {
     if (e.button === 0 && e.altKey && this.app.testPosing) {
       e.preventDefault();
       this.press = { pos, started: false, add: false, testPose: true };
+    } else if (e.button === 0 && (e.ctrlKey || e.metaKey) && this.app.testPosing && editTool === this.meshTool) {
+      // A missed pick must not paint the mesh underneath.
+      e.preventDefault();
+      const bone = this.hitBone(this.app.pose(), pos);
+      if (bone !== null) this.app.select({ bone }, true);
     } else if (e.button === 0 && editTool) {
       this.meshPress = editTool;
       editTool.down(pos, e);

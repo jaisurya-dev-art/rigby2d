@@ -10,6 +10,7 @@ import { constraintUi } from './constraintui.js';
 import { actorUi, depthUi } from './sceneui.js';
 import { bindMesh, generateFromImage, meshLocks, regionToMesh, setMeshLocks, unbindMesh } from './meshtool.js';
 import { editWeights } from './meshdata.js';
+import { confirmDialog } from './platform.js';
 import { limitBones, mirrorWeights, normalizeWeights, pruneWeights, setWeight, smoothWeights } from './weightops.js';
 import { MESH_DEFAULTS } from '../core/meshgen.js';
 import { eventUi, skinUi } from './skineventui.js';
@@ -821,10 +822,11 @@ function meshUi(app) {
   const mode = (id, label) => h('button', { class: e.mode === id ? 'active' : '', onclick: () => set('mode', id) }, label);
   const bound = att.weights ? [...new Set(att.weights.flatMap((v) => v.map((w) => w.bone)))].sort((x, y) => x - y) : [];
   const selectedBones = app.selectedBones();
+  const paintBone = app.paintBone();
   const out = [
     h('h2', null, t('Mesh: {name}', { name: e.name })),
     h('div', { class: 'grid' }, row(t('Slot'), doc.slots[e.slot].name), row(t('Vertices'), att.weights ? t('{count} (outline {outline}), weighted', { count: att.uvs.length / 2, outline: att.hull }) : t('{count} (outline {outline})', { count: att.uvs.length / 2, outline: att.hull }))),
-    h('div', { class: 'buttons' }, h('span', { class: 'segmented' }, mode('vertices', t('Vertices')), mode('weights', t('Weights'))), button(t('Finish editing'), { kind: 'primary', icon: 'check', onclick: () => ((app.meshEdit = null), app.changed()) })),
+    h('div', { class: 'buttons' }, h('span', { class: 'segmented' }, mode('vertices', t('Vertices')), mode('weights', t('Weights'))), button(t('Finish editing'), { kind: 'primary', icon: 'check', onclick: () => (app.finishMeshEdit(), app.changed()) })),
   ];
   if (e.mode === 'vertices') {
     out.push(h('div', { class: 'small weak' }, t('Click inside to add a vertex, or on the outline to extend it. Drag moves vertices, Ctrl+drag a box selects several, Delete removes them.')));
@@ -841,19 +843,26 @@ function meshUi(app) {
     );
     out.push(...generateUi(app, e, att));
   } else {
-    const bindLabel = selectedBones.length ? selectedBones.length === 1 ? t('Bind to 1 selected bone') : t('Bind to {count} selected bones', { count: selectedBones.length }) : t('Select bones to bind (Ctrl+click in the tree)');
+    const bindLabel = selectedBones.length === 1 ? t('Bind to 1 selected bone') : t('Bind to {count} selected bones', { count: selectedBones.length });
+    const confirmChange = async (label) => {
+      const hasKeys = doc.animations.some((anim) => anim.deform.some((d) => d.slot === e.slot && d.attachment === e.name));
+      if ((att.weights || hasKeys) && !(await confirmDialog(t('Change the binding of "{name}"? Existing weights and incompatible deform timelines will be lost.', { name: e.name }), label))) return false;
+      return app.doc === doc && app.meshEdit === e && doc.attachment(e.slot, e.name) === att;
+    };
     out.push(
+      h('div', { class: 'small weak' }, t('Ctrl+click bones in the viewport or tree to select them for binding.')),
+      selectedBones.length ? h('div', { class: 'small' }, selectedBones.map((i) => doc.bones[i].name).join(', ')) : null,
       h(
         'div',
         { class: 'buttons' },
-        h(
+        selectedBones.length ? h(
           'button',
           {
-            disabled: !selectedBones.length,
             title: t('Weights each vertex to the nearest of the selected bones'),
-            onclick: () => {
+            onclick: async () => {
+              if (!(await confirmChange(bindLabel))) return;
               const removed = bindMesh(doc, e.slot, att, selectedBones);
-              e.bone = selectedBones[0];
+              e.bone = selectedBones.includes(paintBone) ? paintBone : selectedBones[0];
               app.setStatus(joinStatus(
                 selectedBones.length === 1 ? statusMessage('Bound to 1 bone') : statusMessage('Bound to {count} bones', { count: selectedBones.length }),
                 removed ? joinStatus('; ', statusMessage('removed {count} deform timeline(s)', { count: removed })) : '',
@@ -862,14 +871,16 @@ function meshUi(app) {
             },
           },
           bindLabel,
-        ),
+        ) : null,
         att.weights
           ? h(
               'button',
               {
-                onclick: () => {
-                  unbindMesh(doc, e.slot, att);
-                  app.changed();
+                onclick: async () => {
+                  if (!(await confirmChange(t('Unbind')))) return;
+                  const removed = unbindMesh(doc, e.slot, att);
+                  if (removed) app.setStatus(statusMessage('removed {count} deform timeline(s)', { count: removed }));
+                  app.resetTestPose();
                 },
               },
               t('Unbind'),
@@ -884,7 +895,7 @@ function meshUi(app) {
         h(
           'div',
           { class: 'grid' },
-          row(t('Paint bone'), select(choices, e.bone ?? bound[0], (v) => set('bone', Number(v)))),
+          row(t('Paint bone'), select(choices, paintBone, (v) => set('bone', Number(v)))),
           row(t('Brush'), dragValue(e.radius ?? 40, (v) => set('radius', v), { speed: 0.5, min: 2, max: 400, suffix: ' px', decimals: 0 })),
           row(t('Strength'), dragValue(e.strength ?? 0.5, (v) => set('strength', v), { speed: 0.01, min: 0.01, max: 1, decimals: 2 })),
           row(
@@ -896,7 +907,8 @@ function meshUi(app) {
           ),
         ),
         h('div', { class: 'small weak' }, t('Drag over the mesh to paint (Shift subtracts). Colors show the paint bone: red = full weight, blue = none. ● marks bones the mesh uses.')),
-        ...weightToolsUi(app, e, att, e.bone ?? bound[0]),
+        bound.length === 1 ? h('div', { class: 'small weak' }, t('To reduce the only influence, paint another bone first.')) : null,
+        ...weightToolsUi(app, e, att, paintBone),
         h('div', { class: 'section-title' }, t('Test pose')),
         h(
           'div',

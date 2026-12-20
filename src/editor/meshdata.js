@@ -103,7 +103,7 @@ export function meshState(doc, slot, att) {
  * deform keys removed: only when the deform layout changed (see deformLayout), as when vertices
  * are added or removed or a vertex gains or loses a bone.
  */
-export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
+export function writeMesh(doc, slot, att, state, { topology = true, painted = null } = {}) {
   const before = deformLayout(att);
   const pose = new Pose(doc);
   att.uvs = state.uvs.flat();
@@ -117,12 +117,14 @@ export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
     else delete att.edges;
   }
   if (state.weights) {
-    att.weights = state.points.map((p, i) =>
-      state.weights[i].map(({ bone, weight }) => {
+    att.weights = state.points.map((p, i) => {
+      // Reconstructing local offsets outside the brush can change how imported meshes bend.
+      if (painted && !painted.has(i)) return att.weights[i];
+      return state.weights[i].map(({ bone, weight }) => {
         const [x, y] = pose.world[bone].inverse().apply(p);
         return { bone, x, y, weight };
-      }),
-    );
+      });
+    });
     delete att.vertices;
   } else {
     const inv = pose.world[doc.slots[slot].bone].inverse();

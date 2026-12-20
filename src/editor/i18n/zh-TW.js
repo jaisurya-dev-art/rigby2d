@@ -2796,4 +2796,9 @@ export default {
   "Copies the weights of the left half onto the right half, swapping left and right bones by name": "把左半邊的權重複製到右半邊，並按名稱互換左右骨骼",
   "Mirror": "鏡像",
   "{tool}: {count} vertices": "{tool}：{count} 個頂點",
+  "Ctrl+click bones in the viewport or tree to select them for binding.": "按住 Ctrl 在視窗或階層樹中點選要綁定的骨骼。",
+  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "變更「{name}」的綁定？現有權重和不相容的變形時間軸將遺失。",
+  "To reduce the only influence, paint another bone first.": "若頂點僅受一根骨骼影響，請先為另一根骨骼繪製權重。",
+  "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "筆刷下沒有頂點。請增大筆刷或靠近頂點繪製。",
+  "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "權重未改變：請繪製另一根骨骼（減去需要頂點上有第二根骨骼）。",
 };
