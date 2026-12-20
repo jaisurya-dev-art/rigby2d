@@ -852,6 +852,8 @@ export default {
   "Rigby2D is free. Supporters fund its development.": "Rigby2D 是免费的。支持者资助它的开发。",
   "It's built by one developer around a day job. A few dollars a month buys a full day every week on Rigby2D.": "它由一位开发者利用正职之外的时间打造。每月几美元，就能换来每周一整天专注于 Rigby2D。",
   "Bone only on": "“仅骨骼”已开启",
+  "Test pose · Reset": "测试姿势 · 重置",
+  "Test pose: bones moved only to try the weights. Undo does not reset it. Click to go back to the setup pose.": "测试姿势：骨骼仅为试验权重而移动。撤销不会重置它。点击返回设置姿势。",
   "Bone only is on: a bone moves without its images and child bones. Click to turn it off.": "“仅骨骼”已开启：骨骼移动时不带动其图像和子骨骼。点击即可关闭。",
   "Got it": "知道了",
   "Turn off Bone only": "关闭“仅骨骼”",

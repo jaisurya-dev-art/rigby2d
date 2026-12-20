@@ -852,6 +852,8 @@ export default {
   "Rigby2D is free. Supporters fund its development.": "Rigby2D бесплатен. Разработку финансируют те, кто поддерживает проект.",
   "It's built by one developer around a day job. A few dollars a month buys a full day every week on Rigby2D.": "Один разработчик ведёт проект в свободное от работы время. Если поддерживать проект на несколько долларов в месяц, он сможет посвящать Rigby2D целый день каждую неделю.",
   "Bone only on": "Режим «Только кость» включён",
+  "Test pose · Reset": "Пробная поза · Сбросить",
+  "Test pose: bones moved only to try the weights. Undo does not reset it. Click to go back to the setup pose.": "Пробная поза: кости сдвинуты только для проверки весов. Отмена её не сбрасывает. Нажмите, чтобы вернуться к позе настройки.",
   "Bone only is on: a bone moves without its images and child bones. Click to turn it off.": "Режим «Только кость» включён. Кость перемещается отдельно от изображений и дочерних костей. Нажмите, чтобы выключить режим.",
   "Got it": "Понятно",
   "Turn off Bone only": "Выключить режим «Только кость»",
