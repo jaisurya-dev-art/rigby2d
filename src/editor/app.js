@@ -682,7 +682,9 @@ export class App {
       this.sel = item;
       this.multi.clear();
     }
-    if (this.testPosing && selBone(this.sel) !== null) this.meshEdit.bone = selBone(this.sel);
+    // The clicked bone, not `sel`: Ctrl+click on a selected bone (every bound one, right after
+    // binding) takes it out of the selection and leaves another there.
+    if (this.testPosing && bone !== null) this.meshEdit.bone = bone;
     this.changed();
   }
 

@@ -94,7 +94,7 @@ add up to 1.
 | --- | --- |
 | **Paint bone** | The bone you are painting weight for. ● marks bones the mesh uses. |
 | **Brush** | Brush radius in pixels. |
-| **Strength** | How much one stroke changes the weight. |
+| **Strength** | The most one stroke changes the weight. Going over the same spot again in one stroke adds nothing; a new stroke does. |
 | **Mode** | *Add* or *Subtract* (hold <kbd>Shift</kbd> to subtract while painting). |
 
 Drag over the mesh to paint. Colors show the paint bone's weight: red is full weight, blue none.
@@ -118,8 +118,9 @@ Vertices mode, or on the whole mesh when none are selected, and every vertex sti
   left and right bones by name (`arm_l` and `arm_r`, `L_hand` and `R_hand`, `leftLeg` and `rightLeg`).
 
 > [!NOTE]
-> When a tool gives a vertex a new bone or takes one away, the mesh's deform keys no longer fit and
-> are removed, as when you bind again. The status bar says how many.
+> Deform keys survive weight edits: when a vertex gains or loses a bone, or you bind or unbind the
+> mesh, its keys are rewritten for the new bones. Only adding or removing vertices drops them, and the
+> status bar says how many.
 
 ### Testing weights while you paint
 

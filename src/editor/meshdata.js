@@ -274,7 +274,7 @@ export function writeMesh(doc, slot, att, state, { topology = true, painted = nu
   }
   if (state.weights) {
     att.weights = binds.map(({ at, move, from }, i) => {
-      if (painted && !painted.has(i)) return oldWeights[i];
+      if (painted && !painted.has(i)) return oldWeights[i]; // outside the brush: untouched
       return state.weights[i].map(({ bone, weight }) => {
         const had = from < 0 ? null : oldWeights?.[from]?.find((w) => w.bone === bone);
         if (had) {

@@ -2839,7 +2839,7 @@ export default {
   "Drag the foot handle toward the knee to swing the shin at the camera, or to the side to turn it.": "将脚部控制柄拖向膝盖，小腿会转向镜头。拖向侧面则在平面内转动。",
   "Select handle": "选择控制柄",
   "Ctrl+click bones in the viewport or tree to select them for binding.": "按住 Ctrl 在视口或层级树中单击要绑定的骨骼。",
-  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "更改“{name}”的绑定？现有权重和不兼容的变形时间轴将丢失。",
+  "Change the binding of \"{name}\"? Its current weights will be lost.": "更改“{name}”的绑定？当前权重将丢失。",
   "To reduce the only influence, paint another bone first.": "若顶点仅受一根骨骼影响，请先为另一根骨骼绘制权重。",
   "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "笔刷下没有顶点。请增大笔刷或靠近顶点绘制。",
   "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "权重未改变：请绘制另一根骨骼（减去需要顶点上有第二根骨骼）。",

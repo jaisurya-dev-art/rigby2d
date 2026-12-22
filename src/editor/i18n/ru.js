@@ -2838,7 +2838,7 @@ export default {
   "Drag the foot handle toward the knee to swing the shin at the camera, or to the side to turn it.": "Тяните маркер стопы к колену, чтобы повернуть голень к камере, или в сторону, чтобы повернуть её в плоскости.",
   "Select handle": "Выбрать маркер",
   "Ctrl+click bones in the viewport or tree to select them for binding.": "Выберите кости для привязки с помощью Ctrl+щелчка в окне просмотра или в дереве.",
-  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "Изменить привязку «{name}»? Текущие веса и несовместимые дорожки деформации будут потеряны.",
+  "Change the binding of \"{name}\"? Its current weights will be lost.": "Изменить привязку «{name}»? Текущие веса будут потеряны.",
   "To reduce the only influence, paint another bone first.": "Чтобы уменьшить вес единственной кости, сначала добавьте вес другой кости.",
   "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "Под кистью нет вершин. Увеличьте размер кисти или рисуйте ближе к вершине.",
   "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "Веса не изменились: рисуйте другой костью (для вычитания нужна вторая кость у вершины).",

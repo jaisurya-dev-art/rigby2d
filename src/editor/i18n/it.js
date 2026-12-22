@@ -2840,7 +2840,7 @@ export default {
   "Drag the foot handle toward the knee to swing the shin at the camera, or to the side to turn it.": "Trascina la maniglia del piede verso il ginocchio per portare lo stinco verso la camera, o di lato per ruotarlo.",
   "Select handle": "Seleziona maniglia",
   "Ctrl+click bones in the viewport or tree to select them for binding.": "Per associare le ossa, selezionale con Ctrl+clic nella scena o nell’albero.",
-  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "Cambiare l’associazione di «{name}»? I pesi esistenti e le tracce di deformazione incompatibili andranno persi.",
+  "Change the binding of \"{name}\"? Its current weights will be lost.": "Cambiare l’associazione di «{name}»? I pesi attuali andranno persi.",
   "To reduce the only influence, paint another bone first.": "Se un vertice dipende da un solo osso, assegna prima un po’ di peso a un altro osso.",
   "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "Nessun vertice sotto il pennello. Aumenta il raggio o avvicinati a un vertice.",
   "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "Pesi invariati: dipingi un altro osso (Sottrai richiede un secondo osso sul vertice).",

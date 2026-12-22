@@ -847,8 +847,7 @@ function meshUi(app) {
   } else {
     const bindLabel = selectedBones.length === 1 ? t('Bind to 1 selected bone') : t('Bind to {count} selected bones', { count: selectedBones.length });
     const confirmChange = async (label) => {
-      const hasKeys = doc.animations.some((anim) => anim.deform.some((d) => d.slot === e.slot && d.attachment === e.name));
-      if ((att.weights || hasKeys) && !(await confirmDialog(t('Change the binding of "{name}"? Existing weights and incompatible deform timelines will be lost.', { name: e.name }), label))) return false;
+      if (att.weights && !(await confirmDialog(t('Change the binding of "{name}"? Its current weights will be lost.', { name: e.name }), label))) return false;
       return app.doc === doc && app.meshEdit === e && doc.attachment(e.slot, e.name) === att;
     };
     out.push(
@@ -880,8 +879,7 @@ function meshUi(app) {
               {
                 onclick: async () => {
                   if (!(await confirmChange(t('Unbind')))) return;
-                  const removed = unbindMesh(doc, e.slot, att);
-                  if (removed) app.setStatus(statusMessage('removed {count} deform timeline(s)', { count: removed }));
+                  unbindMesh(doc, e.slot, att);
                   app.resetTestPose();
                 },
               },
