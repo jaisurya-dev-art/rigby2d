@@ -496,6 +496,19 @@ function buildMenuBar() {
     uiIcon('pin', 'sm'),
     h('span', null, t('Bone only on')),
   );
+  // Notice that a test pose is shown while painting weights: the mesh looks bent until it is reset,
+  // and Undo doesn't reset it (the setup pose never changed), so offer the way back right here.
+  const testPoseNotice = h(
+    'button',
+    {
+      class: 'testpose-notice',
+      hidden: true,
+      title: t('Test pose: bones moved only to try the weights. Undo does not reset it. Click to go back to the setup pose.'),
+      onclick: () => app.resetTestPose(),
+    },
+    uiIcon('rotate-cw', 'sm'),
+    h('span', null, t('Test pose · Reset')),
+  );
   // Workspace switcher: which tools the editor shows for this project.
   const workspaces = Object.values(WORKSPACES);
   const tabs = workspaces.map((ws) => h('button', { class: 'workspace-tab', 'data-tut': `workspace:${ws.id}`, title: t(ws.description), onclick: () => app.workspace !== ws.id && app.setWorkspace(ws.id) }, t(ws.label)));
@@ -507,7 +520,7 @@ function buildMenuBar() {
     : h('a', { class: 'home-link', href: '../', title: t('Rigby2D website: home, documentation and downloads'), 'data-goatcounter-click': 'editor-home' }, brandMark(18, 'home-mark'), h('span', null, t('Rigby2D')));
   const docTitle = inTauri ? null : h('span', { class: 'doc-title' });
   bar.replaceChildren(
-    ...[home, home && h('span', { class: 'vsep' }), ...titles, h('span', { class: 'vsep' }), mode, quickBar, onionNotice, boneOnlyNotice, h('span', { class: 'spacer' }), docTitle, docTitle && h('span', { class: 'spacer' }), updateBadge(app), switcher].filter(Boolean),
+    ...[home, home && h('span', { class: 'vsep' }), ...titles, h('span', { class: 'vsep' }), mode, quickBar, onionNotice, boneOnlyNotice, testPoseNotice, h('span', { class: 'spacer' }), docTitle, docTitle && h('span', { class: 'spacer' }), updateBadge(app), switcher].filter(Boolean),
   );
   // Called every frame: touch the DOM only when something shown changed.
   let shown = '';
@@ -535,6 +548,8 @@ function buildMenuBar() {
     onionNotice.hidden = !app.onionActive();
     const boneOnlyHidden = !(app.mode === Mode.Setup && app.boneOnly);
     if (boneOnlyNotice.hidden !== boneOnlyHidden) boneOnlyNotice.hidden = boneOnlyHidden;
+    const testPoseHidden = !(app.testPosing && (app.testPose.size || app.wiggle.on));
+    if (testPoseNotice.hidden !== testPoseHidden) testPoseNotice.hidden = testPoseHidden;
     if (docTitle) {
       const name = app.path ? app.path.split(/[\\/]/).pop() : `${app.doc.name && app.doc.name !== 'untitled' ? app.doc.name : t('untitled')} ${t('(not saved yet)')}`;
       const dirty = app.dirty();

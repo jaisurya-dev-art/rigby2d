@@ -253,7 +253,7 @@ function bindPoints(doc, slot, att, state, pose) {
  * deform keys removed: only when the deform layout changed (see deformLayout), as when vertices
  * are added or removed or a vertex gains or loses a bone.
  */
-export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
+export function writeMesh(doc, slot, att, state, { topology = true, painted = null } = {}) {
   const before = deformLayout(att);
   const old = att.weights
     ? { weights: att.weights.map((v) => v.map((w) => ({ bone: w.bone, weight: w.weight }))) }
@@ -273,8 +273,9 @@ export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
     else delete att.edges;
   }
   if (state.weights) {
-    att.weights = binds.map(({ at, move, from }, i) =>
-      state.weights[i].map(({ bone, weight }) => {
+    att.weights = binds.map(({ at, move, from }, i) => {
+      if (painted && !painted.has(i)) return oldWeights[i];
+      return state.weights[i].map(({ bone, weight }) => {
         const had = from < 0 ? null : oldWeights?.[from]?.find((w) => w.bone === bone);
         if (had) {
           const [dx, dy] = move[0] || move[1] ? linear(pose.world[bone]).from(move) : [0, 0];
@@ -282,8 +283,8 @@ export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
         }
         const [x, y] = pose.world[bone].inverse().apply(at);
         return { bone, x, y, weight };
-      }),
-    );
+      });
+    });
     delete att.vertices;
   } else {
     const inv = pose.world[doc.slots[slot].bone].inverse();

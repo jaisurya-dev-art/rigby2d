@@ -852,6 +852,8 @@ export default {
   "Rigby2D is free. Supporters fund its development.": "Rigby2D бесплатен. Разработку финансируют те, кто поддерживает проект.",
   "It's built by one developer around a day job. A few dollars a month buys a full day every week on Rigby2D.": "Один разработчик ведёт проект в свободное от работы время. Если поддерживать проект на несколько долларов в месяц, он сможет посвящать Rigby2D целый день каждую неделю.",
   "Bone only on": "Режим «Только кость» включён",
+  "Test pose · Reset": "Пробная поза · Сбросить",
+  "Test pose: bones moved only to try the weights. Undo does not reset it. Click to go back to the setup pose.": "Пробная поза: кости сдвинуты только для проверки весов. Отмена её не сбрасывает. Нажмите, чтобы вернуться к позе настройки.",
   "Bone only is on: a bone moves without its images and child bones. Click to turn it off.": "Режим «Только кость» включён. Кость перемещается отдельно от изображений и дочерних костей. Нажмите, чтобы выключить режим.",
   "Got it": "Понятно",
   "Turn off Bone only": "Выключить режим «Только кость»",
@@ -2835,4 +2837,9 @@ export default {
   "Drag the hand handle toward the elbow to swing the forearm at the camera, or to the side to turn it.": "Тяните маркер кисти к локтю, чтобы повернуть предплечье к камере, или в сторону, чтобы повернуть его в плоскости.",
   "Drag the foot handle toward the knee to swing the shin at the camera, or to the side to turn it.": "Тяните маркер стопы к колену, чтобы повернуть голень к камере, или в сторону, чтобы повернуть её в плоскости.",
   "Select handle": "Выбрать маркер",
+  "Ctrl+click bones in the viewport or tree to select them for binding.": "Выберите кости для привязки с помощью Ctrl+щелчка в окне просмотра или в дереве.",
+  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "Изменить привязку «{name}»? Текущие веса и несовместимые дорожки деформации будут потеряны.",
+  "To reduce the only influence, paint another bone first.": "Чтобы уменьшить вес единственной кости, сначала добавьте вес другой кости.",
+  "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "Под кистью нет вершин. Увеличьте размер кисти или рисуйте ближе к вершине.",
+  "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "Веса не изменились: рисуйте другой костью (для вычитания нужна вторая кость у вершины).",
 };

@@ -836,6 +836,8 @@ export default {
   "Rigby2D is free. Supporters fund its development.": "Rigby2D è gratuito. I sostenitori ne finanziano lo sviluppo.",
   "It's built by one developer around a day job. A few dollars a month buys a full day every week on Rigby2D.": "Una sola persona sviluppa Rigby2D al di fuori del suo lavoro. Pochi dollari al mese finanziano un’intera giornata di lavoro su Rigby2D ogni settimana.",
   "Bone only on": "Solo osso attivo",
+  "Test pose · Reset": "Posa di prova · Ripristina",
+  "Test pose: bones moved only to try the weights. Undo does not reset it. Click to go back to the setup pose.": "Posa di prova: ossa mosse solo per provare i pesi. Annulla non la ripristina. Fai clic per tornare alla posa di setup.",
   "Bone only is on: a bone moves without its images and child bones. Click to turn it off.": "Solo osso è attivo: l’osso si sposta senza immagini né ossa figlie. Fai clic per disattivarlo.",
   "Got it": "Ho capito",
   "Turn off Bone only": "Disattiva Solo osso",
@@ -2837,4 +2839,9 @@ export default {
   "Drag the hand handle toward the elbow to swing the forearm at the camera, or to the side to turn it.": "Trascina la maniglia della mano verso il gomito per portare l’avambraccio verso la camera, o di lato per ruotarlo.",
   "Drag the foot handle toward the knee to swing the shin at the camera, or to the side to turn it.": "Trascina la maniglia del piede verso il ginocchio per portare lo stinco verso la camera, o di lato per ruotarlo.",
   "Select handle": "Seleziona maniglia",
+  "Ctrl+click bones in the viewport or tree to select them for binding.": "Per associare le ossa, selezionale con Ctrl+clic nella scena o nell’albero.",
+  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "Cambiare l’associazione di «{name}»? I pesi esistenti e le tracce di deformazione incompatibili andranno persi.",
+  "To reduce the only influence, paint another bone first.": "Se un vertice dipende da un solo osso, assegna prima un po’ di peso a un altro osso.",
+  "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "Nessun vertice sotto il pennello. Aumenta il raggio o avvicinati a un vertice.",
+  "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "Pesi invariati: dipingi un altro osso (Sottrai richiede un secondo osso sul vertice).",
 };

@@ -447,11 +447,21 @@ export class App {
     return this.mode === Mode.Setup && this.meshEdit?.mode === 'weights';
   }
 
+  /** Binding selects bones. Leave the mesh selected so Weights can reopen it. */
+  finishMeshEdit() {
+    const edit = this.meshEdit;
+    this.meshEdit = null;
+    if (edit && (this.sel === null || selBone(this.sel) !== null)) {
+      this.sel = { slot: edit.slot };
+      this.multi.clear();
+    }
+  }
+
   /** The bone weights are painted for (the wiggle swings it): the chosen one, else the first bound. */
   paintBone() {
     const e = this.meshEdit;
     if (!e) return null;
-    if (e.bone !== undefined && e.bone !== null) return e.bone;
+    if (this.doc.bones[e.bone]) return e.bone;
     return this.doc.attachment(e.slot, e.name)?.weights?.[0]?.[0]?.bone ?? null;
   }
 
@@ -672,6 +682,7 @@ export class App {
       this.sel = item;
       this.multi.clear();
     }
+    if (this.testPosing && selBone(this.sel) !== null) this.meshEdit.bone = selBone(this.sel);
     this.changed();
   }
 

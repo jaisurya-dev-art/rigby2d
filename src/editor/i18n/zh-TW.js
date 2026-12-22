@@ -852,6 +852,8 @@ export default {
   "Rigby2D is free. Supporters fund its development.": "Rigby2D 免費提供，並由支持者資助開發。",
   "It's built by one developer around a day job. A few dollars a month buys a full day every week on Rigby2D.": "Rigby2D 由一位開發者利用正職以外的時間打造。每月幾美元，就能讓他每週多出一整天投入 Rigby2D。",
   "Bone only on": "「僅移動骨骼」已啟用",
+  "Test pose · Reset": "測試姿勢 · 重設",
+  "Test pose: bones moved only to try the weights. Undo does not reset it. Click to go back to the setup pose.": "測試姿勢：骨骼僅為試驗權重而移動。復原不會重設它。點擊返回設定姿勢。",
   "Bone only is on: a bone moves without its images and child bones. Click to turn it off.": "「僅移動骨骼」已啟用：骨骼移動時不會帶動圖片和子骨骼。按一下即可停用。",
   "Got it": "了解",
   "Turn off Bone only": "停用「僅移動骨骼」",
@@ -2839,4 +2841,9 @@ export default {
   "Drag the hand handle toward the elbow to swing the forearm at the camera, or to the side to turn it.": "將手部控制柄拖向手肘，前臂會轉向鏡頭。拖向側面則在平面內轉動。",
   "Drag the foot handle toward the knee to swing the shin at the camera, or to the side to turn it.": "將腳部控制柄拖向膝蓋，小腿會轉向鏡頭。拖向側面則在平面內轉動。",
   "Select handle": "選擇控制柄",
+  "Ctrl+click bones in the viewport or tree to select them for binding.": "按住 Ctrl 在視窗或階層樹中點選要綁定的骨骼。",
+  "Change the binding of \"{name}\"? Existing weights and incompatible deform timelines will be lost.": "變更「{name}」的綁定？現有權重和不相容的變形時間軸將遺失。",
+  "To reduce the only influence, paint another bone first.": "若頂點僅受一根骨骼影響，請先為另一根骨骼繪製權重。",
+  "No vertices under the brush. Increase the brush size or paint closer to a vertex.": "筆刷下沒有頂點。請增大筆刷或靠近頂點繪製。",
+  "Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).": "權重未改變：請繪製另一根骨骼（減去需要頂點上有第二根骨骼）。",
 };

@@ -476,27 +476,37 @@ export function autoWeights(points, bones) {
 /**
  * Paints weight for `bone` around world point `center`: vertices within `radius` move toward 1
  * (add) or 0 (subtract) by `strength` scaled by a smooth falloff; the other bones of each touched
- * vertex share the rest. Returns the indices changed.
+ * vertex share the rest. Pass the same stroke object throughout a drag: each vertex gets the
+ * strongest pass along the path, independent of pointer event frequency. Returns the indices changed.
  */
-export function paintWeights(points, weights, bone, center, radius, strength, subtract = false) {
+export function paintWeights(points, weights, bone, center, radius, strength, subtract = false, stroke = {}) {
   const changed = [];
+  stroke.start ??= weights.slice();
+  stroke.amounts ??= new Float64Array(weights.length);
+  const from = stroke.last ?? center;
+  stroke.last = center;
   points.forEach((p, i) => {
-    const d = Math.hypot(p[0] - center[0], p[1] - center[1]);
-    if (d > radius) return;
+    const d = distanceToSegment(p, from, center);
+    if (d >= radius) return;
     const x = 1 - d / radius;
     const amount = Math.min(1, strength * x * x * (3 - 2 * x));
-    const list = weights[i];
+    if (amount <= stroke.amounts[i]) return;
+    stroke.amounts[i] = amount;
+    const list = stroke.start[i];
     const own = list.find((w) => w.bone === bone)?.weight ?? 0;
     const target = subtract ? own * (1 - amount) : own + (1 - own) * amount;
+    if (target === own || (own === 0 && target <= 1e-3)) return;
     const others = list.filter((w) => w.bone !== bone);
     const rest = others.reduce((s, w) => s + w.weight, 0);
-    if (subtract && rest <= 0) return; // nothing to give the weight to
+    if (rest <= 0) return; // no other influence to exchange weight with
     // Each vertex keeps its bones in their order (a new bone goes last), so painting weights
     // doesn't invalidate deform keys (#36).
-    const scale = (w) => (rest > 0 ? (w.weight / rest) * (1 - target) : 0);
+    const scale = (w) => (w.weight / rest) * (1 - target);
     const next = list.map((w) => ({ bone: w.bone, weight: w.bone === bone ? target : scale(w) }));
     if (!list.some((w) => w.bone === bone) && target > 0) next.push({ bone, weight: target });
-    weights[i] = normalizeWeights(next, 4, { keepOrder: true });
+    // Limiting influences is a separate tool. A fifth bone must not vanish on every dab,
+    // nor should a light stroke prune the vertex's other influences.
+    weights[i] = next.filter((w) => w.weight > 0);
     changed.push(i);
   });
   return changed;

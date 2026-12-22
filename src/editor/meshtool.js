@@ -303,7 +303,9 @@ export class MeshTool {
         this.app.setStatus(statusMessage('Bind the mesh to bones first (properties panel)'));
         return;
       }
-      this.drag = { kind: 'paint', subtract: e.shiftKey || tgt.edit.subtract };
+      // Keep the same bone even when the first vertex loses an influence.
+      tgt.edit.bone = this.app.paintBone();
+      this.drag = { kind: 'paint', subtract: e.shiftKey || tgt.edit.subtract, stroke: {}, painted: new Set(), status: this.app.statusSerial };
       this.paint(tgt, pos);
       return;
     }
@@ -394,6 +396,16 @@ export class MeshTool {
     const tgt = this.target();
     const d = this.drag;
     this.drag = null;
+    if (tgt && d?.kind === 'paint' && d.status === this.app.statusSerial) {
+      // Keep any warning about removed deform keys visible.
+      // Vertices under the brush that keep their weight: adding when the paint bone already has all
+      // of it, subtracting where no other bone shares the vertex (or the bone has none).
+      this.app.setStatus(d.painted.size
+        ? statusMessage('{tool}: {count} vertices', { tool: statusMessage('Weights'), count: d.painted.size })
+        : d.stroke.amounts?.some(Boolean)
+          ? statusMessage('Weights unchanged: paint another bone (Subtract needs a second bone on the vertex).')
+          : statusMessage('No vertices under the brush. Increase the brush size or paint closer to a vertex.'));
+    }
     if (!tgt || d?.kind !== 'box') return;
     const [x0, x1] = [Math.min(d.from[0], d.to[0]), Math.max(d.from[0], d.to[0])];
     const [y0, y1] = [Math.min(d.from[1], d.to[1]), Math.max(d.from[1], d.to[1])];
@@ -410,10 +422,16 @@ export class MeshTool {
   paint(t, pos) {
     const app = this.app;
     const state = meshState(app.doc, t.slot, t.att);
-    const bone = t.edit.bone ?? state.weights[0]?.[0]?.bone ?? 0;
+    const bone = app.paintBone();
+    if (bone === null || !state.weights) return;
     const radius = (t.edit.radius ?? 40) / app.view.zoom;
-    const changed = paintWeights(this.shownPoints(t), state.weights, bone, this.viewport.toWorld(pos), radius, (t.edit.strength ?? 0.5) * 0.25, this.drag.subtract);
-    if (changed.length) this.commit(t, state, { topology: false });
+    // Strength is the most one stroke can move toward the target: the stroke keeps each vertex's
+    // strongest pass, so going over the same spot again within one drag doesn't add up.
+    const changed = paintWeights(this.shownPoints(t, state), state.weights, bone, this.viewport.toWorld(pos), radius, t.edit.strength ?? 0.5, this.drag.subtract, this.drag.stroke);
+    if (changed.length) {
+      for (const i of changed) this.drag.painted.add(i);
+      this.commit(t, state, { topology: false, painted: new Set(changed) });
+    } else app.changed({ pose: true });
   }
 
   /** Deletes the selected vertices. Returns false when there is nothing to delete. */
@@ -469,7 +487,7 @@ export class MeshTool {
     const points = this.shownPoints(t, state);
     const pts = points.map((p) => this.screen(p));
     const weightsMode = t.mode === 'weights' && state.weights;
-    const bone = t.edit.bone ?? state.weights?.[0]?.[0]?.bone;
+    const bone = this.app.paintBone();
     const weightOf = (i) => state.weights[i].find((w) => w.bone === bone)?.weight ?? 0;
     const heat = (w) => `rgba(${Math.round(255 * w)},${Math.round(80 + 60 * (1 - Math.abs(w - 0.5) * 2))},${Math.round(255 * (1 - w))},0.55)`;
     ctx.save();

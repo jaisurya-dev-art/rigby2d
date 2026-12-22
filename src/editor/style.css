@@ -2390,7 +2390,8 @@ div.log-entry {
 }
 /* "Predictions active" notice beside the ANIMATE button. */
 #menubar .onion-notice,
-#menubar .boneonly-notice {
+#menubar .boneonly-notice,
+#menubar .testpose-notice {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2402,12 +2403,17 @@ div.log-entry {
   border-radius: 4px;
   padding: 1px 7px;
 }
+#menubar .testpose-notice {
+  white-space: nowrap;
+}
 #menubar .onion-notice[hidden],
-#menubar .boneonly-notice[hidden] {
+#menubar .boneonly-notice[hidden],
+#menubar .testpose-notice[hidden] {
   display: none;
 }
 #menubar .onion-notice:hover,
-#menubar .boneonly-notice:hover {
+#menubar .boneonly-notice:hover,
+#menubar .testpose-notice:hover {
   background: color-mix(in srgb, var(--warning-tint, rgb(240, 150, 60)) 12%, transparent);
 }
 /* Quick palette panel (inside a .popup). */

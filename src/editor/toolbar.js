@@ -195,7 +195,7 @@ export function render(app, el) {
           t('Weights'),
           app.meshEdit?.mode === 'weights',
           set((on) => {
-            if (!on) app.meshEdit = null;
+            if (!on) app.finishMeshEdit();
             else if (app.meshEdit) app.meshEdit.mode = 'weights';
             else app.meshEdit = { slot: meshSlot, name: meshName, mode: 'weights', radius: 40, strength: 0.5, subtract: false, selected: null };
           }),

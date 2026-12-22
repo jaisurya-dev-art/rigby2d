@@ -81,8 +81,9 @@ smoothly, and few vertices elsewhere keep the mesh light.
 A weighted mesh follows several bones. Each vertex has a weight per bone, and the weights of a vertex
 add up to 1.
 
-1. Select the bones the mesh should follow: <kbd>Ctrl</kbd>+click them in the tree.
-2. Press **Bind to N selected bones**. Each vertex is weighted to the nearest of those bones.
+1. Select the bones the mesh should follow: <kbd>Ctrl</kbd>+click them in the tree or the viewport.
+2. Press **Bind to N selected bones**. Each vertex is weighted to the nearest of those bones. Bind
+   at least two bones: with one, every vertex has all its weight on it and there is nothing to paint.
 3. Switch to **Weights** to refine them by painting. With a mesh selected in Setup mode, the
    **Weights** button on the viewport toolbar does this in one click, without opening the mesh first;
    click it again to stop painting.
@@ -97,6 +98,8 @@ add up to 1.
 | **Mode** | *Add* or *Subtract* (hold <kbd>Shift</kbd> to subtract while painting). |
 
 Drag over the mesh to paint. Colors show the paint bone's weight: red is full weight, blue none.
+Painting moves weight between bones: a stroke with the bone that already has all of a vertex's weight
+changes nothing, and the status bar says so. Pick another paint bone, or <kbd>Ctrl</kbd>+click it.
 Hover a vertex to see every bone that moves it, with its share as a percentage, strongest first
 (for example *shin 87% · thigh 13%*).
 **Unbind** removes the weights; the mesh then follows its slot's bone only.
@@ -129,7 +132,8 @@ You don't need a test animation to see what the weights do. While painting:
 - **Wiggle** swings the paint bone back and forth (by the angle next to it) while you paint, so every
   stroke shows its effect at once. For a bone in an IK chain it swings the chain's target.
 - **Reset** puts every bone back. The setup pose never changes: the test pose is for looking only, is
-  not saved, and ends when you leave weight painting.
+  not saved, and ends when you leave weight painting. While it is on, the orange **Test pose · Reset**
+  notice in the menu bar does the same in one click. Undo doesn't reset the test pose.
 
 > [!TIP]
 > A crease at a joint means the weights change too suddenly across it: wiggle the bone and paint a
