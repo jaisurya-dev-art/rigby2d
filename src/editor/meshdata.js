@@ -21,6 +21,104 @@ export function replaceAttachment(doc, old, neu) {
   }
 }
 
+const round = (v) => Math.round(v * 1e6) / 1e6;
+
+/** The linear part of a world transform as a function of a vector, and its inverse. */
+function linear(m) {
+  const [ox, oy] = m.apply([0, 0]);
+  const inv = m.inverse();
+  const [ix, iy] = inv.apply([0, 0]);
+  return {
+    to: ([x, y]) => {
+      const [px, py] = m.apply([x, y]);
+      return [px - ox, py - oy];
+    },
+    from: ([x, y]) => {
+      const [px, py] = inv.apply([x, y]);
+      return [px - ix, py - iy];
+    },
+  };
+}
+
+/**
+ * What one deform key does to each vertex, in setup-pose world space, for a mesh laid out as
+ * `layout` ({ weights } or { bone }): a weighted vertex moves by the weighted sum of its offsets,
+ * each turned by its own bone.
+ */
+function keyMoves(values, layout, frames) {
+  const moves = [];
+  let k = 0;
+  if (layout.weights) {
+    for (const vertex of layout.weights) {
+      let x = 0;
+      let y = 0;
+      for (const w of vertex) {
+        const [dx, dy] = frames(w.bone).to([values[k] ?? 0, values[k + 1] ?? 0]);
+        x += dx * w.weight;
+        y += dy * w.weight;
+        k += 2;
+      }
+      moves.push([x, y]);
+    }
+  } else {
+    const f = frames(layout.bone);
+    for (let i = 0; i < layout.count; i++, k += 2) moves.push(f.to([values[k] ?? 0, values[k + 1] ?? 0]));
+  }
+  return moves;
+}
+
+/**
+ * Rewrites the deform keys of `slot`'s attachment `name` from the old vertex layout `old` to the
+ * mesh's new one (same vertices, different bones: weights edited, bound or unbound), so corrective
+ * shapes survive a weight edit. A vertex that kept its bones keeps its offsets exactly; one that
+ * gained or lost a bone gets offsets that move it just as far in the setup pose, each bone carrying
+ * the same move in its own space. Returns how many timelines it rewrote.
+ */
+function remapDeformKeys(doc, slot, att, old, pose) {
+  const neu = att.weights ? { weights: att.weights } : { bone: doc.slots[slot].bone, count: att.vertices.length / 2 };
+  const cache = new Map();
+  const frames = (bone) => {
+    if (!cache.has(bone)) cache.set(bone, linear(pose.world[bone]));
+    return cache.get(bone);
+  };
+  const same = (i) => old.weights && neu.weights && old.weights[i].length === neu.weights[i].length && old.weights[i].every((w, j) => w.bone === neu.weights[i][j].bone);
+  const length = (layout) => (layout.weights ? layout.weights.reduce((n, v) => n + v.length * 2, 0) : layout.count * 2);
+  const oldLength = length(old);
+  // Where each vertex's offsets start in an old key.
+  const starts = [];
+  if (old.weights) old.weights.reduce((n, v) => (starts.push(n), n + v.length * 2), 0);
+  let rewritten = 0;
+  for (const anim of doc.animations) {
+    for (const t of anim.deform) {
+      if (t.slot !== slot || t.attachment !== att.name) continue;
+      for (const key of t.keys) {
+        const { offset = 0, vertices = [] } = key.value ?? {};
+        const values = new Array(oldLength).fill(0);
+        vertices.forEach((v, j) => {
+          if (offset + j < oldLength) values[offset + j] = v;
+        });
+        const moves = keyMoves(values, old, frames);
+        const out = [];
+        if (neu.weights) {
+          neu.weights.forEach((vertex, i) => {
+            const start = starts[i] ?? 0;
+            vertex.forEach((w, j) => {
+              if (same(i)) out.push(values[start + 2 * j], values[start + 2 * j + 1]);
+              else out.push(...frames(w.bone).from(moves[i]).map(round));
+            });
+          });
+        } else {
+          const f = frames(neu.bone);
+          for (const m of moves) out.push(...f.from(m).map(round));
+        }
+        key.value = { offset: 0, vertices: out };
+      }
+      rewritten++;
+    }
+  }
+  return rewritten;
+}
+
 /** Removes deform keys of an attachment (they no longer match its vertices). Returns how many. */
 export function dropDeformKeys(doc, slot, name) {
   let removed = 0;
@@ -105,6 +203,9 @@ export function meshState(doc, slot, att) {
  */
 export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
   const before = deformLayout(att);
+  const old = att.weights
+    ? { weights: att.weights.map((v) => v.map((w) => ({ bone: w.bone, weight: w.weight }))) }
+    : { bone: doc.slots[slot].bone, count: (att.vertices?.length ?? 0) / 2 };
   const pose = new Pose(doc);
   att.uvs = state.uvs.flat();
   att.hull = state.hull;
@@ -129,7 +230,15 @@ export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
     att.vertices = state.points.flatMap((p) => inv.apply(p));
     delete att.weights;
   }
-  return deformLayout(att) === before ? 0 : dropDeformKeys(doc, slot, att.name);
+  if (deformLayout(att) === before) return 0;
+  // Same vertices, other bones: the keys are rewritten for the new bones. Vertices added or
+  // removed: they can no longer be matched, so they go.
+  const count = old.weights ? old.weights.length : old.count;
+  if (count === state.points.length) {
+    remapDeformKeys(doc, slot, att, old, pose);
+    return 0;
+  }
+  return dropDeformKeys(doc, slot, att.name);
 }
 
 /** Binds the mesh to bones with automatic weights. */
