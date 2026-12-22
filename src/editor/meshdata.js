@@ -4,7 +4,7 @@
 // Shared by the editor's mesh tool and the MCP server (so it must stay importable under Node).
 
 import { toAffine } from '../core/math.js';
-import { autoWeights, deformLayout, edgeRings, triangulateMesh, triangulateRings } from '../core/meshgeom.js';
+import { autoWeights, barycentric, deformLayout, edgeRings, triangulateMesh, triangulateRings } from '../core/meshgeom.js';
 import { Pose } from '../core/pose.js';
 
 /** Every list holding attachments (default skin per slot, then named skins). */
@@ -196,8 +196,60 @@ export function meshState(doc, slot, att) {
   return { points, uvs, weights, hull: att.hull ?? points.length, triangles: att.triangles.slice(), edges: att.edges ? att.edges.slice() : null };
 }
 
+/** How far two setup positions may differ and still be the same place. */
+const SAME = 1e-9;
+
 /**
- * Writes edited world-space data back into the mesh (re-triangulated). Returns the number of
+ * Where edited points belong in the bind of a mesh about to be written. What the editor shows can
+ * include a corrective shape a slider constraint applies in the setup pose; that shape stays in its
+ * deform keys and must not be written into the mesh as well. Returns a function: for vertex `i` of
+ * `state`, { at (its world position without the corrective shape), move (how far the edit moved it),
+ * from (its index in the old mesh, or -1 for a new vertex) }. Call it before changing the mesh.
+ */
+function bindPoints(doc, slot, att, state, pose) {
+  const pairs = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
+  const shown = pairs(pose.worldVertices(doc, slot, att));
+  const bare = new Pose(doc);
+  bare.deform.clear();
+  const plain = pairs(bare.worldVertices(doc, slot, att));
+  const uvs = att.uvs.slice();
+  const triangles = att.triangles?.slice() ?? [];
+  const near = (a, b) => Math.abs(a[0] - b[0]) < SAME && Math.abs(a[1] - b[1]) < SAME;
+  const find = (i) => {
+    if (shown.length === state.points.length) return i;
+    const [u, v] = state.uvs[i];
+    return shown.findIndex((q, k) => near(q, state.points[i]) && uvs[2 * k] === u && uvs[2 * k + 1] === v);
+  };
+  /** The corrective shape at a new point, blended from the old triangle it is in (or nearest to). */
+  const shapeAt = (p) => {
+    let best = null;
+    for (let t = 0; t + 2 < triangles.length; t += 3) {
+      const ids = triangles.slice(t, t + 3);
+      const b = barycentric(p, ...ids.map((k) => shown[k]));
+      if (!b) continue;
+      const inside = Math.min(...b);
+      if (!best || inside > best.inside) best = { inside, ids, b };
+    }
+    if (!best) return [0, 0];
+    const part = best.b.map((x) => Math.max(0, x));
+    const sum = part.reduce((n, x) => n + x, 0) || 1;
+    return [0, 1].map((k) => best.ids.reduce((n, id, j) => n + ((shown[id][k] - plain[id][k]) * part[j]) / sum, 0));
+  };
+  return (i) => {
+    const p = state.points[i];
+    const from = find(i);
+    if (from < 0) {
+      const [x, y] = shapeAt(p);
+      return { at: [p[0] - x, p[1] - y], move: [0, 0], from };
+    }
+    const move = near(p, shown[from]) ? [0, 0] : [p[0] - shown[from][0], p[1] - shown[from][1]];
+    return { at: [plain[from][0] + move[0], plain[from][1] + move[1]], move, from };
+  };
+}
+
+/**
+ * Writes edited world-space data back into the mesh (re-triangulated). A vertex that wasn't moved
+ * keeps its exact place on every bone it already had. Returns the number of
  * deform keys removed: only when the deform layout changed (see deformLayout), as when vertices
  * are added or removed or a vertex gains or loses a bone.
  */
@@ -207,6 +259,9 @@ export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
     ? { weights: att.weights.map((v) => v.map((w) => ({ bone: w.bone, weight: w.weight }))) }
     : { bone: doc.slots[slot].bone, count: (att.vertices?.length ?? 0) / 2 };
   const pose = new Pose(doc);
+  const bound = bindPoints(doc, slot, att, state, pose);
+  const binds = state.points.map((_, i) => bound(i));
+  const oldWeights = att.weights;
   att.uvs = state.uvs.flat();
   att.hull = state.hull;
   if (topology) {
@@ -218,16 +273,21 @@ export function writeMesh(doc, slot, att, state, { topology = true } = {}) {
     else delete att.edges;
   }
   if (state.weights) {
-    att.weights = state.points.map((p, i) =>
+    att.weights = binds.map(({ at, move, from }, i) =>
       state.weights[i].map(({ bone, weight }) => {
-        const [x, y] = pose.world[bone].inverse().apply(p);
+        const had = from < 0 ? null : oldWeights?.[from]?.find((w) => w.bone === bone);
+        if (had) {
+          const [dx, dy] = move[0] || move[1] ? linear(pose.world[bone]).from(move) : [0, 0];
+          return { bone, x: had.x + dx, y: had.y + dy, weight };
+        }
+        const [x, y] = pose.world[bone].inverse().apply(at);
         return { bone, x, y, weight };
       }),
     );
     delete att.vertices;
   } else {
     const inv = pose.world[doc.slots[slot].bone].inverse();
-    att.vertices = state.points.flatMap((p) => inv.apply(p));
+    att.vertices = binds.flatMap(({ at }) => inv.apply(at));
     delete att.weights;
   }
   if (deformLayout(att) === before) return 0;

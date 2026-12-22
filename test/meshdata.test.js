@@ -144,3 +144,74 @@ test('removing a vertex still drops keys that can no longer match', () => {
   assert.equal(removed, 1);
   assert.equal(anim.deform.length, 0);
 });
+
+/** The elbow with its corrective animation driven by a slider that is already on in the setup pose. */
+function sliderRig() {
+  const sk = rig();
+  corrective(sk);
+  const helper = sk.boneIndex('helper');
+  sk.addBone(makeBone('driver', sk.boneIndex('upper'), transform(0, 0, 40), 10));
+  sk.animations[0].bones.push({ bone: helper, rotate: [{ time: 0, value: 0, curve: 'linear' }, { time: 1, value: 30, curve: 'linear' }] });
+  sk.extra = { ...sk.extra, constraints: [{ index: 0, data: { type: 'slider', name: 'bend', animation: 'bend', bone: 'driver', property: 'rotate', local: true, scale: 0.01 } }] };
+  assert.ok(new Pose(sk).deform.size, 'the slider bends the mesh in the setup pose');
+  return sk;
+}
+
+/** The mesh as shown with the driver bone turned `degrees` from its setup rotation. */
+function bent(doc, degrees) {
+  const anim = new Animation('probe', 1);
+  anim.bones.push({ bone: doc.boneIndex('driver'), rotate: [{ time: 0, value: degrees, curve: 'linear' }] });
+  return at(doc, anim, 0);
+}
+
+const BENDS = [-40, 0, 25, 60];
+
+test('writing a mesh back unchanged leaves it exactly as it was, with a slider on in the setup pose', () => {
+  const doc = sliderRig();
+  const att = doc.slots[0].attachments[0];
+  const before = structuredClone(att.weights);
+  for (let n = 0; n < 3; n++) editWeights(doc, 0, att, () => {});
+  assert.deepEqual(att.weights, before);
+});
+
+test('a weight edit moves no other vertex, and the edited one stays put in the setup pose', () => {
+  const doc = sliderRig();
+  const att = doc.slots[0].attachments[0];
+  const before = BENDS.map((d) => bent(doc, d));
+  editWeights(doc, 0, att, (s) => {
+    s.weights[0] = [{ bone: doc.boneIndex('helper'), weight: 0.8 }, { bone: doc.boneIndex('upper'), weight: 0.2 }];
+  });
+  BENDS.forEach((d, i) => near(bent(doc, d).slice(1), before[i].slice(1), `at ${d}`));
+  near(bent(doc, 0), before[1], 'setup pose');
+});
+
+test('moving a vertex moves it exactly as far as it was dragged, and only that one', () => {
+  const doc = sliderRig();
+  const att = doc.slots[0].attachments[0];
+  const want = bent(doc, 0);
+  for (const i of [0, 2]) {
+    const state = meshState(doc, 0, att);
+    state.points[i] = [state.points[i][0] + 7, state.points[i][1] - 3];
+    want[i] = state.points[i].slice();
+    writeMesh(doc, 0, att, state, { topology: false });
+    near(bent(doc, 0), want, `after moving vertex ${i}`);
+  }
+});
+
+test('adding a vertex keeps the others where they were bound', () => {
+  const doc = sliderRig();
+  const att = doc.slots[0].attachments[0];
+  const before = structuredClone(att.weights);
+  const state = meshState(doc, 0, att);
+  const mid = (list) => [0, 1].map((k) => (list[0][k] + list[2][k]) / 2);
+  state.points.push(mid(state.points));
+  state.uvs.push(mid(state.uvs));
+  state.weights.push([{ bone: doc.boneIndex('upper'), weight: 1 }]);
+  writeMesh(doc, 0, att, state);
+  assert.deepEqual(att.weights.slice(0, 4), before);
+  // The new vertex sits halfway along the edge once the corrective shape is off.
+  const pose = new Pose(doc);
+  pose.deform.clear();
+  const flat = pose.worldVertices(doc, 0, att);
+  for (const k of [0, 1]) assert.ok(Math.abs(flat[8 + k] - (flat[k] + flat[4 + k]) / 2) < 1e-6);
+});
