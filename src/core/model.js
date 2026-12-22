@@ -153,6 +153,12 @@ export class Skeleton {
      * (a bone, an animation, a slider) is ordinary data; this is how to rebuild it. Work files only.
      */
     this.turns = [];
+    /**
+     * Limb depth (editor/limbdepth.js): { name, kind, upper, lower, end, angle, perspective, endScale,
+     * shade, reach, parts: [{ slot, attachment, role }], copies, control, animation, constraint,
+     * wholeAnimation, wholeConstraint }. Like turns: how to rebuild ordinary data. Work files only.
+     */
+    this.limbs = [];
     /** Warp deformers (editor/warp.js) and the deform keys meshes had before warps added theirs. Work files only. */
     this.warps = [];
     this.warpBase = {};
@@ -811,6 +817,7 @@ function readSkeleton(o) {
   sk.warps = Array.isArray(o.warps) ? o.warps.filter((w) => w && typeof w.name === 'string' && w.rect && Number.isInteger(w.cols) && Number.isInteger(w.rows)) : [];
   sk.warpBase = o.warpBase && typeof o.warpBase === 'object' && !Array.isArray(o.warpBase) ? o.warpBase : {};
   sk.turns = Array.isArray(o.turns) ? o.turns.filter((x) => x && typeof x.name === 'string' && typeof x.bone === 'string' && Array.isArray(x.parts)) : [];
+  sk.limbs = Array.isArray(o.limbs) ? o.limbs.filter((x) => x && typeof x.name === 'string' && typeof x.upper === 'string' && typeof x.lower === 'string' && Array.isArray(x.parts)) : [];
   sk.poses = readPoses(o.poses);
   sk.controllers = readControllers(o.controllers);
   sk.stateMachines = readStateMachines(o.stateMachines);
@@ -978,6 +985,7 @@ function writeSkeleton(sk) {
   if (sk.locked.bones.length || sk.locked.slots.length) out.locked = raw(sk.locked);
   if (sk.slotGroups.length) out.slotGroups = raw(sk.slotGroups);
   if (sk.turns.length) out.turns = raw(sk.turns);
+  if (sk.limbs.length) out.limbs = raw(sk.limbs);
   if (sk.warps.length) out.warps = raw(sk.warps);
   if (Object.keys(sk.warpBase).length) out.warpBase = raw(sk.warpBase);
   if (sk.poses.length) out.poses = raw(sk.poses);

@@ -19,6 +19,7 @@ import { FPS_PRESETS, SIZE_PRESETS, formatFps, hexToRgba, rgbaToHex } from './ou
 import { posesUi } from './poseui.js';
 import { vectorUi } from './vectorui.js';
 import { turnUi } from './turnui.js';
+import { limbUi } from './limbui.js';
 import { warpUi } from './warpui.js';
 import { effectsUi, filmProjectUi, particlesUi } from './filmfxui.js';
 import { has } from './workspaces.js';
@@ -175,6 +176,7 @@ function boneUi(app, b) {
       setupMode && b !== 0 ? button(t('Delete'), { kind: 'danger', icon: 'trash-2', onclick: () => edit.deleteSelection(app) }) : null,
     ),
     turnUi(app, b),
+    limbUi(app, b),
     warpUi(app, b),
     effectsUi(app, { bone: bone.name }),
     particlesUi(app, b),

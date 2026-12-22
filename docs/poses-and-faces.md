@@ -120,6 +120,80 @@ that play them from the control bone's x and y. Additive means turn and tilt com
 any other mesh animation on those parts. In a game, move the control bone to make the character look
 at something: the player, the cursor, whoever is talking.
 
+## Limb depth
+
+An arm or a leg can swing toward or away from the camera, like a knee raised at the viewer, a punch
+thrown at the camera or a leg kicking back, with one control per limb. Select the upper arm or thigh
+and, in the inspector's **Limb depth** section, press **Add depth** (in Setup mode). The section finds
+the limb's bones (the upper limb, the lower limb below it, and the hand or foot below that) and the
+parts on them.
+
+Drag the new **control bone** (`upperarm-depth-control`, beside the elbow or knee): along the limb
+swings the forearm or shin around the elbow or knee, across it swings the upper arm or thigh around
+the shoulder or hip. Or use the **Forearm** (**Shin**) and **Upper arm** (**Thigh**) sliders: left is
+away from the camera, right is toward it, double-click for flat. In Animate mode the sliders key the
+control bone.
+
+Or tick **Drag the hand to set the depth** (**Drag the foot**): a **handle** bone appears where the
+hand or foot is. Drag it and the forearm or shin turns to follow it. Drag it toward the elbow or
+knee and the forearm or shin swings toward the camera, the hand or foot landing right on the handle,
+like pushing a punch at the viewer. Keying the handle animates both at once. The upper arm or thigh
+still swings with the control bone.
+
+The swing starts from whatever pose the limb is in. To raise a knee at the camera, turn the thigh out
+to the side and let the shin hang, then swing the thigh toward the camera: the thigh shortens, the
+knee comes up in front of the hip, and the shin keeps hanging below it at its full length.
+
+When a bone swings:
+
+- Its parts **foreshorten** along the bone like a tube: the end keeps some depth (an opening seen
+  at an angle), what reaches past the joint keeps its shape and outline, and with **perspective**
+  the near end gets wider.
+- The next bone comes in to the shortened joint and keeps its own direction and length.
+- The **hand or foot** grows toward the camera and foreshortens with the forearm or shin.
+- **In front and behind** change places: a forearm swinging away goes behind the upper arm and its
+  sleeve covers the hand; a forearm, or a thigh, swinging toward the camera comes in front.
+- With **In front of the body**, a limb pointing at the camera comes in front of everything else
+  but the part it hangs from (a thigh stays tucked under the hips).
+- An **elbow or knee piece** keeps its shape. A **cuff** (a sleeve opening, a trouser hem) is drawn
+  as seen pointing at the camera: it opens up from a flat line as its bone turns toward the camera,
+  and the hand or foot comes out in front of it.
+- Pointing at the camera, you **see into the sleeve** or trouser leg: a darker copy of the forearm
+  or shin becomes the opening at its end, rimmed by its own outline. It is made for you when the
+  forearm or shin is a sleeve or trouser leg (it has a cuff or a wrist or ankle piece, or its name
+  says so). A bare forearm or shin has none: the hand or foot closes it.
+- A **wrist or ankle** piece (a bit of bare arm or leg drawn under the sleeve, named wrist, ankle or
+  exposed) comes out of that opening, with the hand or foot in front of it.
+- With **Shading**, the side swinging away gets darker.
+
+| Setting | Meaning |
+| --- | --- |
+| **Angle** | The largest swing out of the picture, at the control's full reach (80° by default). |
+| **Perspective** | How much wider the near end gets: 0 none. |
+| **Hand size** / **Foot size** | How much the hand or foot grows toward the camera. |
+| **Shading** | How much darker the far side gets: 0 off. |
+| **In front of the body** | A limb pointing at the camera is drawn in front of everything but the part it hangs from (on by default). |
+| **See into the sleeve** / **See into the trouser leg** | Pointing at the camera, the end of the forearm or shin opens into the sleeve or trouser leg (on for clothing, off for a bare limb). |
+| **Drag the hand** / **Drag the foot** | The forearm or shin follows a handle, and swings toward the camera as the handle nears the elbow or knee (off by default). |
+| **Parts** | Each part's role: upper limb, lower limb, hand or foot, elbow or knee piece, cuff, wrist or ankle, or not part of it. |
+
+Parts are found from the bones they are on; a part named elbow, knee or joint becomes the elbow or
+knee piece, and one named cuff, opening or hem becomes the cuff. Nothing is drawn for you: draw what
+a swing reveals yourself, such as a separate hand, the forearm under a sleeve, an elbow piece or the
+sleeve opening.
+
+**Rebuild** measures the limb again after you change the pictures or bones; **Remove** takes the
+depth out (the meshes stay). Changing a setting rebuilds it at once, and keys on the control bone are
+kept.
+
+The depth is ordinary skeleton data, so every runtime plays it: two animations (`upperarm-depth` for
+the lower limb and `upperarm-depth-upper` for the upper one) with mesh keys in each bone's own space,
+translate keys that bring the next bone in, hand or foot scale keys, and alpha keys on copies of the
+limb's parts (named `-over`) that put the near part in front. Two additive slider constraints play
+them from the control bone's x and y. The copies are how parts change places without draw order keys,
+which would replace the character's own draw order. Deform keys you add to the limb's parts yourself
+are not copied to the copies.
+
 ## Poses in exports
 
 Poses and face controls are editing tools: they are saved in the `.rigby` file but not in skeleton

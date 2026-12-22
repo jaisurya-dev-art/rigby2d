@@ -28,7 +28,7 @@ export const TURN_DEFAULTS = { angle: 20, tilt: 12, bulge: 0.4, reach: 100 };
 const RIGID = 0.7;
 
 /** Bones in `root`'s branch (itself and every bone below it). */
-function branch(doc, root) {
+export function branch(doc, root) {
   const out = new Set([root]);
   doc.bones.forEach((b, i) => {
     for (let p = b.parent; p !== null && p !== undefined; p = doc.bones[p].parent) {
@@ -44,7 +44,7 @@ function branch(doc, root) {
 }
 
 /** The attachment a slot shows in the setup pose (default skin or the active one). */
-function shown(doc, slot) {
+export function shown(doc, slot) {
   const s = doc.slots[slot];
   return s.attachment ? doc.attachment(slot, s.attachment) : null;
 }
@@ -58,7 +58,7 @@ export function turnSlots(doc, bone) {
 }
 
 /** World vertices (flat x, y) of a slot's shown picture in `pose`, without any deform. */
-function worldPoints(doc, pose, slot, att) {
+export function worldPoints(doc, pose, slot, att) {
   if (att.type === 'region') {
     const m = toAffine(att.offset);
     const hw = att.width / 2;
@@ -220,7 +220,7 @@ export function regionToGrid(att, cells) {
 }
 
 /** Replaces `old` with `neu` wherever it is listed (default skin and other skins). */
-function replaceAttachment(doc, old, neu) {
+export function replaceAttachment(doc, old, neu) {
   const lists = doc.slots.map((s) => s.attachments);
   for (const skin of doc.skins) for (const e of skin.slots) lists.push(e.attachments);
   for (const list of lists) {
