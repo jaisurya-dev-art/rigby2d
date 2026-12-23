@@ -109,12 +109,23 @@ Hover a vertex to see every bone that moves it, with its share as a percentage, 
 Select a vertex in **Vertices** mode and **Vertex weights** lists every bone it follows with its exact
 percentage. Select several to set them all at once: `~` marks an average where they differ.
 
+![Vertex weights in the inspector: UpperArm_R 35% and Forearm_R 12.5%, both locked, and Piega_R 52.5%](images/mesh-vertex-weights.jpg "Two typed values are locked, and the third bone has the rest.")
+
+*Art: Alistair from Sin Destiny, by Cristian*
+
+1. Pick bones in **Add a bone…** until every bone you need has a row.
+2. Click a value, type the percentage and press <kbd>Tab</kbd> to go to the next one.
+3. The last bone gets what is left, so you never have to work it out.
+
+
 - **Type or drag a value** and the bones you have not typed yet share the rest, so the total stays at
   100%. A typed value is locked (the closed lock) and holds while you type the next ones. If the locked
   values leave no room, they give way to the newest one.
 - **Add a bone…** adds a row at 0%, ready for a value. **✕** removes a bone and gives its weight to the
   others.
 - **Normalize** scales weights that do not add up to 100%, as in some imported meshes.
+- **Click a bone's name** to make it the paint bone.
+- The table is also in **Weights** mode, above the weight tools, for the same selected vertices.
 
 For a seam between two meshes, [weld the vertices](#welding-two-meshes) instead of typing the same
 numbers twice: whatever you set on one side is set on the other.
@@ -171,12 +182,22 @@ belly on top of the skeletal animation.
 A sleeve in two images, an upper arm and a forearm, opens at the elbow unless both meshes move alike
 there. **Weld** ties chosen vertices of one mesh to vertices of another, so you shape the seam once.
 
+![The same elbow bent twice: without welding the seam is open, welded it is closed](images/mesh-weld-compare.jpg "The same edit on the upper arm, without and with welding.")
+
+*Art: Alistair from Sin Destiny, by Cristian*
+
+
 1. Edit one of the meshes in Setup mode, in **Vertices**, and select the vertices of the seam.
 2. In the **Weld** section, press **Weld selected…**. The nearest mesh is chosen and each vertex is
    paired with the nearest one there; dashed lines in the viewport show the pairs. Choose another mesh in
    **Weld to**, or, with a single vertex selected, **Pick the other vertex** and click it.
 3. **Keep** is the side that stays as it is. The panel says what changes on the other one.
 4. Press **Weld**. Welded vertices have a green ring.
+
+![The Weld section with three pairs found on the Forearm_R mesh](images/mesh-weld-pairs.jpg "Three seam vertices, each paired with the one on the forearm.")
+
+*Art: Alistair from Sin Destiny, by Cristian*
+
 
 From then on, whatever you do to one side also happens to the other, in one undo step: moving the vertex,
 painting or smoothing its weights, and keying corrective shapes in Animate mode. All other vertices of
@@ -186,6 +207,9 @@ both meshes stay independent, so the inside of an elbow can still fold.
 > A deform key eases every vertex of its mesh at once. Where a welded vertex has corrective shapes, both
 > meshes therefore share key times and easing: retiming, easing or deleting a key on one does the same on
 > the other. In animations where no welded vertex is shaped, each mesh keeps its own timing.
+
+To check a seam, bend the joint in Animate mode, or paint in **Weights** mode with
+[**Wiggle**](#testing-weights-while-you-paint) on.
 
 **Unweld** ends it and leaves both meshes as they are. Removing a welded vertex or unbinding its mesh
 unwelds it too. Generating a mesh again keeps its welded vertices. Welds are saved in the `.rigby` file

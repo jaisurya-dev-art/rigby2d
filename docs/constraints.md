@@ -160,11 +160,31 @@ units smiles fully.
 
 ### Corrective shapes
 
-A slider can also fix a mesh while a joint bends: key the shape with [deform keys](meshes.md) in an
-animation of its own, and drive it from the bone's rotation. To change such a shape later, open that
-animation and scrub. The joint is shown at the bend where the slider plays that frame, so you shape what
-you will see. Shaping the mesh in another animation has no effect while the slider sets its shape, so the
-mesh panel says which animation holds it, and **Edit this shape there** opens it at the same bend.
+A slider can also fix a mesh while a joint bends: an elbow that pinches, a knee that loses its volume.
+The shape is keyed once, in an animation of its own, and the bone's rotation plays it everywhere.
+
+1. Make a new animation for the shape, for example `elbow_fix`.
+2. Select the mesh, press **Deform mesh** and key two [shapes](meshes.md#deforming-in-animate-mode): the
+   mesh as it is at the start, for the straight joint, and the corrected mesh later, for the bent one.
+3. Add a slider with `elbow_fix` as its **Animation**. Set **Bone** to the forearm and **Property** to
+   rotation, then change **Scale** until the full bend reaches the corrected key.
+
+To change the shape later, open its animation and scrub. The joint is shown at the bend where the slider
+plays that frame, so you shape exactly what you will see.
+
+![The elbow is bent while its corrective animation is open, with two seam vertices selected](images/corrective-shape.jpg "Shaping the elbow at the bend where it is used.")
+
+*Art: Alistair from Sin Destiny, by Cristian*
+
+In any other animation the slider sets the mesh's shape, so keys there would have no effect. The mesh panel
+says which animation holds the shape, and **Edit this shape there** opens it at the same bend.
+
+![The mesh panel names the slider and the animation, with the button Edit this shape there](images/corrective-shape-hint.jpg "The panel shows where the shape is.")
+
+*Art: Alistair from Sin Destiny, by Cristian*
+
+If the joint is two images, [weld the seam](meshes.md#welding-two-meshes) first: a corrective shape on one
+mesh is then keyed on the other too.
 
 ## Through the runtimes
 
