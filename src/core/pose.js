@@ -639,7 +639,7 @@ export function sampleDeform(keys, time, n) {
 }
 
 /** Number of floats a deform key covers for `att` (one x/y pair per vertex or per bone weight). */
-function deformLength(att) {
+export function deformLength(att) {
   if (att.weights) return att.weights.reduce((n, v) => n + v.length * 2, 0);
   return (att.vertices?.length ?? vertexCount(att) * 2) | 0;
 }

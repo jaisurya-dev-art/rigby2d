@@ -30,6 +30,7 @@ import { createPrefs } from './prefs.js';
 import { isBackup } from './recovery.js';
 import { joinStatus, language, renderStatus, statusMessage, t, tn } from './i18n.js';
 import { uniqueAnimationNames } from '../core/machinerefs.js';
+import { applyForEditing } from './corrective.js';
 import { syncWelds, weldBase } from './weld.js';
 
 /** Default onion-skin tint colors (future = cool, past = warm), shared with the UI. */
@@ -529,6 +530,7 @@ export class App {
           if (ik && pose.local[ik.target]) pose.local[ik.target].y += swing * (this.doc.bones[b].length || 100) * (this.wiggle.angle / 90);
           else pose.local[b].rotation += this.wiggle.angle * swing;
         }
+        pose.deform.clear();
         pose.updateWorld(this.doc);
       }
     }
@@ -542,13 +544,13 @@ export class App {
       } else if (this.physics.size) {
         this.physics.clear();
       }
-      pose.apply(this.doc, anim, this.time, 1);
-      // Unkeyed changes override the animated values until they are keyed or discarded.
-      for (const [bone, channels] of this.pending) {
-        if (!pose.local[bone]) continue;
-        for (const values of Object.values(channels)) Object.assign(pose.local[bone], values);
-      }
-      pose.updateWorld(this.doc);
+      applyForEditing(this.doc, pose, anim, this.time, () => {
+        // Unkeyed changes override the animated values until they are keyed or discarded.
+        for (const [bone, channels] of this.pending) {
+          if (!pose.local[bone]) continue;
+          for (const values of Object.values(channels)) Object.assign(pose.local[bone], values);
+        }
+      });
       // Scenes: deep layers drift behind near ones as the camera moves (see core/scene.js).
       if (this.doc.scene) {
         if (this._cameraVersion !== this.version) {
@@ -669,8 +671,7 @@ export class App {
     if (dur > 0 && loop) tt = remEuclid(t, dur);
     else if (t < 0 || (dur > 0 && t > dur)) return null;
     const pose = new Pose(this.doc);
-    pose.apply(this.doc, anim, tt, 1);
-    pose.updateWorld(this.doc);
+    applyForEditing(this.doc, pose, anim, tt);
     return pose;
   }
 

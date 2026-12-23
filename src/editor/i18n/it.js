@@ -2877,4 +2877,7 @@ export default {
   "Only meshes can be welded": "Si possono saldare solo le mesh",
   "That vertex does not exist": "Quel vertice non esiste",
   "A vertex can be in one weld only": "Un vertice può far parte di una sola saldatura",
+  "The slider {slider} sets this shape. Edit it in the animation {animation}": "Lo slider {slider} imposta questa forma. Modificala nell’animazione {animation}",
+  "Edit this shape there": "Modifica lì questa forma",
+  "Opens that animation at the same bend": "Apre quell’animazione con la stessa piega",
 };

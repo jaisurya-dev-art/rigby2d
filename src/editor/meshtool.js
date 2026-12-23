@@ -7,9 +7,9 @@ import { edgeRings, fitAffine, paintWeights, uvAt, weightsAt } from '../core/mes
 import { vectorOutline } from './vectorpaper.js';
 import { generateMesh, generateOutlineMesh } from '../core/meshgen.js';
 import { makeSlot } from '../core/model.js';
-import { setKey } from '../core/animation.js';
 import { FPS, Mode } from './app.js';
 import { bindMesh, lockKey, meshLocks, meshState, regionToMesh, setMeshLocks, triangulate, unbindMesh, writeMesh } from './meshdata.js';
+import { keyShape, shapingSlider } from './corrective.js';
 import { weldPlan, weldTargets, weldsOf } from './weld.js';
 import { language, statusMessage, t } from './i18n.js';
 
@@ -639,39 +639,13 @@ export function deformVertices(app, slot, att, moves) {
   const doc = app.doc;
   const anim = app.currentAnimation();
   if (!anim || !moves.length) return;
-  const time = Math.round(app.time * FPS) / FPS;
   const pose = app.pose();
+  const slider = shapingSlider(doc, pose, anim, slot, att.name);
+  if (slider) {
+    app.setStatus(statusMessage('The slider {slider} sets this shape. Edit it in the animation {animation}', { slider: slider.name, animation: doc.animations[slider.animation].name }));
+    return;
+  }
   const flat = pose.worldVertices(doc, slot, att);
-  const n = att.weights ? att.weights.reduce((s, v) => s + v.length * 2, 0) : att.vertices.length;
-  const deltas = Array.from(pose.deform.get(`${slot}/${att.name}`) ?? new Float64Array(n));
-  const offsets = [];
-  if (att.weights) {
-    let k = 0;
-    for (const v of att.weights) {
-      offsets.push(k);
-      k += v.length * 2;
-    }
-  }
-  for (const [index, world] of moves) {
-    const move = [world[0] - flat[2 * index], world[1] - flat[2 * index + 1]];
-    const local = (bone) => pose.world[bone].inverse().applyVector(move);
-    if (att.weights) {
-      let k = offsets[index];
-      for (const w of att.weights[index]) {
-        const [dx, dy] = local(w.bone);
-        deltas[k++] += dx;
-        deltas[k++] += dy;
-      }
-    } else {
-      const [dx, dy] = local(doc.slots[slot].bone);
-      deltas[2 * index] += dx;
-      deltas[2 * index + 1] += dy;
-    }
-  }
-  // The deform timeline of this attachment in the skin that holds it.
-  const skin = doc.slots[slot].attachments.includes(att) ? null : doc.skin;
-  let timeline = anim.deform.find((d) => d.slot === slot && d.attachment === att.name && (d.skin ?? null) === skin);
-  if (!timeline) anim.deform.push((timeline = { slot, attachment: att.name, skin, keys: [] }));
-  setKey(timeline.keys, time, { offset: 0, vertices: deltas });
+  keyShape(doc, pose, anim, slot, att, moves.map(([i, to]) => [i, [to[0] - flat[2 * i], to[1] - flat[2 * i + 1]]]), app.time, FPS);
   app.changed();
 }

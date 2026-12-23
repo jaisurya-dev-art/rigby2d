@@ -2876,4 +2876,7 @@ export default {
   "Only meshes can be welded": "只能焊接网格",
   "That vertex does not exist": "该顶点不存在",
   "A vertex can be in one weld only": "一个顶点只能属于一个焊接",
+  "The slider {slider} sets this shape. Edit it in the animation {animation}": "滑块 {slider} 决定此形状。请在动画 {animation} 中编辑",
+  "Edit this shape there": "到那里编辑此形状",
+  "Opens that animation at the same bend": "在相同弯曲程度下打开该动画",
 };

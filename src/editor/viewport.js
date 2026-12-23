@@ -2,6 +2,7 @@
 // The canvas: draws the rig and handles pan/zoom, selection and the transform tools.
 
 import { has } from './workspaces.js';
+import { applyForEditing } from './corrective.js';
 import { animationBounds, describeOutput, outputFrame } from './output.js';
 import { Affine, toAffine, transform, wrapDegrees } from '../core/math.js';
 import { makeBone } from '../core/model.js';
@@ -756,8 +757,7 @@ export class Viewport {
       const pose = new Pose(app.doc);
       for (let f = 0; f <= frames; f += step) {
         pose.reset(app.doc);
-        pose.apply(app.doc, anim, f / FPS, 1);
-        pose.updateWorld(app.doc);
+        applyForEditing(app.doc, pose, anim, f / FPS);
         bones.forEach((b, i) => tracks[i].push(pose.world[b].apply([app.doc.bones[b].length, 0])));
       }
       const keyed = bones.map((b) => new Set(Object.values(anim.boneTimeline(b) ?? {}).filter(Array.isArray).flatMap((ks) => ks.map((k) => Math.round(k.time * FPS / step)))));

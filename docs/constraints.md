@@ -158,6 +158,14 @@ For example, make an animation `smile` that goes from neutral (time 0) to a full
 a slider for it, and set **Bone** to a `smile_ctrl` bone with *Y* × 0.01: moving the control up 100
 units smiles fully.
 
+### Corrective shapes
+
+A slider can also fix a mesh while a joint bends: key the shape with [deform keys](meshes.md) in an
+animation of its own, and drive it from the bone's rotation. To change such a shape later, open that
+animation and scrub. The joint is shown at the bend where the slider plays that frame, so you shape what
+you will see. Shaping the mesh in another animation has no effect while the slider sets its shape, so the
+mesh panel says which animation holds it, and **Edit this shape there** opens it at the same bend.
+
 ## Through the runtimes
 
 The JavaScript and Rust runtimes evaluate all five constraint types with their keys. See

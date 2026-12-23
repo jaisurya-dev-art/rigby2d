@@ -2875,4 +2875,7 @@ export default {
   "Only meshes can be welded": "Сваривать можно только сетки",
   "That vertex does not exist": "Такой вершины нет",
   "A vertex can be in one weld only": "Вершина может входить только в одну сварку",
+  "The slider {slider} sets this shape. Edit it in the animation {animation}": "Эту форму задаёт слайдер {slider}. Измените её в анимации {animation}",
+  "Edit this shape there": "Изменить форму там",
+  "Opens that animation at the same bend": "Открывает ту анимацию при том же сгибе",
 };

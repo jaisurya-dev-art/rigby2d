@@ -15,7 +15,7 @@ import { limitBones, mirrorWeights, normalizeWeights, pruneWeights, setWeight, s
 import { MESH_DEFAULTS } from '../core/meshgen.js';
 import { eventUi, skinUi } from './skineventui.js';
 import { dragValue, h, select, textField } from './widgets.js';
-import { button, iconButton, section, toggleButton } from './ui.js';
+import { button, hint, iconButton, section, toggleButton } from './ui.js';
 import { FPS_PRESETS, SIZE_PRESETS, formatFps, hexToRgba, rgbaToHex } from './output.js';
 import { posesUi } from './poseui.js';
 import { vectorUi } from './vectorui.js';
@@ -23,6 +23,7 @@ import { turnUi } from './turnui.js';
 import { limbUi } from './limbui.js';
 import { weldUi } from './weldui.js';
 import { weldsOf } from './weld.js';
+import { shapingSlider } from './corrective.js';
 import { warpUi } from './warpui.js';
 import { effectsUi, filmProjectUi, particlesUi } from './filmfxui.js';
 import { has } from './workspaces.js';
@@ -805,15 +806,26 @@ export function startMeshEdit(app, slot, name) {
 }
 
 /** Mesh editing controls, shown while a mesh is being edited. */
+/** Opens the animation a slider plays, at the time it plays now, to edit the shape on screen. */
+function openShape(app, slider) {
+  app.setTime(slider.time);
+  app.anim = slider.animation;
+  app.selectedKeys.clear();
+  app.changed();
+}
+
 function meshUi(app) {
   const e = app.meshEdit;
   if (!e) return null;
   const att = app.doc.attachment(e.slot, e.name);
   if (!att || att.type !== 'mesh') return null;
   if (app.mode === Mode.Animate) {
+    const slider = app.currentAnimation() ? shapingSlider(app.doc, app.pose(), app.currentAnimation(), e.slot, e.name) : null;
     return [
       h('h2', null, t('Deform mesh: {name}', { name: e.name })),
       h('div', { class: 'small weak' }, t('Drag vertices to key them at this frame, or drag a box to move several together. The keys show in the dopesheet as the deform row.')),
+      slider ? hint(t('The slider {slider} sets this shape. Edit it in the animation {animation}', { slider: slider.name, animation: app.doc.animations[slider.animation].name })) : null,
+      slider ? h('div', { class: 'buttons' }, button(t('Edit this shape there'), { icon: 'crosshair', title: t('Opens that animation at the same bend'), onclick: () => openShape(app, slider) })) : null,
       weldsOf(app.doc, e.slot, att).length ? h('div', { class: 'small weak' }, t('Welded vertices are keyed on both meshes, and both keep the same key times and easing.')) : null,
       h('div', { class: 'buttons' }, button(t('Finish editing'), { kind: 'primary', icon: 'check', onclick: () => ((app.meshEdit = null), app.changed()) })),
       h('hr'),

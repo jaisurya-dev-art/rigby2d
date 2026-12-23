@@ -707,16 +707,21 @@ export function solvePhysics(sk, pose, c, state, sim, delta) {
  * (value x scale + offset; the bone's local value when `local`) or, without a bone, from the
  * constraint's own time. The animation is applied over the current pose with the constraint's mix.
  */
-export function solveSlider(sk, pose, c, state) {
-  const anim = sk.animations[c.animation];
-  if (!anim || state.mix <= 0) return null;
+/** Where slider `c` plays its animation (`d` seconds long): its own time, or the one its bone gives. */
+export function sliderTime(pose, c, state, d) {
   let time = state.time;
   if (c.bone !== null) {
     const value = c.local ? localProperty(pose.applied[c.bone], c.property) : worldProperty(pose.world[c.bone], c.property);
     time = value * c.scale + c.offset;
   }
-  const d = anim.duration;
   if (d > 0) time = c.loop ? ((time % d) + d) % d : Math.min(d, Math.max(0, time));
+  return time;
+}
+
+export function solveSlider(sk, pose, c, state) {
+  const anim = sk.animations[c.animation];
+  if (!anim || state.mix <= 0) return null;
+  const time = sliderTime(pose, c, state, anim.duration);
   // Apply onto the constrained (applied) transforms, then recompute world transforms.
   const local = pose.local;
   pose.local = pose.applied;
