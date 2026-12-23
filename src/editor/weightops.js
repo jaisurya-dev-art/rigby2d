@@ -84,6 +84,41 @@ export function setWeight(weights, bone, value, only = null) {
   });
 }
 
+/**
+ * One vertex's weights with `bone` at exactly `value` (0 to 1), for typing them one after another. The
+ * other bones make room, those in `locked` (a Set) only when the rest cannot: with every value but one
+ * locked, the last one gets what is left. A new list, always adding up to 1.
+ */
+export function shareWeight(list, bone, value, locked = new Set()) {
+  const others = list.filter((w) => w.bone !== bone);
+  const sum = (l) => l.reduce((s, w) => s + w.weight, 0);
+  if (!(sum(others) > 0)) return [{ bone, weight: 1 }];
+  const v = Math.min(1, Math.max(0, value));
+  const free = others.filter((w) => !locked.has(w.bone));
+  const room = 1 - v - sum(others.filter((w) => locked.has(w.bone)));
+  // Locked weights hold as long as the free ones can take the difference; otherwise all of them scale.
+  const [takes, left] = sum(free) > 0 && room >= -1e-9 ? [free, Math.max(0, room)] : [others, 1 - v];
+  const scale = left / sum(takes);
+  const out = list.map((w) => ({ bone: w.bone, weight: w.bone === bone ? v : takes.includes(w) ? w.weight * scale : w.weight }));
+  if (others.length === list.length) out.push({ bone, weight: v });
+  return tidy(out);
+}
+
+/** One vertex's weights without `bone`; the others share its weight. The only bone stays. */
+export function withoutBone(list, bone) {
+  const rest = list.filter((w) => w.bone !== bone);
+  return rest.length ? tidy(rest) : list;
+}
+
+/** The rows for some vertices' weights: { bone, weight (their average), mixed }, in bone order. */
+export function weightRows(weights, vertices, extra = []) {
+  const bones = new Set([...vertices.flatMap((v) => weights[v].map((w) => w.bone)), ...extra]);
+  return [...bones].sort((a, b) => a - b).map((bone) => {
+    const values = vertices.map((v) => weights[v].find((w) => w.bone === bone)?.weight ?? 0);
+    return { bone, weight: values.reduce((s, x) => s + x, 0) / values.length, mixed: Math.max(...values) - Math.min(...values) > 5e-5 };
+  });
+}
+
 /** The mirrored name of a bone, or the name itself: left/right, L/R and l/r as words or affixes. */
 export function mirrorName(name) {
   const swaps = [

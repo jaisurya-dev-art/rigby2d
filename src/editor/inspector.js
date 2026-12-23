@@ -22,6 +22,7 @@ import { vectorUi } from './vectorui.js';
 import { turnUi } from './turnui.js';
 import { limbUi } from './limbui.js';
 import { weldUi } from './weldui.js';
+import { weightTableUi } from './weighttable.js';
 import { weldsOf } from './weld.js';
 import { shapingSlider } from './corrective.js';
 import { warpUi } from './warpui.js';
@@ -858,6 +859,7 @@ function meshUi(app) {
         h('button', { disabled: !locks.size, title: t('Unlock every vertex of this mesh'), onclick: () => (setMeshLocks(doc, e.slot, e.name, []), app.changed()) }, t('Unlock all ({count})', { count: locks.size })),
       ),
     );
+    if (att.weights) out.push(weightTableUi(app, e, att));
     out.push(weldUi(app, e, att));
     out.push(...generateUi(app, e, att));
   } else {
@@ -924,6 +926,7 @@ function meshUi(app) {
         ),
         h('div', { class: 'small weak' }, t('Drag over the mesh to paint (Shift subtracts). Colors show the paint bone: red = full weight, blue = none. ● marks bones the mesh uses.')),
         bound.length === 1 ? h('div', { class: 'small weak' }, t('To reduce the only influence, paint another bone first.')) : null,
+        weightTableUi(app, e, att),
         ...weightToolsUi(app, e, att, paintBone),
         h('div', { class: 'section-title' }, t('Test pose')),
         h(

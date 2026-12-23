@@ -104,6 +104,21 @@ Hover a vertex to see every bone that moves it, with its share as a percentage, 
 (for example *shin 87% · thigh 13%*).
 **Unbind** removes the weights; the mesh then follows its slot's bone only.
 
+### Exact weights per vertex
+
+Select a vertex in **Vertices** mode and **Vertex weights** lists every bone it follows with its exact
+percentage. Select several to set them all at once: `~` marks an average where they differ.
+
+- **Type or drag a value** and the bones you have not typed yet share the rest, so the total stays at
+  100%. A typed value is locked (the closed lock) and holds while you type the next ones. If the locked
+  values leave no room, they give way to the newest one.
+- **Add a bone…** adds a row at 0%, ready for a value. **✕** removes a bone and gives its weight to the
+  others.
+- **Normalize** scales weights that do not add up to 100%, as in some imported meshes.
+
+For a seam between two meshes, [weld the vertices](#welding-two-meshes) instead of typing the same
+numbers twice: whatever you set on one side is set on the other.
+
 ### Weight tools
 
 Below the brush, **Weight tools** change many vertices at once. They work on the vertices selected in

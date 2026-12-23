@@ -134,6 +134,9 @@ export function saveSetting(key, value) {
   }
 }
 
+/** The mesh being edited as plain data: a Set would reach a detached window as an empty object. */
+const plainMeshEdit = (e) => e && { ...e, selection: [...(e.selection ?? [])] };
+
 export class App {
   constructor() {
     this.doc = new Skeleton();
@@ -1634,7 +1637,7 @@ export class App {
       multi: [...this.multi],
       hoverBone: this.hoverBone,
       imageGlow: this.imageGlow,
-      meshEdit: this.meshEdit,
+      meshEdit: plainMeshEdit(this.meshEdit),
       shapeEdit: this.shapeEdit,
       vectorEdit: this.vectorEdit,
       vectorStyle: this.vectorTool?.style ?? this.vectorStyle,
@@ -1655,7 +1658,7 @@ export class App {
    */
   applyStateSnapshot(s, opts = {}) {
     // What forces a full panel rebuild (vs. just a time-dependent redraw during playback).
-    const struct = () => `${this.anim}|${this.mode}|${this.timelineView}|${this.autoKey}|${this.playing}|${JSON.stringify(this.sel)}|${[...this.multi]}|${JSON.stringify(this.meshEdit)}|${JSON.stringify(this.shapeEdit)}|${JSON.stringify(this.vectorEdit)}|${this.rigPanel}`;
+    const struct = () => `${this.anim}|${this.mode}|${this.timelineView}|${this.autoKey}|${this.playing}|${JSON.stringify(this.sel)}|${[...this.multi]}|${JSON.stringify(plainMeshEdit(this.meshEdit))}|${JSON.stringify(this.shapeEdit)}|${JSON.stringify(this.vectorEdit)}|${this.rigPanel}`;
     const before = struct();
     const prevHover = this.hoverBone;
     let docChanged = false;
@@ -1705,7 +1708,7 @@ export class App {
     if (s.multi) this.multi = new Set(s.multi);
     if ('hoverBone' in s) this.hoverBone = s.hoverBone;
     if ('imageGlow' in s) this.imageGlow = s.imageGlow; // shared like hoverBone; read by the viewport each frame
-    if ('meshEdit' in s) this.meshEdit = s.meshEdit;
+    if ('meshEdit' in s) this.meshEdit = s.meshEdit && { ...s.meshEdit, selection: new Set(s.meshEdit.selection) };
     if ('shapeEdit' in s) this.shapeEdit = s.shapeEdit;
     if ('vectorEdit' in s) this.vectorEdit = s.vectorEdit;
     if (s.vectorStyle && !this.vectorTool) this.vectorStyle = s.vectorStyle;

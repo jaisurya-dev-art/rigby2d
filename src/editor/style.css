@@ -7038,6 +7038,9 @@ input[type='range'] {
 
 /* Weight tools (mesh Weights mode): a value and the button that applies it. */
 .weight-tool { display: flex; align-items: center; gap: 6px; }
+#properties .weight-bone { all: unset; cursor: pointer; }
+#properties .weight-bone:hover { color: var(--text); text-decoration: underline; }
+#properties .weight-bone:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Names to pick from under a text box (askText suggestions): folders of the Images list. */
 .ask-suggestions {
