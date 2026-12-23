@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>Dibuat untuk seniman. Manual atau pakai AI, pilihanmu.</b> <a href="#no-generative-ai-rigby2d-is-a-tool-for-artists">Maksudnya apa</a>
+  <b>Dibuat untuk artist. Manual atau pakai AI, pilihanmu.</b> <a href="#no-generative-ai-rigby2d-is-a-tool-for-artists">Maksudnya apa</a>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <a href="https://rigby2d.com/">Situs web</a> · <a href="https://rigby2d.com/docs/">Dokumentasi</a> · <a href="https://rigby2d.com/blog/">Devlog</a> · <a href="https://rigby2d.com/addons/">Add-on</a>
+  <a href="https://rigby2d.com/">Website</a> · <a href="https://rigby2d.com/docs/">Dokumentasi</a> · <a href="https://rigby2d.com/blog/">Devlog</a> · <a href="https://rigby2d.com/addons/">Add-on</a>
 </p>
 
 <p align="center">
@@ -77,11 +77,11 @@
 </p>
 
 <p align="center">
-  <img src="../docs/screenshot.jpg" alt="Editor Rigby2D 0.6 menganimasikan demo Mammoth: viewport dengan rig-nya, tree, inspector, dan dopesheet" width="800"><br>
+  <img src="../docs/screenshot.jpg" alt="Editor Rigby2D 0.6 lagi animasi demo Mammoth: viewport dengan rig-nya, tree, inspector, dan dopesheet" width="800"><br>
   <sub>Editor 0.6 dengan demo Mammoth: rig-nya di viewport, animasi terompetnya di dopesheet, tree dan inspector menempel di kanan.</sub>
 </p>
 
-## Diliput di
+## Featured di
 
 - **Defold:** dibagikan oleh [akun resmi Defold](https://x.com/defold/status/2125677864360325210), dengan runtime Rigby2D di [Defold Asset Portal](https://defold.com/assets/rigby2d/).
 - **Polydium (CG · VFX · Game Daily Briefing):** [Rigby2D — 레이어 PSD를 자동으로 리깅하는 오픈소스 2D 스켈레탈 애니메이션 에디터](https://polydium.net/briefing/8df9db93-0abf-4032-bd88-acbdf95ec431) — diliput di [Polydium Pipeline Briefing](https://polydium.net/briefing) untuk studio game dan VFX Korea.
@@ -96,49 +96,49 @@ runtime, dan server MCP. Halaman-halamannya juga ada di [`docs/`](../docs/).
 
 | Mulai | Rig | Animasi | Kirim & otomasi |
 | --- | --- | --- | --- |
-| [Instalasi](https://rigby2d.com/docs/installation.html) | [Impor art](https://rigby2d.com/docs/importing-art.html) | [Menganimasi](https://rigby2d.com/docs/animating.html) | [Export](https://rigby2d.com/docs/export.html) |
+| [Install](https://rigby2d.com/docs/installation.html) | [Import art](https://rigby2d.com/docs/importing-art.html) | [Animasi](https://rigby2d.com/docs/animating.html) | [Export](https://rigby2d.com/docs/export.html) |
 | [Mulai cepat](https://rigby2d.com/docs/quick-start.html) | [AutoRig](https://rigby2d.com/docs/autorig.html) | [Graph editor](https://rigby2d.com/docs/graph-editor.html) | [Runtime](https://rigby2d.com/docs/runtimes.html) |
-| [Antarmuka](https://rigby2d.com/docs/interface.html) | [Bone dan slot](https://rigby2d.com/docs/bones-and-slots.html) | [Pose dan wajah](https://rigby2d.com/docs/poses-and-faces.html) | [Scripting Python](https://rigby2d.com/docs/scripting.html) |
+| [Interface](https://rigby2d.com/docs/interface.html) | [Bone dan slot](https://rigby2d.com/docs/bones-and-slots.html) | [Pose dan wajah](https://rigby2d.com/docs/poses-and-faces.html) | [Scripting Python](https://rigby2d.com/docs/scripting.html) |
 | [Proyek demo](https://rigby2d.com/docs/demos.html) | [Mesh](https://rigby2d.com/docs/meshes.html) · [Constraint](https://rigby2d.com/docs/constraints.html) | [Film](https://rigby2d.com/docs/film.html) · [Scene](https://rigby2d.com/docs/scenes.html) · [Lip-sync](https://rigby2d.com/docs/lip-sync.html) | [Asisten AI (MCP)](https://rigby2d.com/docs/mcp.html) |
 
 ## Fitur
 
-- **AutoRig**: file PSD, SVG, atau Aseprite berlayer menjadi rig yang bisa diedit dalam satu langkah: bone, joint,
+- **AutoRig**: file PSD, SVG, atau Aseprite dengan layer menjadi rig yang bisa diedit dalam satu langkah: bone, joint,
   mesh yang menekuk, dan IK.
-- **Antarmuka dengan satu bahasa desain**: tempel panel apa pun di mana pun atau ke tab panel lain, panel Rig,
+- **Interface dengan satu bahasa desain**: tempel panel apa pun di mana pun atau ke tab panel lain, panel Rig,
   layout tersimpan, dan tema (Rigby Dark, Mammoth, Rigby Light, atau `.rigbytheme` buatanmu sendiri).
-- **Peralatan rigging lengkap**: bone dan point bone, mesh berbobot dengan titik terkunci dan lubang, mesh
+- **Tools rigging lengkap**: bone dan point bone, mesh berbobot dengan titik terkunci dan lubang, mesh
   terhubung, image sequence, skin, event, clipping dan path, dengan constraint IK, transform, path, physics, dan
-  slider yang tidak pernah melompat. Coba pose atau biarkan bone-nya bergoyang selagi kamu mengecat weight, dan
+  slider yang tidak pernah melompat. Coba pose atau biarkan bone-nya bergoyang selagi kamu paint weight-nya, dan
   pindahkan joint setelah rig jadi tanpa menggeser art-nya.
 - **Putaran 2.5D dan warp deformer**: satu handle memutar dan memiringkan kepala dalam kedalaman, tiap sisi bisa
-  dibentuk manual, dan lattice bersarang menekuk mesh apa pun. Semuanya jalan di semua runtime.
+  dibentuk manual, dan nested lattice menekuk mesh apa pun. Semuanya jalan di semua runtime.
 - **Animasi**: mode Setup dan Animate, dopesheet dengan garis tween, graph editor dengan handle Bézier,
   onion skinning, pose library, kontrol wajah, dan retargeting antar-karakter.
-- **Workspace Film**: 4K, timecode, kamera yang bisa dianimasi, trek audio, lip-sync viseme dengan transkripsi
+- **Workspace Film**: 4K, timecode, kamera yang bisa dianimasi, track audio, lip-sync viseme dengan transkripsi
   Whisper di perangkat, dan **efek film** (drop shadow, light shading, glow, blur, colour grade,
   particles, motion blur, depth of field), di-render di GPU ke PNG sequence, WebM dengan alpha, dan MP4.
 - **Komposisi scene**: beberapa karakter di satu panggung sebagai aktor dengan klip ala NLE (trim, speed,
-  loop, crossfade, audio masing-masing), layer lukisan dengan parallax, dan kamera, dimainkan di game oleh
+  loop, crossfade, audio masing-masing), layer gambar dengan parallax, dan kamera, dimainkan di game oleh
   runtime. Lihat [Scene](https://rigby2d.com/docs/scenes.html).
-- **Karyamu aman**: penyimpanan yang tidak pernah meninggalkan file setengah tertulis, backup `.rigby1` seperti
-  `.blend1` di Blender, auto-save, dan pemulihan dari crash. Lihat [Penyimpanan dan pemulihan](https://rigby2d.com/docs/recovery.html).
-- **Preferensi dan add-on**: bahasa (Inggris, Jepang, Mandarin, Korea, Spanyol, Portugis),
-  skala antarmuka, shortcut dengan tombol Reference dan ala Blender, dan galeri add-on untuk add-on Python
+- **Karyamu aman**: sistem save yang tidak pernah meninggalkan file setengah tertulis, backup `.rigby1` seperti
+  `.blend1` di Blender, auto-save, dan recovery dari crash. Lihat [Save dan recovery](https://rigby2d.com/docs/recovery.html).
+- **Settings dan add-on**: bahasa (Inggris, Jepang, Mandarin, Korea, Spanyol, Portugis),
+  skala UI, shortcut dengan tombol Reference dan ala Blender, dan galeri add-on untuk add-on Python
   yang ter-sandbox. Lihat [Add-on](https://rigby2d.com/docs/addons.html).
-- **Pindahan dari tool lain**: membuka export Spine (dengan pemeriksa migrasi), proyek DragonBones, dan file
-  Aseprite (tag menjadi animasi). Lihat [Pindahan dari Spine](https://rigby2d.com/docs/migrating-from-spine.html)
-  dan [Pindahan dari DragonBones](https://rigby2d.com/docs/migrating-from-dragonbones.html).
+- **Migrasi dari tool lain**: membuka export Spine (dengan checker migrasi), proyek DragonBones, dan file
+  Aseprite (tag menjadi animasi). Lihat [Migrasi dari Spine](https://rigby2d.com/docs/migrating-from-spine.html)
+  dan [Migrasi dari DragonBones](https://rigby2d.com/docs/migrating-from-dragonbones.html).
 - **Otomasi**: scripting Python dan command line `rigby` (convert, validate, export, AutoRig, dan
   render GPU dari script dan CI, lihat [Command line](https://rigby2d.com/docs/cli.html)). **Server MCP** opsional
   yang terpisah membuka file proyek yang sama untuk asisten AI pilihanmu, kalau kamu mau
   (lihat [Rigby2D dan AI](#no-generative-ai-rigby2d-is-a-tool-for-artists)).
-- **Skeleton JSON lossless (3.8, 4.2, 4.3) dan `.skel` biner** dengan texture atlas, dimainkan oleh sembilan
+- **Skeleton JSON lossless (3.8, 4.2, 4.3) dan `.skel` binary** dengan texture atlas, dimainkan oleh sembilan
   runtime: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator, dan Python
-  (Ren'Py)**, semuanya dicek frame demi frame melawan editor. *Help ▸ Get runtimes* memasangnya.
-- **Sprite sheet** untuk engine yang memainkan frame: dikemas dengan JSON ala TexturePacker/Aseprite, atlas
-  Defold, atau frame PNG, dengan loop yang menyambung rapi.
-- **Layar sambutan, tutorial, dan demo**: pelajaran di dalam aplikasi, auto-update bertanda tangan di desktop, dan
+  (Ren'Py)**, semuanya dicek frame demi frame melawan editor. *Help ▸ Get runtimes* yang install-nya.
+- **Sprite sheet** untuk engine yang memainkan frame: di-pack dengan JSON ala TexturePacker/Aseprite, atlas
+  Defold, atau frame PNG, dengan loop yang seamless.
+- **Welcome screen, tutorial, dan demo**: tutorial di dalam aplikasi, signed auto-update di desktop, dan
   proyek demo (si **Mammoth**, **NILA**, **Rigbytron**, dan sebuah **scene** dengan keduanya), juga di
   [halaman Demos](https://rigby2d.com/demos/) beserta export siap game-nya (konten demo © Rigby2D,
   di bawah [lisensi demo](../branding/DEMO-LICENSE.md)-nya sendiri).
@@ -149,57 +149,57 @@ runtime, dan server MCP. Halaman-halamannya juga ada di [`docs/`](../docs/).
 
 **Rigby2D memberimu kedua cara bekerja itu, dan tidak satu pun bergantung pada yang lain.**
 
-- **Manual.** Kamu menggambar art-nya, kamu me-rig-nya, kamu menganimasikannya. Tidak ada yang butuh AI dan
-  semuanya jalan offline: AutoRig membangun rig dari PSD berlayer, weight berasal dari bone-mu, IK dan
+- **Manual.** Kamu menggambar art-nya, kamu me-rig-nya, kamu yang buat animasinya. Tidak ada yang butuh AI dan
+  semuanya jalan offline: AutoRig membangun rig dari PSD dengan layer, weight berasal dari bone-mu, IK dan
   physics menggerakkan gerakan sekunder, lip-sync mengikuti rekamanmu sendiri, dan gerakan bisa berasal dari
   video yang kamu rekam.
 - **Pakai AI.** Sambungkan asisten AI pilihanmu lewat server MCP opsional, dan ia bisa
-  bekerja di proyekmu untukmu: me-rig, menganimasi, dan mengambil alih bagian yang berulang. Di rilis
-  mendatang ia juga bisa menggambar art, sebagai SVG.
+  bekerja di proyekmu untukmu: me-rig, animasi, dan mengambil alih bagian yang berulang. Di update
+  berikutnya ia juga bisa menggambar art, sebagai SVG.
 
-Pakai salah satu, yang lain, atau campuran keduanya. Kalau kamu tidak pernah memasang server MCP, tidak ada AI
+Pakai salah satu, yang lain, atau campuran keduanya. Kalau kamu tidak pernah install server MCP, tidak ada AI
 yang menyentuh karyamu.
 
 | Rigby2D | |
 | --- | --- |
 | Butuh AI untuk fitur apa pun | **Tidak.** Semua fitur jalan offline, manual. |
-| Menyertakan atau mengunduh model AI generatif | **Tidak.** AI apa pun adalah yang kamu sambungkan sendiri. |
-| Mengirim art atau proyekmu ke layanan AI | **Tidak.** Tidak ada yang diunggah dan tidak ada akun. Asisten yang kamu sambungkan hanya melihat folder yang kamu izinkan. |
-| Memakai karyamu untuk melatih apa pun | **Tidak** |
+| Include atau download model AI generatif | **Tidak.** AI apa pun adalah yang kamu sambungkan sendiri. |
+| Mengirim art atau proyekmu ke layanan AI | **Tidak.** Tidak ada yang di-upload dan tidak ada akun. Asisten yang kamu sambungkan hanya melihat folder yang kamu izinkan. |
+| Memakai karyamu buat training apa pun | **Tidak** |
 | Jalan dengan asisten AI pilihanmu | **Ya, kalau kamu mau.** Lewat server MCP opsional. |
 | Menerima art hasil AI di showcase *Made with Rigby2D* | **Tidak** |
 
 **Soal MCP.** [MCP](https://modelcontextprotocol.io) (Model Context Protocol) adalah standar terbuka
 untuk menyambungkan aplikasi ke software lain, mirip API scripting, dan sekarang umum di
-tool kreatif. Server MCP Rigby2D **bukan bagian dari editor**. Ia unduhan terpisah yang opsional,
-tidak berisi AI, dan tidak melakukan apa pun kecuali kamu memasangnya sendiri. Ia hanya bisa membaca
+tool kreatif. Server MCP Rigby2D **bukan bagian dari editor**. Ia download terpisah yang opsional,
+tidak berisi AI, dan tidak melakukan apa pun kecuali kamu install sendiri. Ia hanya bisa membaca
 dan mengedit file proyek di folder yang kamu izinkan, hal yang sama yang sudah dilakukan command line `rigby` dan
 scripting Python. Itulah cara asisten AI pilihanmu bekerja di Rigby2D, dan tidak ada hal lain di
 Rigby2D yang bergantung padanya.
 
-**Dua pembantu opsional memakai model pengenalan kecil, di komputermu.** Mereka membaca apa yang kamu berikan.
+**Dua helper opsional memakai model recognition kecil, di komputermu.** Mereka membaca apa yang kamu berikan.
 Mereka tidak membuat apa pun:
 
 - *Transkripsi lip-sync* (Whisper) mengubah ucapan di rekamanmu sendiri menjadi kata dan
-  waktunya, seperti subtitle. Ia hanya diunduh kalau kamu menekan *Transcribe*, audio-mu tidak pernah meninggalkan
+  waktunya, seperti subtitle. Ia cuma ke-download kalau kamu klik *Transcribe*, audio-mu tidak pernah meninggalkan
   komputermu, dan kamu selalu bisa mengetik kalimatnya sendiri.
-- *Gerakan dari video* (MediaPipe Pose) mengikuti orang yang kamu rekam, seperti motion capture. Hasilnya adalah
+- *Gerakan dari video* (MediaPipe Pose) tracking orang yang kamu rekam, seperti motion capture. Hasilnya adalah
   key biasa yang kamu edit manual.
 
 Lihat [Privasi](https://rigby2d.com/docs/privacy.html) untuk semua hal yang dibaca aplikasi dari jaringan.
 
-## Memulai
+## Mulai
 
 - **Di browser:** [buka editornya](https://rigby2d.com/editor/), tanpa install apa pun.
-- **Windows:** [unduh editor portable](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe)
+- **Windows:** [download editor portable](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_x64_portable.exe)
   atau installer dari [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases).
-- **macOS:** [unduh .dmg-nya](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg)
-  (Apple silicon dan Intel). **Linux:** [unduh AppImage-nya](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage)
+- **macOS:** [download .dmg-nya](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_universal.dmg)
+  (Apple silicon dan Intel). **Linux:** [download AppImage-nya](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D_amd64.AppImage)
   atau `.deb`-nya dari [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases). Lihat
-  [Instalasi](https://rigby2d.com/docs/installation.html) untuk start pertama.
+  [Install](https://rigby2d.com/docs/installation.html) untuk start pertama.
 - **Asisten AI (opsional):** pasang [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)
   di Claude Desktop, atau lihat [panduan MCP](https://rigby2d.com/docs/mcp.html).
-- **Dari source** (Node.js 20+ dan [prasyarat Tauri](https://tauri.app/start/prerequisites/)):
+- **Dari source** (Node.js 20+ dan [requirement Tauri](https://tauri.app/start/prerequisites/)):
 
 ```bash
 git clone https://github.com/jaisurya-dev-art/rigby2d.git
@@ -208,17 +208,17 @@ npm install
 npm run dev        # aplikasi desktop; npm run web:dev untuk browser, npm test untuk tesnya
 ```
 
-Lihat [Instalasi](https://rigby2d.com/docs/installation.html) untuk semua opsinya.
+Lihat [Install](https://rigby2d.com/docs/installation.html) untuk semua opsinya.
 
 ## Struktur proyek
 
 ```
 src/core/       Runtime: model data, I/O skeleton JSON/.skel + atlas, evaluasi pose, constraint, playback
-src/editor/     UI editor: viewport, tree, inspector, dopesheet, graph editor, impor/ekspor, scripting
+src/editor/     UI editor: viewport, tree, inspector, dopesheet, graph editor, import/export, scripting
 src/webgl/      Renderer WebGL referensi untuk runtime
 src/mcp/        Server Model Context Protocol untuk asisten AI
 runtimes/       Runtime Rust, C++ (Defold), Godot, Unity, Cocos Creator, Phaser, PixiJS, dan Ren'Py
-site/           Situs web dan situs dokumentasi (GitHub Pages)
+site/           Website dan website dokumentasi (GitHub Pages)
 docs/           Halaman dokumentasi dan gambar
 branding/       Logo, ikon, Rigbytron dan NILA (proprietary, lihat TRADEMARKS.md)
 src-tauri/      Shell desktop native
@@ -229,22 +229,22 @@ test/           Suite node:test
 
 Rigby2D gratis dan open-source, dan akan tetap begitu. Hari ini ia dibangun oleh satu developer di
 sela-sela pekerjaan utama. Dukungan bulanan membeli kembali jam-jam itu: target pertama, **$250 sebulan, adalah satu
-hari penuh setiap minggu untuk Rigby2D**, lalu paruh waktu, lalu penuh waktu. Tidak ada yang pernah dikunci di balik tier,
+hari penuh setiap minggu untuk Rigby2D**, lalu part-time, lalu full-time. Tidak ada yang pernah dikunci di balik tier,
 dan 20 pendukung bulanan pertama adalah Founding Supporters.
 
 <a href="https://github.com/sponsors/jaisurya-dev-art"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-7ba7c7?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 <a href="https://ko-fi.com/rigby2d"><img src="https://img.shields.io/badge/Support_on_Ko--fi-7ba7c7?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
 &nbsp;[Ke mana uangnya pergi](https://rigby2d.com/fund/)
 
-## Berkontribusi
+## Kontribusi
 
-Kontribusi sangat diterima! Silakan baca [CONTRIBUTING.md](../CONTRIBUTING.md) (dalam bahasa Inggris) untuk setup pengembangan,
-gaya kode, dan proses pull request. [GOVERNANCE.md](../GOVERNANCE.md) menjelaskan cara keputusan dibuat.
-Untuk melaporkan masalah keamanan, lihat [SECURITY.md](../SECURITY.md): tolong jangan buka issue publik.
+Kontribusi sangat diterima! Baca [CONTRIBUTING.md](../CONTRIBUTING.md) (dalam bahasa Inggris) untuk setup development,
+style kode, dan proses pull request. [GOVERNANCE.md](../GOVERNANCE.md) menjelaskan cara keputusan diambil.
+Buat report masalah keamanan, lihat [SECURITY.md](../SECURITY.md): tolong jangan buka issue publik.
 
 ## Lisensi
 
-Kode sumber Rigby2D dilisensikan di bawah salah satu dari
+Source code Rigby2D dilisensikan di bawah salah satu dari
 
 - [MIT License](../LICENSE-MIT)
 - [Apache License, Version 2.0](../LICENSE-APACHE)
@@ -254,7 +254,7 @@ sesuai pilihanmu. © 2026 [jaisurya-dev-art](https://github.com/jaisurya-dev-art
 Kecuali kamu menyatakan sebaliknya, kontribusi apa pun yang kamu kirim untuk dimasukkan ke Rigby2D dilisensikan di bawah
 kedua lisensi di atas, tanpa syarat atau ketentuan tambahan apa pun.
 
-Editor ini mendistribusikan Pyodide dan CPython untuk scripting Python di bawah lisensi mereka sendiri; lihat
+Editor ini menyertakan Pyodide dan CPython untuk scripting Python di bawah lisensi mereka sendiri; lihat
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Merek dagang
@@ -263,18 +263,18 @@ Editor ini mendistribusikan Pyodide dan CPython untuk scripting Python di bawah 
 dan NILA di [`branding/`](../branding/), adalah merek dagang proprietary milik proyek Rigby2D. Mereka tidak tercakup oleh lisensi MIT atau Apache 2.0. Fork
 dan versi modifikasi harus memakai nama dan branding mereka sendiri. Lihat [TRADEMARKS.md](../TRADEMARKS.md).
 
-Karakter demo DragonBones di situs web ([`site/showcase/dragonbones/`](../site/showcase/dragonbones/))
+Karakter demo DragonBones di website ([`site/showcase/dragonbones/`](../site/showcase/dragonbones/))
 adalah © tim DragonBones dan kontributor lainnya, di bawah CC BY-NC-SA 4.0, bukan lisensi Rigby2D.
 
 ## Disclaimer
 
 Rigby2D adalah proyek open-source yang independen. Ia tidak berafiliasi dengan, didukung oleh, atau disponsori oleh pembuat software animasi lain mana pun. Semua merek dagang adalah milik pemiliknya masing-masing.
 
-Rigby2D membaca dan menulis format file skeleton JSON, `.skel` biner, dan texture atlas semata-mata untuk interoperabilitas, supaya pengguna bisa bekerja dengan file export mereka sendiri. Dukungan ini diimplementasikan secara clean-room:
+Rigby2D membaca dan menulis format file skeleton JSON, `.skel` binary, dan texture atlas cuma supaya bisa tukar file, supaya user bisa bekerja dengan file export mereka sendiri. Dukungan ini diimplementasikan secara clean-room:
 
 - **Format JSON dan atlas:** diimplementasikan dari dokumentasi yang tersedia untuk publik.
-- **Format `.skel` biner:** diimplementasikan dari tata letak biner versi-versi awal yang terdokumentasi publik dan dengan membandingkan export JSON dan biner dari skeleton yang sama (pengamatan black-box atas data hasil export).
+- **Format `.skel` binary:** diimplementasikan dari layout binary versi-versi awal yang terdokumentasi publik dan dengan membandingkan export JSON dan binary dari skeleton yang sama (observasi black-box atas data hasil export).
 
-Tidak ada kode sumber, runtime, file editor, atau aset software animasi lain yang dipakai atau didistribusikan bersama Rigby2D. Kompatibilitas dengan file dari editor atau versi runtime tertentu disediakan apa adanya dan tidak dijamin.
+Tidak ada source code, runtime, file editor, atau aset software animasi lain yang dipakai atau didistribusikan bersama Rigby2D. Kompatibilitas dengan file dari editor atau versi runtime tertentu disediakan as-is dan tanpa garansi.
 
-<sub>Terjemahan ini bersifat panduan. Untuk lisensi, merek dagang, dan disclaimer, versi bahasa Inggris ([README.md](../README.md)) yang berlaku.</sub>
+<sub>Terjemahan ini cuma panduan. Untuk lisensi, merek dagang, dan disclaimer, versi bahasa Inggris ([README.md](../README.md)) yang berlaku.</sub>
