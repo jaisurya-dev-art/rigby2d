@@ -2,6 +2,7 @@
 // Selecting bones by their relation to the selection (Edit ▸ Select, the
 // tree's menu). No DOM and no app.js: tested under Node with a stand-in app.
 
+import { listConstraints } from '../core/constraintdata.js';
 import { statusMessage } from './i18n.js';
 import { branchBones, isBoneHidden, isBoneLocked } from './visibility.js';
 
@@ -27,4 +28,15 @@ export function selectRelated(app, how) {
   app.selectBones(out, how === 'branch' ? base[0] : out[0]);
   app.setStatus(out.length === 1 ? statusMessage('1 bone selected') : statusMessage('{count} bones selected', { count: out.length }));
   return out.length;
+}
+
+/** Whether `sel` ({ bone }, { slot }, { constraint }, { skin } or { event }) still exists in `doc`. */
+export function selectionExists(doc, sel) {
+  if (!sel) return true;
+  if (sel.constraint !== undefined) return listConstraints(doc).some((c) => c.name === sel.constraint);
+  if (sel.skin !== undefined) return sel.skin === 'default' || doc.skins.some((s) => s.name === sel.skin);
+  if (sel.event !== undefined) return doc.events.some((e) => e.name === sel.event);
+  if (typeof sel.bone === 'number') return sel.bone < doc.bones.length;
+  if (typeof sel.slot === 'number') return sel.slot < doc.slots.length;
+  return true;
 }

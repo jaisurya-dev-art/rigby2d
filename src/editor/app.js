@@ -31,6 +31,7 @@ import { isBackup } from './recovery.js';
 import { joinStatus, language, renderStatus, statusMessage, t, tn } from './i18n.js';
 import { uniqueAnimationNames } from '../core/machinerefs.js';
 import { applyForEditing } from './corrective.js';
+import { selectionExists } from './selection.js';
 import { syncWelds, weldBase } from './weld.js';
 
 /** Default onion-skin tint colors (future = cool, past = warm), shared with the UI. */
@@ -822,6 +823,8 @@ export class App {
     FPS = this.doc.settings?.fps ?? 30;
     this.docJson = this.baseline = json;
     this.selectedKeys.clear();
+    // Undoing what made the selected constraint, skin or event leaves nothing to show for it.
+    if (!selectionExists(this.doc, this.sel)) this.sel = null;
     this.sanitize();
     if (this.vectorEdit && selSlot(this.sel) !== this.vectorEdit.slot) this.vectorEdit = null;
     this.structureVersion++;

@@ -234,6 +234,7 @@ export default {
   "Connect an AI assistant…": "连接 AI 助手…",
   "Constant speed": "匀速",
   "Constrain the selected bones": "约束所选骨骼",
+  "Playing without sound: the audio device did not start": "正在无声播放：音频设备未能启动",
   "Constraint not found.": "未找到约束。",
   "Constraints": "约束",
   "Constraints marked \"skin required\" can be added to this skin.": "标记为“需要皮肤”的约束可以添加到此皮肤。",

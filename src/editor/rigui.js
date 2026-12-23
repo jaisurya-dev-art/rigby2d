@@ -89,7 +89,7 @@ export function openAutoRig(app) {
       // Messages from core/autorig.js (no translations there) are translated here.
       problem = t(log.errorMessage(e));
     }
-    const rows = parts?.map((p) =>
+    const rows = parts?.map((p, i) =>
       h(
         'tr',
         null,
@@ -102,7 +102,7 @@ export function openAutoRig(app) {
             choice.roles[p.name] ?? p.role,
             (v) => {
               choice.roles[p.name] = v;
-              draw();
+              redraw(2 * i);
             },
           ),
         ),
@@ -118,7 +118,7 @@ export function openAutoRig(app) {
             (p.name in choice.sides ? choice.sides[p.name] : p.side) ?? '',
             (v) => {
               choice.sides[p.name] = v || null;
-              draw();
+              redraw(2 * i + 1);
             },
           ),
         ),
@@ -174,6 +174,15 @@ export function openAutoRig(app) {
       button(t('Cancel'), { onclick: () => close() }),
       generateButton,
     ]);
+  };
+  /** Draws again after a choice in the list: it stays where it was scrolled, with that field (two per row) focused. */
+  const redraw = (field) => {
+    const scrolled = body.querySelector('.autorig-table')?.scrollTop ?? 0;
+    draw();
+    const table = body.querySelector('.autorig-table');
+    if (!table) return;
+    table.scrollTop = scrolled;
+    table.querySelectorAll('select')[field]?.focus({ preventScroll: true });
   };
   draw();
 }

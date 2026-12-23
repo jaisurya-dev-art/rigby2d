@@ -845,7 +845,7 @@ function frame(now) {
   machineUi.tick(app, dt, $('#machine').offsetParent !== null, playMode.playing());
   // Audio tracks (Film) start with playback, and restart when the time jumps or loops.
   const jumped = app.playing && (!audioPlaying || app.anim !== lastAnim || app.time < lastTime || app.time - lastTime > 0.25);
-  if (jumped && has(app, 'audio') && app.playDirection > 0) startAudio(app.doc, app.currentAnimation()?.name, app.time, clipTracks(app.doc, app.currentAnimation()?.name));
+  if (jumped && has(app, 'audio') && app.playDirection > 0) startAudio(app.doc, app.currentAnimation()?.name, app.time, clipTracks(app.doc, app.currentAnimation()?.name), () => app.setStatus(statusMessage('Playing without sound: the audio device did not start')));
   if (!app.playing && audioPlaying) stopAudio();
   audioPlaying = app.playing && app.playDirection > 0;
   if (app.time !== lastTime || app.anim !== lastAnim) {

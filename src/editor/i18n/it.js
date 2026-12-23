@@ -228,6 +228,7 @@ export default {
   "Connect an AI assistant…": "Collega un assistente IA…",
   "Constant speed": "Velocità costante",
   "Constrain the selected bones": "Vincola le ossa selezionate",
+  "Playing without sound: the audio device did not start": "Riproduzione senza audio: il dispositivo audio non si è avviato",
   "Constraint not found.": "Vincolo non trovato.",
   "Constraints": "Vincoli",
   "Constraints marked \"skin required\" can be added to this skin.": "Puoi aggiungere a questa skin i vincoli con «Richiede skin».",

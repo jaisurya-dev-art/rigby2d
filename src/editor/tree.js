@@ -32,7 +32,7 @@ let query = '';
 const openSlots = new Set();
 /** Slots picked in the Draw order list with Ctrl or Shift+click, for grouping (by slot name). */
 const orderPicks = new Set();
-let pressedAt = -Infinity; // when the last press in the tree was: its selection needs no revealing
+let pressedAt = -Infinity; // when the tree was last pressed or let go: its selection needs no revealing
 // Draw order: the picked group (its folder row), the group whose name box is open, the find text,
 // whether the keyboard is with the list (the last press in the tree was in it) and recent groups.
 let pickedGroup = null;
@@ -613,6 +613,8 @@ export function render(app, el) {
         treePressed(e);
         if (!e.target.closest('input, button, select, textarea')) e.currentTarget.focus({ preventScroll: true });
       },
+      // A slow click or a drag selects when it ends, long after the press.
+      onpointerup: () => (pressedAt = performance.now()),
     },
       has(app, 'scene') || doc.scene?.actors.length
         ? section(app, 'scene', t('Scene'), doc.scene?.actors.length ?? 0, doc.scene?.actors.length ? sceneRows(app, row) : [h('div', { class: 'small weak pad' }, t('Characters acting together: + Actor adds one (File ▸ New ▸ Scene starts a stage with a camera).'))], addButton(t('Actor'), { title: t('Add a character to the scene'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); addActorMenu(app, r.left, r.bottom); } }))

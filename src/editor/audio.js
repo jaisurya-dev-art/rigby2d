@@ -7,6 +7,7 @@
 export const sounds = new Map();
 let context = null;
 let playing = [];
+let silent = false; // the audio device did not start, and that has been reported
 
 export function audioContext() {
   return (context ??= new AudioContext());
@@ -42,13 +43,26 @@ export function stopAudio() {
 
 /**
  * Plays the tracks of `animation` from `time` seconds. `extra` adds tracks that start `from`
- * seconds into their sound and may stop after `duration` seconds (scene clips' audio).
+ * seconds into their sound and may stop after `duration` seconds (scene clips' audio). Without a
+ * working audio device the timeline plays on in silence, and `onSilent` is called once.
  */
-export function startAudio(doc, animation, time, extra = []) {
+export function startAudio(doc, animation, time, extra = [], onSilent = null) {
   stopAudio();
-  const ctx = audioContext();
-  if (ctx.state === 'suspended') ctx.resume();
-  for (const t of [...tracksOf(doc, animation), ...extra]) {
+  const tracks = [...tracksOf(doc, animation), ...extra];
+  if (!tracks.length) return;
+  const failed = () => {
+    if (!silent) onSilent?.();
+    silent = true;
+  };
+  let ctx;
+  try {
+    ctx = audioContext();
+  } catch {
+    failed();
+    return;
+  }
+  if (ctx.state === 'suspended') ctx.resume().then(() => (silent = false), failed);
+  for (const t of tracks) {
     const buffer = sounds.get(t.sound)?.buffer;
     if (!buffer) continue;
     const from = t.from ?? 0;

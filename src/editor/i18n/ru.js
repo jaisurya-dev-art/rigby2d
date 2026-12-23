@@ -234,6 +234,7 @@ export default {
   "Connect an AI assistant…": "Подключить ИИ-ассистента…",
   "Constant speed": "Постоянная скорость",
   "Constrain the selected bones": "Добавить ограничение на выбранные кости",
+  "Playing without sound: the audio device did not start": "Воспроизведение без звука: аудиоустройство не запустилось",
   "Constraint not found.": "Ограничение не найдено.",
   "Constraints": "Ограничения",
   "Constraints marked \"skin required\" can be added to this skin.": "В этот скин можно добавить ограничения с параметром «Требуется скин».",

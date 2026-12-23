@@ -234,6 +234,7 @@ export default {
   "Connect an AI assistant…": "連接 AI 助理…",
   "Constant speed": "等速",
   "Constrain the selected bones": "對所選骨骼套用約束",
+  "Playing without sound: the audio device did not start": "正在無聲播放：音訊裝置未能啟動",
   "Constraint not found.": "找不到約束。",
   "Constraints": "約束",
   "Constraints marked \"skin required\" can be added to this skin.": "標記為「需要外觀」的約束可新增至此外觀。",
