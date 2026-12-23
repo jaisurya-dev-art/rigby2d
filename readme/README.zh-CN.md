@@ -92,14 +92,14 @@
 ## 功能
 
 - **AutoRig**：分层的 PSD、SVG 或 Aseprite 文件一步变成可编辑的骨架：骨骼、关节、可弯曲的网格和 IK。
-- **统一设计语言的界面**：任意面板都能停靠到任何位置或其他面板的标签页中；绑定面板、可保存的布局，以及主题（Rigby Dark、Mammoth、Rigby Light，或你自己的 `.rigbytheme`）。
+- **统一设计语言的界面**：任意面板都能停靠到任何位置或其他面板的标签页中；绑定面板、可保存的布局，以及主题（Rigby Dark、Mammoth、Mantis、Rigby Light，或你自己的 `.rigbytheme`）。
 - **完整的绑定工具**：骨骼与点骨骼、可锁定顶点和挖洞的权重网格、链接网格、图片序列、皮肤、事件、裁剪和路径，以及永不跳变的 IK、变换、路径、物理和滑块约束。刷权重时可以测试姿势或让骨骼摆动；骨架建好后也能移动关节而不移动美术。
 - **2.5D 转向与变形器**：一个手柄就能让头部在纵深中转动和倾斜，每一侧都可以手动塑形，嵌套晶格能弯曲任何网格。所有效果都能在每个运行时中播放。
 - **动画**：设置与动画模式、带补间线的摄影表、带贝塞尔手柄的曲线编辑器、洋葱皮、姿势库、表情控制，以及角色之间的动画重定向。
 - **影片工作区**：4K、时间码、可动画的摄像机、音轨、基于本地 Whisper 转写的视素口型同步，以及**影片特效**（投影、光照着色、辉光、模糊、调色、粒子、运动模糊、景深），在 GPU 上渲染为 PNG 序列、带透明通道的 WebM 和 MP4。
 - **场景合成**：多个角色作为演员同台，使用类似非线性剪辑的片段（裁剪、变速、循环、交叉淡化、独立音频）、带视差的绘制图层和摄像机，并可由运行时在游戏中播放。参见[场景](https://rigby2d.com/docs/scenes.html)。
 - **作品安全有保障**：保存绝不留下写了一半的文件，类似 Blender `.blend1` 的 `.rigby1` 备份，自动保存和崩溃恢复。参见[保存与恢复](https://rigby2d.com/docs/recovery.html)。
-- **偏好设置与插件**：界面语言（英语、日语、中文、韩语、西班牙语、葡萄牙语）、界面缩放、可选 Reference 或 Blender 风格按键的快捷键，以及在沙盒中运行的 Python 插件库。参见[插件](https://rigby2d.com/docs/addons.html)。
+- **偏好设置与插件**：界面语言（英语、日语、简体中文、繁体中文、韩语、西班牙语、葡萄牙语、俄语、意大利语、印度尼西亚语）、界面缩放、可选 Reference 或 Blender 风格按键的快捷键，以及在沙盒中运行的 Python 插件库。参见[插件](https://rigby2d.com/docs/addons.html)。
 - **从其他工具迁移**：可打开 Spine 导出文件（附迁移检查器）、DragonBones 项目和 Aseprite 文件（标签会变成动画）。参见[从 Spine 迁移](https://rigby2d.com/docs/migrating-from-spine.html)和[从 DragonBones 迁移](https://rigby2d.com/docs/migrating-from-dragonbones.html)。
 - **自动化**：Python 脚本、`rigby` 命令行（在脚本和 CI 中转换、校验、导出、AutoRig 和 GPU 渲染，参见[命令行](https://rigby2d.com/docs/cli.html)）。另有可选、单独提供的 **MCP 服务器**，可让你自己选择的 AI 助手读写同样的项目文件（参见[Rigby2D 与 AI](#no-generative-ai)）。
 - **无损的骨架 JSON（3.8、4.2、4.3）和二进制 `.skel`**，附纹理图集，可由九个运行时播放：**JavaScript、Phaser、PixiJS、Rust、C++（Defold）、Unity、Godot、Cocos Creator 和 Python（Ren'Py）**，全部逐帧与编辑器比对。*帮助 ▸ 获取运行时* 即可安装。

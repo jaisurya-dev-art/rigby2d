@@ -40,6 +40,7 @@ export function languageFor(preferred = []) {
     const exact = LANGUAGES.find(([code]) => code.toLowerCase() === lower);
     if (exact) return exact[0];
     const parts = lower.split('-');
+    if (parts[0] === 'in') return 'id'; // legacy ISO code for Indonesian, still reported by some systems
     if (parts[0] === 'zh') {
       const script = parts.find((part) => part === 'hans' || part === 'hant');
       if (script) return script === 'hant' ? 'zh-TW' : 'zh-CN';

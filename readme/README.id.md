@@ -106,7 +106,7 @@ runtime, dan server MCP. Halaman-halamannya juga ada di [`docs/`](../docs/).
 - **AutoRig**: file PSD, SVG, atau Aseprite berlayer menjadi rig yang bisa diedit dalam satu langkah: bone, joint,
   mesh yang menekuk, dan IK.
 - **Antarmuka dengan satu bahasa desain**: tempel panel apa pun di mana pun atau ke tab panel lain, panel Rig,
-  layout tersimpan, dan tema (Rigby Dark, Mammoth, Rigby Light, atau `.rigbytheme` buatanmu sendiri).
+  layout tersimpan, dan tema (Rigby Dark, Mammoth, Mantis, Rigby Light, atau `.rigbytheme` buatanmu sendiri).
 - **Peralatan rigging lengkap**: bone dan point bone, mesh berbobot dengan titik terkunci dan lubang, mesh
   terhubung, image sequence, skin, event, clipping dan path, dengan constraint IK, transform, path, physics, dan
   slider yang tidak pernah melompat. Coba pose atau biarkan bone-nya bergoyang selagi kamu mengecat weight, dan
@@ -123,7 +123,8 @@ runtime, dan server MCP. Halaman-halamannya juga ada di [`docs/`](../docs/).
   runtime. Lihat [Scene](https://rigby2d.com/docs/scenes.html).
 - **Karyamu aman**: penyimpanan yang tidak pernah meninggalkan file setengah tertulis, backup `.rigby1` seperti
   `.blend1` di Blender, auto-save, dan pemulihan dari crash. Lihat [Penyimpanan dan pemulihan](https://rigby2d.com/docs/recovery.html).
-- **Preferensi dan add-on**: bahasa (Inggris, Jepang, Mandarin, Korea, Spanyol, Portugis, Indonesia),
+- **Preferensi dan add-on**: bahasa (Inggris, Jepang, Mandarin Sederhana dan Tradisional, Korea, Spanyol,
+  Portugis, Rusia, Italia, Indonesia),
   skala antarmuka, shortcut dengan tombol Reference dan ala Blender, dan galeri add-on untuk add-on Python
   yang ter-sandbox. Lihat [Add-on](https://rigby2d.com/docs/addons.html).
 - **Pindahan dari tool lain**: membuka export Spine (dengan pemeriksa migrasi), proyek DragonBones, dan file
