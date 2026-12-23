@@ -46,3 +46,19 @@ test('display helpers', () => {
   assert.equal(ago(now - 30 * 3_600_000, now), 'yesterday');
   assert.equal(ago(now - 4 * 86_400_000, now), '4 days ago');
 });
+
+test('relative times follow the interface language', async () => {
+  const { setLanguage } = await import('../src/editor/i18n.js');
+  const now = 1_800_000_000_000;
+  setLanguage('zh-CN');
+  try {
+    assert.equal(ago(now - 5_000, now), '刚刚');
+    assert.equal(ago(now - 5 * 60_000, now), '5 分钟前');
+    assert.equal(ago(now - 3 * 3_600_000, now), '3 小时前');
+    assert.equal(ago(now - 30 * 3_600_000, now), '昨天');
+    assert.equal(ago(now - 4 * 86_400_000, now), '4 天前');
+  } finally {
+    // Other tests in this file expect the English phrases.
+    setLanguage('en');
+  }
+});
