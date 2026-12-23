@@ -199,7 +199,8 @@ See [Privacy](https://rigby2d.com/docs/privacy.html) for everything the app read
   or the `.deb` from [Releases](https://github.com/jaisurya-dev-art/rigby2d/releases). See
   [Installation](https://rigby2d.com/docs/installation.html) for the first start.
 - **AI assistants (optional):** install [Rigby2D-AI.mcpb](https://github.com/jaisurya-dev-art/rigby2d/releases/latest/download/Rigby2D-AI.mcpb)
-  in Claude Desktop, or see the [MCP guide](https://rigby2d.com/docs/mcp.html).
+  in Claude Desktop, or see the [MCP guide](https://rigby2d.com/docs/mcp.html). The
+  [Rigby2D skill](skills/rigby2d/SKILL.md) teaches an assistant the `.rigby` format, also without the server.
 - **From source** (Node.js 20+ and the [Tauri prerequisites](https://tauri.app/start/prerequisites/)):
 
 ```bash
@@ -218,6 +219,7 @@ src/core/       Runtime: data model, skeleton JSON/.skel + atlas I/O, pose evalu
 src/editor/     Editor UI: viewport, tree, inspector, dopesheet, graph editor, import/export, scripting
 src/webgl/      Reference WebGL renderer for the runtime
 src/mcp/        Model Context Protocol server for AI assistants
+skills/         Skill that teaches AI assistants the .rigby format
 runtimes/       Rust, C++ (Defold), Godot, Unity, Cocos Creator, Phaser, PixiJS and Ren'Py runtimes
 site/           Website and documentation site (GitHub Pages)
 docs/           Documentation pages and images

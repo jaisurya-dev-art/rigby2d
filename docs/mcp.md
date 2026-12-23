@@ -58,6 +58,32 @@ doubled in JSON).
 Run `node src/mcp/server.js --help` to check the installation. Start the server with `node`, not
 through `npm run`: npm prints to standard output, which the protocol uses.
 
+## The Rigby2D skill
+
+A skill is a folder of instructions an AI assistant reads when a task needs them. The Rigby2D skill teaches it the
+`.rigby` format, how to prepare layers, and how to animate a rig. It works together with the MCP server, and
+also without it: in a web chat or through an API, its Python script builds and checks `.rigby` files with nothing
+else installed.
+
+It is in [`skills/rigby2d`](https://github.com/jaisurya-dev-art/rigby2d/tree/develop/skills/rigby2d) in the
+repository. Copy that folder to where your assistant looks for skills:
+
+| Assistant | Where |
+| --- | --- |
+| Claude Code | `~/.claude/skills/rigby2d`, or `.claude/skills/rigby2d` in a project |
+| Codex | `~/.agents/skills/rigby2d`, or `.agents/skills/rigby2d` in a project |
+| Claude on the web and desktop | Zip the folder and upload it in the skills settings |
+| Others | Give it `SKILL.md` and the files in `references` |
+
+The script also runs by itself:
+
+```bash
+python skills/rigby2d/scripts/rigby_file.py layers art/ hero.rigby   # same-size PNG layers to a project
+python skills/rigby2d/scripts/rigby_file.py check hero.rigby         # what is wrong with a file
+```
+
+The skill is tested against the editor's own code (`test/skills.test.js`), so it stays correct when the format changes.
+
 ## Tools
 
 This section explains the tools by task. The [MCP tool reference](mcp-tools.md) lists every tool with

@@ -22,6 +22,10 @@ layer identifiers, import scale and crop positions for [reimport](importing-art.
 [Slot folders](bones-and-slots.md#slot-groups-and-masks) and their nesting stay in the work file.
 Keep the original drawing for external edits and the `.rigby` file for rigging and animation.
 
+To write or edit work files with your own tools, see
+[every part of `project.json`](https://github.com/jaisurya-dev-art/rigby2d/blob/develop/skills/rigby2d/references/project-json.md),
+with examples, and the [script that checks a file](mcp.md#the-rigby2d-skill).
+
 ## Skeleton JSON and `.skel`
 
 The interchange formats runtimes load. Bones are listed so parents come first, slots are in draw

@@ -42,6 +42,7 @@ quick UI work. File dialogs and disk access only work in the desktop app (`npm r
 | `runtimes/rust/` | Rust runtime (`rigby-runtime`, no dependencies) and the Godot GDExtension (`rigby-godot`). The runtime must match `src/core`: change both together and keep the golden tests passing (see [runtimes/README.md](runtimes/README.md)). |
 | `runtimes/godot/` | Godot addon, demo and headless tests. |
 | `src/mcp/` | Model Context Protocol server ([docs/mcp.md](docs/mcp.md)). Node only, no dependencies; built on `src/core`. |
+| `skills/` | Agent skills ([docs/mcp.md](docs/mcp.md#the-rigby2d-skill)). When `project.json` or a tool's name changes, update them: `test/skills.test.js` checks both. |
 | `branding/` | Proprietary brand assets and the Rigbytron demo project; see [TRADEMARKS.md](TRADEMARKS.md). |
 | `src-tauri/` | Native shell only. Keep app logic out of Rust; add permissions in `capabilities/` (`default.json` for the editor, `splash.json` for the splash) only when needed. |
 | `test/` | `node:test` suites (`*.test.js`). |
