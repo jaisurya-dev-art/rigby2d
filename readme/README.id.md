@@ -155,8 +155,8 @@ runtime, dan server MCP. Halaman-halamannya juga ada di [`docs/`](../docs/).
   physics menggerakkan gerakan sekunder, lip-sync mengikuti rekamanmu sendiri, dan gerakan bisa berasal dari
   video yang kamu rekam.
 - **Pakai AI.** Sambungkan asisten AI pilihanmu lewat server MCP opsional, dan ia bisa
-  bekerja di proyekmu untukmu: me-rig, animasi, dan mengambil alih bagian yang berulang. Di update
-  berikutnya ia juga bisa menggambar art, sebagai SVG.
+  bekerja di proyekmu untukmu: me-rig, animasi, dan mengambil alih bagian yang berulang. Di rilis
+  mendatang ia juga bisa menggambar art, sebagai SVG.
 
 Pakai salah satu, yang lain, atau campuran keduanya. Kalau kamu tidak pernah install server MCP, tidak ada AI
 yang menyentuh karyamu.
@@ -271,7 +271,7 @@ adalah © tim DragonBones dan kontributor lainnya, di bawah CC BY-NC-SA 4.0, buk
 
 Rigby2D adalah proyek open-source yang independen. Ia tidak berafiliasi dengan, didukung oleh, atau disponsori oleh pembuat software animasi lain mana pun. Semua merek dagang adalah milik pemiliknya masing-masing.
 
-Rigby2D membaca dan menulis format file skeleton JSON, `.skel` binary, dan texture atlas cuma supaya bisa tukar file, supaya user bisa bekerja dengan file export mereka sendiri. Dukungan ini diimplementasikan secara clean-room:
+Rigby2D membaca dan menulis format file skeleton JSON, `.skel` binary, dan texture atlas semata-mata untuk interoperabilitas, supaya user bisa bekerja dengan file export mereka sendiri. Dukungan ini diimplementasikan secara clean-room:
 
 - **Format JSON dan atlas:** diimplementasikan dari dokumentasi yang tersedia untuk publik.
 - **Format `.skel` binary:** diimplementasikan dari layout binary versi-versi awal yang terdokumentasi publik dan dengan membandingkan export JSON dan binary dari skeleton yang sama (observasi black-box atas data hasil export).
