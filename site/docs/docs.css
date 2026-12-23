@@ -250,7 +250,10 @@ a {
   align-self: start;
   height: calc(100vh - var(--top));
   overflow-y: auto;
-  padding: 26px 8px 40px 0;
+  /* Links reach 12px left of the text so their icons line up with the titles. A box that scrolls
+     cuts off what is outside it, so the sidebar reaches that far too. */
+  margin-left: -12px;
+  padding: 26px 8px 40px 12px;
   border-right: 1px solid var(--line);
   scrollbar-width: thin;
 }
@@ -752,6 +755,7 @@ kbd {
     left: 0;
     z-index: 15;
     width: min(300px, 86vw);
+    margin-left: 0;
     padding: 20px 20px 40px;
     background: var(--bg);
     border-right: 1px solid var(--line);
