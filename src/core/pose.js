@@ -619,7 +619,7 @@ function addBoneKeys(t, setup, L, time, alpha) {
 }
 
 /** Deform deltas at `time`: each key's sparse values expanded, interpolated along its curve. */
-function sampleDeform(keys, time, n) {
+export function sampleDeform(keys, time, n) {
   const expand = (k) => {
     const d = new Float64Array(n);
     const { offset = 0, vertices = [] } = k.value ?? {};

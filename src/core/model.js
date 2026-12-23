@@ -142,6 +142,11 @@ export class Skeleton {
      * { 'slot name/attachment name': [vertex indices] }. Editor data, saved in work files only.
      */
     this.meshLocks = {};
+    /**
+     * Welded vertex pairs (editor/weld.js): { a, b }, each { slot, attachment, skin, vertex }. The
+     * meshes hold ordinary weights and deform keys; this says which must stay the same. Work files only.
+     */
+    this.welds = [];
     /** Editor view state: bones and slots (by name) hidden in the viewport or locked against viewport picking. Work files only. */
     this.hidden = { bones: [], slots: [] };
     this.locked = { bones: [], slots: [] };
@@ -811,6 +816,7 @@ function readSkeleton(o) {
   sk.atlasPacking = readPackOptions(o.atlasPacking);
   sk.pixelGrid = Number.isFinite(o.pixelGrid) && o.pixelGrid > 0 ? o.pixelGrid : 0;
   sk.meshLocks = readMeshLocks(o.meshLocks);
+  sk.welds = readWelds(o.welds);
   sk.hidden = readNameSets(o.hidden);
   sk.locked = readNameSets(o.locked);
   sk.slotGroups = readSlotGroups(o.slotGroups);
@@ -854,6 +860,11 @@ function readSlotGroups(list) {
 function readNameSets(o) {
   const names = (list) => (Array.isArray(list) ? [...new Set(list.filter((n) => typeof n === 'string'))] : []);
   return { bones: names(o?.bones), slots: names(o?.slots) };
+}
+
+function readWelds(o) {
+  const end = (e) => (e && typeof e.slot === 'string' && typeof e.attachment === 'string' && Number.isInteger(e.vertex) && e.vertex >= 0 ? { slot: e.slot, attachment: e.attachment, skin: typeof e.skin === 'string' ? e.skin : null, vertex: e.vertex } : null);
+  return Array.isArray(o) ? o.map((w) => ({ a: end(w?.a), b: end(w?.b) })).filter((w) => w.a && w.b) : [];
 }
 
 function readMeshLocks(o) {
@@ -981,6 +992,7 @@ function writeSkeleton(sk) {
   if (!isDefaultPacking(sk.atlasPacking)) out.atlasPacking = { ...sk.atlasPacking };
   if (sk.pixelGrid > 0) out.pixelGrid = sk.pixelGrid;
   if (Object.keys(sk.meshLocks).length) out.meshLocks = raw(sk.meshLocks);
+  if (sk.welds.length) out.welds = raw(sk.welds);
   if (sk.hidden.bones.length || sk.hidden.slots.length) out.hidden = raw(sk.hidden);
   if (sk.locked.bones.length || sk.locked.slots.length) out.locked = raw(sk.locked);
   if (sk.slotGroups.length) out.slotGroups = raw(sk.slotGroups);

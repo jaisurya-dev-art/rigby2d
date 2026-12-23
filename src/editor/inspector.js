@@ -21,6 +21,8 @@ import { posesUi } from './poseui.js';
 import { vectorUi } from './vectorui.js';
 import { turnUi } from './turnui.js';
 import { limbUi } from './limbui.js';
+import { weldUi } from './weldui.js';
+import { weldsOf } from './weld.js';
 import { warpUi } from './warpui.js';
 import { effectsUi, filmProjectUi, particlesUi } from './filmfxui.js';
 import { has } from './workspaces.js';
@@ -812,6 +814,7 @@ function meshUi(app) {
     return [
       h('h2', null, t('Deform mesh: {name}', { name: e.name })),
       h('div', { class: 'small weak' }, t('Drag vertices to key them at this frame, or drag a box to move several together. The keys show in the dopesheet as the deform row.')),
+      weldsOf(app.doc, e.slot, att).length ? h('div', { class: 'small weak' }, t('Welded vertices are keyed on both meshes, and both keep the same key times and easing.')) : null,
       h('div', { class: 'buttons' }, button(t('Finish editing'), { kind: 'primary', icon: 'check', onclick: () => ((app.meshEdit = null), app.changed()) })),
       h('hr'),
     ];
@@ -843,6 +846,7 @@ function meshUi(app) {
         h('button', { disabled: !locks.size, title: t('Unlock every vertex of this mesh'), onclick: () => (setMeshLocks(doc, e.slot, e.name, []), app.changed()) }, t('Unlock all ({count})', { count: locks.size })),
       ),
     );
+    out.push(weldUi(app, e, att));
     out.push(...generateUi(app, e, att));
   } else {
     const bindLabel = selectedBones.length === 1 ? t('Bind to 1 selected bone') : t('Bind to {count} selected bones', { count: selectedBones.length });

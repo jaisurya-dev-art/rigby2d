@@ -151,6 +151,31 @@ In Animate mode, **Deform mesh** lets you move vertices over time:
 Deform keys add to what the bones do, so you can squash a face for a blink, bulge a cheek or wobble a
 belly on top of the skeletal animation.
 
+## Welding two meshes
+
+A sleeve in two images, an upper arm and a forearm, opens at the elbow unless both meshes move alike
+there. **Weld** ties chosen vertices of one mesh to vertices of another, so you shape the seam once.
+
+1. Edit one of the meshes in Setup mode, in **Vertices**, and select the vertices of the seam.
+2. In the **Weld** section, press **Weld selected…**. The nearest mesh is chosen and each vertex is
+   paired with the nearest one there; dashed lines in the viewport show the pairs. Choose another mesh in
+   **Weld to**, or, with a single vertex selected, **Pick the other vertex** and click it.
+3. **Keep** is the side that stays as it is. The panel says what changes on the other one.
+4. Press **Weld**. Welded vertices have a green ring.
+
+From then on, whatever you do to one side also happens to the other, in one undo step: moving the vertex,
+painting or smoothing its weights, and keying corrective shapes in Animate mode. All other vertices of
+both meshes stay independent, so the inside of an elbow can still fold.
+
+> [!NOTE]
+> A deform key eases every vertex of its mesh at once. Where a welded vertex has corrective shapes, both
+> meshes therefore share key times and easing: retiming, easing or deleting a key on one does the same on
+> the other. In animations where no welded vertex is shaped, each mesh keeps its own timing.
+
+**Unweld** ends it and leaves both meshes as they are. Removing a welded vertex or unbinding its mesh
+unwelds it too. Generating a mesh again keeps its welded vertices. Welds are saved in the `.rigby` file
+only: exports have ordinary weights and deform keys, and need nothing from the runtime.
+
 ## Warp deformers
 
 A warp deformer is a lattice, a grid of points over one or more meshes: drag its points and the

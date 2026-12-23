@@ -10,6 +10,7 @@ import { makeSlot } from '../core/model.js';
 import { setKey } from '../core/animation.js';
 import { FPS, Mode } from './app.js';
 import { bindMesh, lockKey, meshLocks, meshState, regionToMesh, setMeshLocks, triangulate, unbindMesh, writeMesh } from './meshdata.js';
+import { weldPlan, weldTargets, weldsOf } from './weld.js';
 import { language, statusMessage, t } from './i18n.js';
 
 // The mesh data edits live in meshdata.js (importable without the editor); re-exported for the panels.
@@ -79,7 +80,8 @@ export function generateFromImage(app, slot, att, options, made = []) {
   const alpha = { width: W, height: H, data: app.images.map.get(image).alpha };
   const state = meshState(doc, slot, att);
   const outlineVerts = new Set([...Array(state.hull).keys(), ...edgeRings(state.edges, state.points.length).flat()]);
-  const lockedIds = [...meshLocks(doc, slot, att.name)].filter((i) => i < state.points.length);
+  // Welded vertices stay too, or their welds would be lost.
+  const lockedIds = [...new Set([...meshLocks(doc, slot, att.name), ...weldsOf(doc, slot, att).map((w) => w.vertex)])].filter((i) => i < state.points.length).sort((a, b) => a - b);
   const locked = lockedIds.map((i) => ({ x: state.uvs[i][0] * W, y: state.uvs[i][1] * H, outline: outlineVerts.has(i) }));
   const source = doc.images.find((img) => img.name === image)?.vector;
   const ring = source && vectorOutline(source, W, H, options?.threshold);
@@ -298,6 +300,10 @@ export class MeshTool {
     const add = e.ctrlKey || e.metaKey;
     const state = meshState(this.app.doc, tgt.slot, tgt.att);
     const world = this.viewport.toWorld(pos);
+    if (tgt.mode === 'vertices' && tgt.edit.welding && tgt.edit.weldPick) {
+      this.pickPartner(tgt, pos);
+      return;
+    }
     if (tgt.mode === 'weights') {
       if (!state.weights) {
         this.app.setStatus(statusMessage('Bind the mesh to bones first (properties panel)'));
@@ -351,6 +357,70 @@ export class MeshTool {
     this.commit(tgt, state);
     const next = meshState(this.app.doc, tgt.slot, tgt.att);
     this.drag = { kind: 'vertex', indices: [index], start: next, shown: next.points, from: world };
+  }
+
+  /** While setting up a weld: the clicked vertex of another mesh becomes the selected one's partner. */
+  pickPartner(t, pos) {
+    const [vertex] = this.selection(t);
+    let best = null;
+    for (const other of weldTargets(this.app.doc, t.slot, t.att)) {
+      const taken = new Set(weldsOf(this.app.doc, other.slot, other.att).map((w) => w.vertex));
+      meshState(this.app.doc, other.slot, other.att).points.forEach((p, i) => {
+        const s = this.screen(p);
+        const d = Math.hypot(s[0] - pos[0], s[1] - pos[1]);
+        if (!taken.has(i) && d <= VERTEX_HIT && d < (best?.d ?? Infinity)) best = { d, other, i };
+      });
+    }
+    if (!best) {
+      this.app.setStatus(statusMessage('No vertex of another mesh there'));
+      return;
+    }
+    t.edit.weldTo = { slot: best.other.slot, name: best.other.att.name };
+    t.edit.weldPartner = { vertex, other: best.i };
+    t.edit.weldPick = false;
+    this.app.changed();
+  }
+
+  /** Rings around welded vertices; while setting up a weld, the other mesh's vertices and the pairs. */
+  drawWelds(ctx, t, pts) {
+    const doc = this.app.doc;
+    const color = getComputedStyle(ctx.canvas).getPropertyValue('--success') || 'lime';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    for (const w of weldsOf(doc, t.slot, t.att)) {
+      const p = pts[w.vertex];
+      if (!p) continue;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (t.mode !== 'vertices' || !t.edit.welding) return;
+    if (this.plan?.version !== this.app.version || this.plan.edit !== t.edit) this.plan = { version: this.app.version, edit: t.edit, ...weldPlan(doc, t.edit, t.att) };
+    const { target, targets, pairs } = this.plan;
+    ctx.fillStyle = color;
+    const dots = (x) => {
+      const at = meshState(doc, x.slot, x.att).points.map((p) => this.screen(p));
+      for (const p of at) {
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return at;
+    };
+    const others = new Map((t.edit.weldPick ? targets : [target].filter(Boolean)).map((x) => [x.att, dots(x)]));
+    ctx.setLineDash([3, 3]);
+    for (const { vertex, other } of pairs) {
+      const [p, q] = [pts[vertex], others.get(target.att)?.[other]];
+      if (!p || !q) continue;
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(q[0], q[1], 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
   }
 
   move(pos) {
@@ -537,6 +607,7 @@ export class MeshTool {
       ctx.lineWidth = picked ? 2 : 1;
       ctx.stroke();
     });
+    this.drawWelds(ctx, t, pts);
     if (this.drag?.kind === 'box') {
       const { from, to } = this.drag;
       ctx.setLineDash([4, 3]);

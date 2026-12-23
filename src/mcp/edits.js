@@ -13,6 +13,7 @@ import { writeSkeletonBinary } from '../core/binary.js';
 import { writeSkeletonJson } from '../core/interop.js';
 import { findAttachment, makeBone } from '../core/model.js';
 import { transform } from '../core/math.js';
+import { syncWelds, weldBase } from '../editor/weld.js';
 import { zip } from '../editor/zip.js';
 import { ToolError } from './protocol.js';
 import { PATH, loadProject } from './tools.js';
@@ -93,7 +94,9 @@ export async function edit(ws, args, apply) {
   if (p.format === 'json' && !jsonVersion(p.doc)) {
     throw new ToolError(`Skeleton JSON ${p.version} cannot be written back. Convert it to 3.8, 4.2 or 4.3 with convert_project, then edit the copy.`);
   }
+  const welds = weldBase(p.doc);
   const summary = await apply(p.doc, p);
+  syncWelds(p.doc, welds); // welded vertices follow whichever side the edit changed
   const err = p.doc.validate();
   if (err) throw new ToolError(`The edit would make the project invalid: ${err}`);
   const file = await save(ws, p, args);

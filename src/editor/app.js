@@ -30,6 +30,7 @@ import { createPrefs } from './prefs.js';
 import { isBackup } from './recovery.js';
 import { joinStatus, language, renderStatus, statusMessage, t, tn } from './i18n.js';
 import { uniqueAnimationNames } from '../core/machinerefs.js';
+import { syncWelds, weldBase } from './weld.js';
 
 /** Default onion-skin tint colors (future = cool, past = warm), shared with the UI. */
 export const ONION_DEFAULTS = { futureColor: [0.55, 0.75, 1], pastColor: [1, 0.55, 0.55] };
@@ -355,12 +356,24 @@ export class App {
     saveSetting('rigby.animate.autoKey', on ? '1' : '0');
   }
 
+  /** Copies an edit on one side of a weld to the other (editor/weld.js), whichever tool made it. */
+  keepWelds() {
+    if (!this.doc.welds.length) {
+      this.weldBase = null;
+      return;
+    }
+    const { lost } = syncWelds(this.doc, this.weldBase, this.meshEdit ? this.doc.attachment(this.meshEdit.slot, this.meshEdit.name) : null);
+    if (lost) this.setStatus(statusMessage('Unwelded {count} pair(s): a welded vertex, mesh or its weights are gone', { count: lost }));
+    this.weldBase = weldBase(this.doc);
+  }
+
   /** Marks the app changed. `pose`: only bone transforms changed (a drag), not structure or selection. */
   changed({ pose = false } = {}) {
     if (this.vectorEdit && (this.mode !== Mode.Setup || selSlot(this.sel) !== this.vectorEdit.slot || this.meshEdit || this.shapeEdit || this.warpEdit)) {
       this.vectorTool?.reset();
       this.vectorEdit = null;
     }
+    if (!pose) this.keepWelds();
     invalidateConstraints(this.doc);
     FPS = this.doc.settings?.fps ?? 30;
     this.version++;
