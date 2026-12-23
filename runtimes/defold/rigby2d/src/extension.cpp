@@ -351,6 +351,13 @@ int skeleton_fire(lua_State* L) {
     return 1;
 }
 
+// skeleton:set_seed(seed). Starts the machine's random picks from a whole number.
+int skeleton_set_seed(lua_State* L) {
+    Skeleton* s = live_skeleton(L);
+    check_machine(L, s)->set_seed((uint32_t)(int64_t)luaL_checknumber(L, 2));
+    return 0;
+}
+
 // skeleton:travel(layer, state) -> true | false. Walks the fewest transitions to `state`.
 int skeleton_travel(lua_State* L) {
     Skeleton* s = live_skeleton(L);
@@ -950,6 +957,7 @@ const luaL_reg skeleton_methods[] = {
     {"set_input", skeleton_set_input},
     {"get_input", skeleton_get_input},
     {"fire", skeleton_fire},
+    {"set_seed", skeleton_set_seed},
     {"travel", skeleton_travel},
     {"set_state", skeleton_set_state},
     {"current_state", skeleton_current_state},

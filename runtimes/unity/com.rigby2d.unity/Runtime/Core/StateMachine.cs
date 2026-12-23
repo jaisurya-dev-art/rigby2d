@@ -876,6 +876,10 @@ namespace Rigby2D
         public double? ExitTime;
         /// <summary>The part of the source, in normalized time, in which it may fire: start and end, or null.</summary>
         public double[] Window;
+        /// <summary>Its share in a random pick among the weighted transitions that may fire (0: not random).</summary>
+        public double Weight;
+        /// <summary>Whether a random pick may take it twice in a row.</summary>
+        public bool Repeat = true;
         public double Duration;
         public bool NormalizedDuration;
         public double Offset;
@@ -1250,6 +1254,8 @@ namespace Rigby2D
                     tr.ExitTime = t["exitTime"].AsNumber;
                     var window = t["window"].AsArray;
                     if (t["window"].IsArray && window.Count == 2) tr.Window = new[] { window[0].AsNumber ?? 0.0, window[1].AsNumber ?? 1.0 };
+                    tr.Weight = t["weight"].AsNumber ?? 0.0;
+                    tr.Repeat = t["repeat"].AsBool ?? true;
                     tr.Duration = t["duration"].AsNumber ?? 0.0;
                     tr.NormalizedDuration = t["durationUnit"].AsString == "normalized";
                     tr.Offset = t["offset"].AsNumber ?? 0.0;
@@ -1374,6 +1380,14 @@ namespace Rigby2D
         readonly double[] triggerLeft;
         /// <summary>Per slot: whether a transition used the trigger (kept until it is fired again).</summary>
         readonly bool[] triggerUsed;
+        /// <summary>The seed the next machine gets.</summary>
+        static int nextSeed;
+        uint seed;
+        /// <summary>The random generator's state.</summary>
+        uint random;
+        /// <summary>Per layer and transition: true for the last one picked at random among those with its From.</summary>
+        readonly bool[][] picked;
+        readonly List<int> weighted = new List<int>();
         double updates;
         readonly PoseMix mix = new PoseMix();
         readonly bool inertial;
@@ -1406,6 +1420,9 @@ namespace Rigby2D
             triggerStamp = new double[data.Slots];
             triggerLeft = new double[data.Slots];
             triggerUsed = new bool[data.Slots];
+            picked = new bool[data.Layers.Count][];
+            for (int i = 0; i < picked.Length; i++) picked[i] = new bool[data.Layers[i].Transitions.Count];
+            seed = unchecked((uint)System.Threading.Interlocked.Increment(ref nextSeed));
             Reset();
         }
 
@@ -1422,9 +1439,64 @@ namespace Rigby2D
                 triggerLeft[i] = 0.0;
                 triggerUsed[i] = false;
             }
+            random = seed;
+            foreach (var p in picked) Array.Clear(p, 0, p.Length);
             layers = new Layer[Data.Layers.Count];
             for (int i = 0; i < layers.Length; i++) layers[i] = new Layer();
             started = false;
+        }
+
+        /// <summary>Starts the random picks from seed: the same seed, inputs and updates give the same picks in every runtime. Reset starts from it again. Without one, each machine made gets the next number.</summary>
+        public void SetSeed(uint value)
+        {
+            seed = value;
+            random = value;
+        }
+
+        /// <summary>The next random number, 0 up to 1 (mulberry32, as every runtime).</summary>
+        double NextRandom()
+        {
+            unchecked
+            {
+                random += 0x6d2b79f5u;
+                uint x = random;
+                x = (x ^ (x >> 15)) * (x | 1u);
+                x ^= x + (x ^ (x >> 7)) * (x | 61u);
+                return (x ^ (x >> 14)) / 4294967296.0;
+            }
+        }
+
+        static bool SameFrom(TransitionData a, TransitionData b) => a.FromKind == b.FromKind && a.From == b.From;
+
+        /// <summary>Picks one of the weighted transitions (with a weight, that may fire now) by weight.</summary>
+        int Pick(int li)
+        {
+            var transitions = Data.Layers[li].Transitions;
+            var last = picked[li];
+            var first = transitions[weighted[0]];
+            // One that does not repeat sits out when it was the last one picked, if there is another.
+            if (weighted.Count > 1)
+                for (int k = weighted.Count - 1; k >= 0; k--)
+                    if (!transitions[weighted[k]].Repeat && last[weighted[k]]) weighted.RemoveAt(k);
+            int chosen = weighted[weighted.Count - 1];
+            if (weighted.Count > 1)
+            {
+                double total = 0.0;
+                foreach (int i in weighted) total += transitions[i].Weight;
+                double r = NextRandom() * total;
+                foreach (int i in weighted)
+                {
+                    r -= transitions[i].Weight;
+                    if (r < 0.0)
+                    {
+                        chosen = i;
+                        break;
+                    }
+                }
+            }
+            for (int i = 0; i < transitions.Count; i++)
+                if (SameFrom(transitions[i], first)) last[i] = i == chosen;
+            return chosen;
         }
 
         /// <summary>Takes the events reported since the last call.</summary>
@@ -1643,14 +1715,29 @@ namespace Rigby2D
         int Check(int li, List<int> list, Track track, int limit)
         {
             var d = Data.Layers[li];
-            var l = layers[li];
             for (int k = 0; k < limit; k++)
             {
-                var tr = d.Transitions[list[k]];
-                if (l.Transition != null && l.Transition.Tr.Index >= 0 && l.Transition.Tr.Index == tr.Index) continue;
-                if (CanTake(tr, l.Current.State, track, d)) return list[k];
+                if (!Able(li, d.Transitions[list[k]], track)) continue;
+                if (!(d.Transitions[list[k]].Weight > 0.0)) return list[k];
+                // A weight: one of the weighted transitions that may fire now is picked at random.
+                weighted.Clear();
+                for (; k < limit; k++)
+                    if (d.Transitions[list[k]].Weight > 0.0 && Able(li, d.Transitions[list[k]], track)) weighted.Add(list[k]);
+                return Pick(li);
             }
             return -1;
+        }
+
+        bool Able(int li, TransitionData tr, Track track)
+        {
+            var l = layers[li];
+            if (l.Transition != null && l.Transition.Tr.Index >= 0)
+            {
+                var active = l.Transition.Tr;
+                // While a picked transition blends, the others of its pick stay out.
+                if (active.Index == tr.Index || (tr.Weight > 0.0 && active.Weight > 0.0 && SameFrom(tr, active))) return false;
+            }
+            return CanTake(tr, l.Current.State, track, Data.Layers[li]);
         }
 
         /// <summary>The first transition of the layer that may fire now, or -1.</summary>

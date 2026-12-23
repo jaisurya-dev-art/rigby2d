@@ -343,6 +343,7 @@ static class GoldenTests
         try
         {
             machine = new StateMachine(sk, golden.StrOr("machine", null));
+            if (golden.Has("seed")) machine.SetSeed((uint)golden["seed"].AsNumber.Value);
         }
         catch (LoadException e)
         {

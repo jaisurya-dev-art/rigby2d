@@ -9,7 +9,7 @@
 
 import { canvasColor } from './canvascolors.js';
 import { t } from './i18n.js';
-import { anyPosition, conditionText, groupMembers, statePositions } from './machineedit.js';
+import { anyPosition, conditionText, groupMembers, statePositions, pickChance } from './machineedit.js';
 import { ANY } from '../core/machinedata.js';
 
 const NODE_W = 150;
@@ -604,7 +604,7 @@ export class MachineGraph {
     const color = selected ? c.accent : running ? c.active : dead ? c.warn : c.dim;
     const width = selected || running ? 2 : 1.25;
     if (dead) ctx.setLineDash([5, 4]);
-    const text = arrowText(tr);
+    const text = arrowText(tr, this.layer);
     const label = text || t('always');
     if (a.loop) {
       const b = a.box;
@@ -655,12 +655,13 @@ export class MachineGraph {
 
 /**
  * A transition's label: its conditions, how far the source must have played ("at 100%") and the part
- * of it in which it may fire ("40% to 70%").
+ * of it in which it may fire ("40% to 70%"), and in `layer`, how often a random pick takes it.
  */
-export function arrowText(tr) {
+export function arrowText(tr, layer = null) {
   const parts = (Array.isArray(tr.conditions) ? tr.conditions : []).map(conditionText);
   if (typeof tr.exitTime === 'number') parts.push(t('at {percent}%', { percent: Math.round(tr.exitTime * 100) }));
   if (Array.isArray(tr.window)) parts.push(t('{start}% to {end}%', { start: Math.round(tr.window[0] * 100), end: Math.round(tr.window[1] * 100) }));
+  if (layer && tr.weight > 0) parts.push(t('{percent}% chance', { percent: Math.round(pickChance(layer, tr) * 100) }));
   return parts.join(' & ');
 }
 

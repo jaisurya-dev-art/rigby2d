@@ -655,7 +655,7 @@ class GroupData(object):
 class TransitionData(object):
     """``frm`` is ``("any",)``, ``("group", index)`` or ``("state", index)``."""
 
-    __slots__ = ("index", "frm", "to", "conditions", "exit_time", "window", "duration", "normalized_duration", "offset", "curve", "smooth", "inertialize",
+    __slots__ = ("index", "frm", "to", "conditions", "exit_time", "window", "weight", "repeat", "duration", "normalized_duration", "offset", "curve", "smooth", "inertialize",
                  "sync_markers", "interrupt", "ordered", "self", "actions")
 
     def __init__(self):
@@ -665,6 +665,8 @@ class TransitionData(object):
         self.conditions = []
         self.exit_time = None
         self.window = None
+        self.weight = 0.0
+        self.repeat = True
         self.duration = 0.0
         self.normalized_duration = False
         self.offset = 0.0
@@ -982,6 +984,8 @@ class _Compiler(object):
             window = t.get("window")
             if isinstance(window, list) and len(window) == 2:
                 tr.window = (_num(window[0], 0.0), _num(window[1], 1.0))
+            tr.weight = _num(t.get("weight"), 0.0)
+            tr.repeat = _bool(t.get("repeat"), True)
             tr.duration = _num(t.get("duration"), 0.0)
             tr.normalized_duration = t.get("durationUnit") == "normalized"
             tr.offset = _num(t.get("offset"), 0.0)
@@ -1179,6 +1183,9 @@ def blend1d_weights(points, x, out):
 class StateMachine(object):
     """One character's state machine."""
 
+    # The seed the next machine gets.
+    _next_seed = 1
+
     def __init__(self, sk, machine=None):
         """``machine``: a name (the first machine when None) or compiled ``MachineData``, shared by
         every character that plays it. Raises ``LoadError``."""
@@ -1199,6 +1206,8 @@ class StateMachine(object):
         self.physics_delta = 0.0
         self.mix = PoseMix()
         self.events = []
+        self.seed = StateMachine._next_seed
+        StateMachine._next_seed = (StateMachine._next_seed + 1) & 0xffffffff
         self.reset()
 
     def reset(self):
@@ -1210,8 +1219,49 @@ class StateMachine(object):
         # Per slot: the seconds a fired trigger still waits (its buffer), and whether a transition used it.
         self.trigger_left = [0.0] * self.data.slots
         self.trigger_used = [False] * self.data.slots
+        self.random = self.seed
+        # Per layer and transition: True for the last one picked at random among those with its ``frm``.
+        self.picked = [[False] * len(l.transitions) for l in self.data.layers]
         self.layers = [_Layer() for _ in self.data.layers]
         self.started = False
+
+    def set_seed(self, seed):
+        """Starts the random picks from ``seed``: the same seed, inputs and updates give the same picks
+        in every runtime. ``reset`` starts from it again. Without one, each machine made gets the next
+        number."""
+        self.seed = self.random = int(seed) & 0xffffffff
+
+    def _next_random(self):
+        """The next random number, 0 up to 1 (mulberry32, as every runtime)."""
+        m = 0xffffffff
+        x = self.random = (self.random + 0x6d2b79f5) & m
+        x = ((x ^ (x >> 15)) * (x | 1)) & m
+        x ^= (x + (x ^ (x >> 7)) * (x | 61)) & m
+        return (x ^ (x >> 14)) / 4294967296.0
+
+    def _pick(self, li, lst):
+        """Picks one of ``lst`` (transitions with a weight that may fire now) by weight."""
+        transitions = self.data.layers[li].transitions
+        picked = self.picked[li]
+        frm = transitions[lst[0]].frm
+        # One that does not repeat sits out when it was the last one picked, if there is another.
+        if len(lst) > 1:
+            lst = [i for i in lst if transitions[i].repeat or not picked[i]]
+        chosen = lst[-1]
+        if len(lst) > 1:
+            total = 0.0
+            for i in lst:
+                total += transitions[i].weight
+            r = self._next_random() * total
+            for i in lst:
+                r -= transitions[i].weight
+                if r < 0:
+                    chosen = i
+                    break
+        for i, t in enumerate(transitions):
+            if t.frm == frm:
+                picked[i] = i == chosen
+        return chosen
 
     def drain_events(self):
         """Takes the events reported since the last call."""
@@ -1387,16 +1437,25 @@ class StateMachine(object):
         self._run_actions(self.data.layers[layer].states[state].exit, layer, state)
 
     def _check(self, li, lst, track, limit):
-        d = self.data.layers[li]
-        l = self.layers[li]
-        active = l.transition
-        for i in lst[:limit]:
-            tr = d.transitions[i]
-            if active is not None and active.tr.index >= 0 and active.tr.index == tr.index:
+        transitions = self.data.layers[li].transitions
+        for k in range(limit):
+            i = lst[k]
+            if not self._able(li, transitions[i], track):
                 continue
-            if self._can_take(tr, l.current.state, track, d):
+            if not transitions[i].weight > 0:
                 return i
+            # A weight: one of the weighted transitions that may fire now is picked at random.
+            return self._pick(li, [j for j in lst[k:limit] if transitions[j].weight > 0 and self._able(li, transitions[j], track)])
         return None
+
+    def _able(self, li, tr, track):
+        l = self.layers[li]
+        if l.transition is not None and l.transition.tr.index >= 0:
+            active = l.transition.tr
+            # While a picked transition blends, the others of its pick stay out.
+            if active.index == tr.index or (tr.weight > 0 and active.weight > 0 and tr.frm == active.frm):
+                return False
+        return self._can_take(tr, l.current.state, track, self.data.layers[li])
 
     def _choose(self, li):
         """The first transition of the layer that may fire now."""

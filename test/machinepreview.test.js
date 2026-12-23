@@ -178,3 +178,29 @@ test('a session stops recording at MAX_STEPS and the preview runs on', () => {
   assert.equal(p.frames, 0);
   assert.equal(p.full, false);
 });
+
+test('a session keeps its seed, so looking back and loading it pick the same transitions', () => {
+  const doc = rig();
+  doc.stateMachines = { version: 1, machines: [{ name: 'hero', inputs: [], layers: [{
+    name: 'base',
+    entry: 'idle',
+    states: ['idle', 'a', 'b'].map((name) => ({ name, type: 'animation', animation: 'idle', loop: false })),
+    transitions: [{ from: 'idle', to: 'a', weight: 1 }, { from: 'idle', to: 'b', weight: 1 }, { from: 'a', to: 'idle', exitTime: 0 }, { from: 'b', to: 'idle', exitTime: 0 }],
+  }] }] };
+  const p = new MachinePreview();
+  p.start(doc, 'hero', 1);
+  for (let i = 0; i < 120; i++) p.step(doc, 1, 1 / 60);
+  const states = (x) => x.history.map((h) => h.layers[0][0]).join(' ');
+  const played = states(p);
+  assert.match(played, /a.*b|b.*a/);
+  for (const f of [30, 31, 90]) {
+    p.seek(f);
+    assert.equal(p.sm.currentState(0), played.split(' ')[f - 1]);
+  }
+  const session = JSON.parse(JSON.stringify(p.session()));
+  const q = new MachinePreview();
+  q.start(doc, 'hero', 1);
+  assert.equal(q.load(session).ok, true);
+  assert.equal(states(q), played);
+  assert.equal(q.load({ ...session, seed: -1 }).ok, false);
+});

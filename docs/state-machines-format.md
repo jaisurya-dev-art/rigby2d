@@ -159,6 +159,8 @@ Groups are a way to organise and scope transitions; the layer always has exactly
 | `conditions` | Condition[] | `[]` | All must hold. Several transitions with the same `from` and `to` act as OR. |
 | `exitTime` | number ≥ 0 | none | Normalised time of the source state the transition waits for (see below). |
 | `window` | `[start, end]` | none | The part of the source state, in normalised time (0 ≤ start < end ≤ 1), in which the transition may fire (see [Window](#window)). |
+| `weight` | number > 0 | none | Makes the transition part of a random pick, taken in proportion to its weight (see [Random picks](#random-picks)). |
+| `repeat` | bool | `true` | With `weight`: whether a pick may take it twice in a row. |
 | `duration` | number ≥ 0 | `0` | Length of the blend. `0` switches at once. |
 | `durationUnit` | `"seconds"`, `"normalized"` | `"seconds"` | `normalized` is a fraction of the source state's length. |
 | `offset` | number | `0` | Normalised time the target starts at. |
@@ -212,6 +214,48 @@ With `lo` and `hi` the smaller and the larger of `n0` and `n1`, the window is op
   every loop;
 - otherwise, with `lo` and `hi` clamped to 0..1: when `hi ≥ s`, and `e > lo` or `e ≥ hi`. The state
   holds its end, so a window whose end is 1 stays open after the animation is over.
+
+### Random picks
+
+Transitions with a `weight` are picked at random, so an idle can lead to one of several fidgets or an
+attack to one of several swings:
+
+```json
+{ "from": "idle", "to": "look", "exitTime": 1, "weight": 3, "repeat": false },
+{ "from": "idle", "to": "yawn", "exitTime": 1, "weight": 1, "repeat": false }
+```
+
+Transitions are still checked in order ([Update](#update) step 4). When the first one that may fire has
+no `weight`, it fires. When it has one, the choice is made among it and the later transitions with a
+`weight` in the same list (those of any state, of one group or of the state) that may fire now:
+
+1. When there are two or more, those with `repeat: false` that were the last one picked are left out.
+   The last one picked is remembered per layer and `from`, also when it was the only one that could fire.
+2. If one is left, it fires, and no random number is drawn.
+3. Otherwise a number `r` is drawn and multiplied by the sum of the weights. Going through them in
+   order, each weight is subtracted from `r`, and the first to bring it below 0 fires (the last one if
+   none does).
+
+While a picked transition blends, the others with a `weight` and the same `from` cannot interrupt it.
+A trigger is used only by the transition that fires. `travel` and `setState` pick nothing.
+
+**The generator** is mulberry32, one per machine, shared by its layers. Its state is a 32-bit unsigned
+integer that starts at the machine's seed. All steps are 32-bit unsigned, wrapping:
+
+```
+state = state + 0x6D2B79F5
+x = state
+x = (x ^ (x >> 15)) * (x | 1)
+x = x ^ (x + (x ^ (x >> 7)) * (x | 61))
+r = (x ^ (x >> 14)) / 4294967296
+```
+
+With the seed 1, the first three numbers are 0.6270739405881613, 0.002735721180215478, 0.5274470399599522.
+
+The seed is not in the file. A machine made without one gets the next number of a counter, so a crowd
+of one character does not move alike. The game can set it (`setSeed`, `set_seed`) to get the same picks
+again, for a replay or in step over a network. A reset starts from the seed again and forgets the last
+picks.
 
 That is, some of what the state played in this update lies inside the window, so a long frame cannot
 jump over a short one.
@@ -489,6 +533,7 @@ the runtimes (`runtimes/rust/rigby-runtime/tests/golden/machine.mjs --session`).
 ```json
 {
   "format": "rigby2d-machine-session",
+  "seed": 12345,
   "version": 1,
   "machine": "hero",
   "steps": [0.016667, 0.016667, 0, 0.033333],
@@ -496,12 +541,13 @@ the runtimes (`runtimes/rust/rigby-runtime/tests/golden/machine.mjs --session`).
 }
 ```
 
+- `seed`: the seed of the machine's random picks (1 when missing).
 - `steps`: the seconds of each `update`, in order. `0` is an update that only takes in what was just
   set (the preview does this when paused).
 - `script`: operations, each `[update, operation, ...arguments]`, run before update number `update`
   (counting from 0), in the order listed. Operations are `"set"` (input, value as `set` takes it),
   `"fire"` (trigger), `"travel"` (layer, state) and `"setState"` (layer, state, duration).
-- To replay: build the machine, then for each update `f`, run the operations for `f`, call
+- To replay: build the machine, set its seed, then for each update `f`, run the operations for `f`, call
   `update(steps[f])` and `apply` the pose. `apply` runs on every update, because inertialized
   transitions and physics depend on the poses applied.
 - A reader refuses a higher `version` than it knows. An operation the machine refuses (an input or

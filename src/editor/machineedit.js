@@ -355,6 +355,16 @@ export function conditionText(c) {
   return `${subject} ${c.op} ${c.value}`;
 }
 
+/**
+ * How often a random pick takes transition `tr` of `layer` (0..1): its share of the weights of the
+ * transitions from the same place with the same conditions.
+ */
+export function pickChance(layer, tr) {
+  const key = (x) => JSON.stringify([x.from, (x.conditions ?? []).map((c) => JSON.stringify(c)).sort()]);
+  const total = (layer.transitions ?? []).reduce((sum, x) => sum + (x.weight > 0 && key(x) === key(tr) ? x.weight : 0), 0);
+  return total > 0 ? tr.weight / total : 0;
+}
+
 /** A short text for a transition's conditions, exit time and window, for its label in the graph. */
 export function transitionText(t) {
   const parts = (t.conditions ?? []).map(conditionText);

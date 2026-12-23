@@ -205,6 +205,9 @@ function Player:set_input(name, value) return self.skeleton:set_input(name, valu
 function Player:get_input(name) return self.skeleton:get_input(name) end
 --- Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it.
 function Player:fire(name) return self.skeleton:fire(name) end
+--- Starts the machine's random picks from `seed` (a whole number): the same seed, inputs and updates
+-- give the same picks. Without one, every character picks differently.
+function Player:set_seed(seed) self.skeleton:set_seed(seed) end
 --- Walks a layer to `state` along the fewest transitions, as their conditions allow.
 function Player:travel(layer, state) return self.skeleton:travel(layer, state) end
 --- Switches a layer to `state` now, crossfading over `duration` seconds.

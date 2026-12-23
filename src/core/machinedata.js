@@ -325,6 +325,8 @@ function validateLayer(layer, path, ctx) {
     if (t.window !== undefined && !(isVector(t.window) && t.window[0] >= 0 && t.window[0] < t.window[1] && t.window[1] <= 1)) {
       report(p, "'window' must be [start, end], from 0 to 1 with start before end");
     }
+    if (t.weight !== undefined && !(isNumber(t.weight) && t.weight > 0)) report(p, "'weight' must be above 0");
+    if (t.repeat !== undefined && typeof t.repeat !== 'boolean') report(p, "'repeat' must be true or false");
     checkNumber(ctx, p, t, 'duration', { min: 0 });
     checkOneOf(ctx, p, t, 'durationUnit', DURATION_UNITS);
     checkNumber(ctx, p, t, 'offset');

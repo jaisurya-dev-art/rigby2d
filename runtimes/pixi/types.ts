@@ -206,6 +206,8 @@ export interface StateMachine {
   currentState(layer?: number | string): string | null;
   /** The transition blending on a layer, or `null`. */
   transitionOf(layer?: number | string): { from: string; to: string; progress: number } | null;
+  /** Starts the random picks from `seed` (a whole number): the same seed, inputs and updates give the same picks. Without one, every character picks differently. */
+  setSeed(seed: number): void;
   /** Walks the shortest path of transitions to `state`, taking each as soon as its conditions allow. */
   travel(layer: number | string, state: string): boolean;
   /** Jumps to `state`, crossfading over `duration` seconds. */

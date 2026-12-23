@@ -794,3 +794,88 @@ test('travel ignores windows, as it does conditions', () => {
   m.update(0.1);
   assert.equal(m.currentState(), 'dash');
 });
+
+/** A machine whose idle leaves by `transitions` at once and comes straight back; `picks(n)` lists where it went. */
+function picker(transitions, seed = 7) {
+  const sk = readSkeletonJson({ ...machineRigJson(), stateMachines: { version: 1, machines: [{
+    name: 'm',
+    inputs: [{ name: 'go', type: 'trigger' }, { name: 'hit', type: 'trigger' }],
+    layers: [{
+      name: 'base',
+      entry: 'idle',
+      states: ['idle', 'a', 'b', 'c'].map((name) => ({ name, type: 'animation', animation: 'idle', loop: false })),
+      transitions: [...transitions, ...['a', 'b', 'c'].map((from) => ({ from, to: 'idle', exitTime: 0 }))],
+    }],
+  }] } }, 'rig').skeleton;
+  const m = new StateMachine(sk, 'm', seed);
+  const seen = [];
+  m.addListener({ stateEnter: (l, s) => s !== 'idle' && seen.push(s) });
+  const picks = (n) => {
+    seen.length = 0;
+    for (let i = 0; seen.length < n && i < n * 5; i++) m.update(0.01);
+    return seen.join('');
+  };
+  return { m, sk, picks };
+}
+
+test('random picks follow their weights, and the same seed gives the same picks', () => {
+  const list = [{ from: 'idle', to: 'a', weight: 3 }, { from: 'idle', to: 'b', weight: 1 }];
+  const one = picker(list);
+  const first = one.picks(2000);
+  const share = first.replaceAll('b', '').length / first.length;
+  assert.ok(Math.abs(share - 0.75) < 0.03, `a: ${share}`);
+  assert.equal(picker(list).picks(2000), first);
+  assert.notEqual(picker(list, 8).picks(2000), first);
+  // A reset starts over; a new seed starts from there.
+  one.m.reset();
+  assert.equal(one.picks(50), first.slice(0, 50));
+  one.m.setSeed(8);
+  one.m.reset();
+  assert.equal(one.picks(50), picker(list, 8).picks(50));
+  // Without a seed, two characters differ.
+  const [x, y] = [new StateMachine(one.sk, 'm'), new StateMachine(one.sk, 'm')];
+  assert.notEqual(x.nextRandom(), y.nextRandom());
+});
+
+test('the random numbers are the ones the format documents', () => {
+  const { m } = picker([], 1);
+  assert.deepEqual([m.nextRandom(), m.nextRandom(), m.nextRandom()], [0.6270739405881613, 0.002735721180215478, 0.5274470399599522]);
+});
+
+test('repeat: false never picks the same one twice running, unless it is alone', () => {
+  const to = (name, more) => ({ from: 'idle', to: name, weight: 1, repeat: false, ...more });
+  assert.doesNotMatch(picker([to('a'), to('b'), to('c')]).picks(300), /(.)\1/);
+  assert.match(picker([to('a'), to('b')]).picks(6), /^((ab){3}|(ba){3})$/);
+  assert.equal(picker([to('a')]).picks(4), 'aaaa');
+  // The others may still come twice.
+  assert.match(picker([to('a'), to('b', { repeat: true, weight: 5 })]).picks(100), /bb/);
+});
+
+test('a transition without a weight keeps its place before or after a pick', () => {
+  const w = (to) => ({ from: 'idle', to, weight: 1 });
+  assert.equal(picker([{ from: 'idle', to: 'c' }, w('a'), w('b')]).picks(5), 'ccccc');
+  assert.doesNotMatch(picker([w('a'), { from: 'idle', to: 'c' }, w('b')]).picks(100), /c/);
+  // Only what can fire takes part, and drawing nothing leaves the generator alone.
+  const p = picker([w('a'), { ...w('b'), conditions: [{ input: 'go' }] }]);
+  const before = p.m.random;
+  assert.equal(p.picks(5), 'aaaaa');
+  assert.equal(p.m.random, before);
+});
+
+test('while a picked transition blends, the others of its pick stay out', () => {
+  const hit = (to, more) => ({ from: 'any', to, conditions: [{ input: 'hit' }], duration: 0.5, ...more });
+  const start = (more) => {
+    const { m } = picker([hit('a', more), hit('b', more)]);
+    m.update(0.01);
+    m.fire('hit');
+    m.update(0.01);
+    const went = m.currentState(0);
+    m.fire('hit');
+    m.update(0.01);
+    return [went, m.currentState(0)];
+  };
+  const [went, then] = start({ weight: 1 });
+  assert.equal(then, went);
+  // Without weights the other one cuts in.
+  assert.deepEqual(start(), ['a', 'b']);
+});

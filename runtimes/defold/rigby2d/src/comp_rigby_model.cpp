@@ -14,6 +14,7 @@
 //   rigby.use_state_machine(url, [name]) -> true | false   (play and stop go back to the tracks)
 //   rigby.set_input(url, input, value)   rigby.fire(url, trigger)   rigby.get_input(url, input)
 //   rigby.travel(url, layer, state)      rigby.set_state(url, layer, state, [duration])
+//   rigby.set_seed(url, seed)            starts the machine's random picks
 //   rigby.current_state(url, [layer]) -> state[, from, to, progress]
 //   go.get / go.set(url, "animation" | "skin" | "playback_rate")
 //
@@ -836,6 +837,13 @@ static int ScriptFire(lua_State* L) {
     return 1;
 }
 
+static int ScriptSetSeed(lua_State* L) {
+    DM_LUA_STACK_CHECK(L, 0);
+    Component* c = CheckComponent(L);
+    CheckMachine(L, c)->set_seed((uint32_t)(int64_t)luaL_checknumber(L, 2));
+    return 0;
+}
+
 static int ScriptTravel(lua_State* L) {
     DM_LUA_STACK_CHECK(L, 1);
     Component* c = CheckComponent(L);
@@ -876,6 +884,7 @@ static const luaL_reg SCRIPT_FUNCTIONS[] = {
     {"set_input", ScriptSetInput},
     {"get_input", ScriptGetInput},
     {"fire", ScriptFire},
+    {"set_seed", ScriptSetSeed},
     {"travel", ScriptTravel},
     {"set_state", ScriptSetState},
     {"current_state", ScriptCurrentState},

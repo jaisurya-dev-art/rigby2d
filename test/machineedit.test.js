@@ -38,6 +38,7 @@ import {
   setInputType,
   setMask,
   setMaskWeight,
+  pickChance,
   transitionText,
   transitionsFrom,
   uniqueName,
@@ -313,4 +314,11 @@ test('masks: add bones with their children, set and clear weights', () => {
   assert.equal(m.data.layers[0].mask.bones[doc.bones.findIndex((b) => b.name === 'leg')], 0);
   setMask(layer, false);
   assert.equal(layer.mask, undefined);
+});
+
+test('the chance of a random pick is its share among the same conditions', () => {
+  const tr = (from, weight, input) => ({ from, to: 'x', weight, conditions: input ? [{ input }] : [] });
+  const transitions = [tr('idle', 3), tr('idle', 1), tr('idle', 1, 'attack'), tr('run', 5), tr('idle')];
+  assert.deepEqual(transitions.slice(0, 4).map((x) => pickChance({ transitions }, x)), [0.75, 0.25, 1, 1]);
+  assert.equal(pickChance({}, tr('idle', 1)), 0);
 });

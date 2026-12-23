@@ -6,6 +6,7 @@
 #include "rigby.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <deque>
@@ -1041,6 +1042,8 @@ struct Compiler {
             tr.has_window = window.size() == 2;
             tr.window[0] = tr.has_window ? num_or(window[0], 0.0) : 0.0;
             tr.window[1] = tr.has_window ? num_or(window[1], 1.0) : 1.0;
+            tr.weight = num_or(t.get("weight"), 0.0);
+            tr.repeat = bool_or(t.get("repeat"), true);
             tr.duration = num_or(t.get("duration"), 0.0);
             tr.normalized_duration = str_is(t.get("durationUnit"), "normalized");
             tr.offset = num_or(t.get("offset"), 0.0);
@@ -1219,6 +1222,9 @@ bool window_open(const TransitionData& tr, const Track& track, const LayerData& 
 
 }  // namespace
 
+/// The seed the next machine gets.
+static std::atomic<uint32_t> next_seed(1);
+
 bool StateMachine::init(const SkeletonData& sk, const std::string& name, std::string& err) {
     std::shared_ptr<MachineData> d(new MachineData());
     if (!compile_machine(sk, name, *d, err)) return false;
@@ -1244,6 +1250,7 @@ void StateMachine::init(const SkeletonData& sk, std::shared_ptr<const MachineDat
     trigger_stamp_.assign(data->slots, -1.0);
     trigger_left_.assign(data->slots, 0.0);
     trigger_used_.assign(data->slots, 0);
+    seed_ = next_seed++;
     updates_ = 0;
     physics_delta = 0;
     mix_ = PoseMix();
@@ -1260,9 +1267,23 @@ void StateMachine::reset() {
     std::fill(trigger_stamp_.begin(), trigger_stamp_.end(), -1.0);
     std::fill(trigger_left_.begin(), trigger_left_.end(), 0.0);
     std::fill(trigger_used_.begin(), trigger_used_.end(), 0);
+    random_ = seed_;
+    picked_.clear();
+    for (size_t l = 0; l < data->layers.size(); l++) picked_.push_back(std::vector<char>(data->layers[l].transitions.size(), 0));
     layers_.clear();
     layers_.resize(data->layers.size());
     started_ = false;
+}
+
+void StateMachine::set_seed(uint32_t seed) { seed_ = random_ = seed; }
+
+/// The next random number, 0 up to 1 (mulberry32, as every runtime).
+double StateMachine::next_random() {
+    random_ += 0x6d2b79f5u;
+    uint32_t x = random_;
+    x = (x ^ (x >> 15)) * (x | 1u);
+    x ^= x + (x ^ (x >> 7)) * (x | 61u);
+    return (double)(x ^ (x >> 14)) / 4294967296.0;
 }
 
 std::vector<MachineEvent> StateMachine::drain_events() {
@@ -1482,18 +1503,63 @@ void StateMachine::exit(const SkeletonData& sk, size_t layer, size_t state) {
     run_actions(sk, d->layers[layer].states[state].exit, layer, state);
 }
 
-int StateMachine::check(size_t li, const std::vector<size_t>& list, const Track& track, size_t limit) const {
-    const LayerData& d = data->layers[li];
+static bool same_from(const TransitionData& a, const TransitionData& b) { return a.from == b.from && a.from_group == b.from_group; }
+
+bool StateMachine::able(size_t li, const TransitionData& tr, const Track& track) const {
     const Layer& l = layers_[li];
+    if (l.transition && l.transition->tr.index >= 0) {
+        const TransitionData& active = l.transition->tr;
+        // While a picked transition blends, the others of its pick stay out.
+        if (active.index == tr.index || (tr.weight > 0 && active.weight > 0 && same_from(tr, active))) return false;
+    }
+    return can_take(tr, l.current->state, track, data->layers[li]);
+}
+
+int StateMachine::check(size_t li, const std::vector<size_t>& list, const Track& track, size_t limit) {
+    const LayerData& d = data->layers[li];
     for (size_t k = 0; k < limit; k++) {
-        const TransitionData& tr = d.transitions[list[k]];
-        if (l.transition && l.transition->tr.index >= 0 && l.transition->tr.index == tr.index) continue;
-        if (can_take(tr, l.current->state, track, d)) return (int)list[k];
+        if (!able(li, d.transitions[list[k]], track)) continue;
+        if (!(d.transitions[list[k]].weight > 0)) return (int)list[k];
+        // A weight: one of the weighted transitions that may fire now is picked at random.
+        std::vector<size_t> weighted;
+        for (; k < limit; k++)
+            if (d.transitions[list[k]].weight > 0 && able(li, d.transitions[list[k]], track)) weighted.push_back(list[k]);
+        return pick(li, weighted);
     }
     return NONE;
 }
 
-int StateMachine::choose(size_t li) const {
+/// Picks one of `list` (transitions with a weight that may fire now) by weight.
+int StateMachine::pick(size_t li, std::vector<size_t>& list) {
+    const LayerData& d = data->layers[li];
+    std::vector<char>& picked = picked_[li];
+    const TransitionData& first = d.transitions[list[0]];
+    // One that does not repeat sits out when it was the last one picked, if there is another.
+    if (list.size() > 1) {
+        std::vector<size_t> kept;
+        for (size_t k = 0; k < list.size(); k++)
+            if (d.transitions[list[k]].repeat || !picked[list[k]]) kept.push_back(list[k]);
+        list.swap(kept);
+    }
+    size_t chosen = list.back();
+    if (list.size() > 1) {
+        double total = 0;
+        for (size_t k = 0; k < list.size(); k++) total += d.transitions[list[k]].weight;
+        double r = next_random() * total;
+        for (size_t k = 0; k < list.size(); k++) {
+            r -= d.transitions[list[k]].weight;
+            if (r < 0) {
+                chosen = list[k];
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < d.transitions.size(); i++)
+        if (same_from(d.transitions[i], first)) picked[i] = i == chosen;
+    return (int)chosen;
+}
+
+int StateMachine::choose(size_t li) {
     const LayerData& d = data->layers[li];
     const Layer& l = layers_[li];
     const Track& current = *l.current;
@@ -1510,7 +1576,7 @@ int StateMachine::choose(size_t li) const {
     }
     const Active& active = *l.transition;
     struct Pick {
-        const StateMachine* m;
+        StateMachine* m;
         size_t li;
         const LayerData& d;
         const Active& active;

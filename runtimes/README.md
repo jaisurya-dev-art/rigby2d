@@ -61,6 +61,8 @@ drawables, draw order and events; `tests/golden.rs` replays them in Rust and com
   replay it through the `RigbySkeleton2D` node.
 - `tests/golden/combat.golden.json`, made by the same script, covers buffered triggers and cancel
   windows: presses that wait, run out or are used, on looping, once and backwards states.
+- `tests/golden/random.golden.json`, also from it, covers random and weighted transitions from a fixed
+  seed: every runtime must draw the same numbers and pick the same transitions.
 - `tests/golden/scene.golden.json`, made by `tests/golden/scene.mjs`, plays the demo scene
   (`runtimes/godot/demo/scene`: NILA with hair physics and Rigbytron on a parallax stage) with the
   JavaScript `ScenePlayer` and records the stage, every character and the draw list per frame;

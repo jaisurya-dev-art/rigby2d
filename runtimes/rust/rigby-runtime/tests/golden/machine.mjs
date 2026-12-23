@@ -7,8 +7,8 @@
 //
 // Usage: node machine.mjs [out.golden.json]
 //
-// Without an out file it writes machine.golden.json and combat.golden.json (input buffers and cancel
-// windows) next to this script.
+// Without an out file it writes machine.golden.json, combat.golden.json (input buffers and cancel
+// windows) and random.golden.json (random and weighted transitions) next to this script.
 //
 // A session saved from the editor's state machine debugger (Preview > Save session) becomes a golden
 // file too, so what someone tried in the editor is checked in every runtime:
@@ -208,9 +208,9 @@ const steps = { 30: 1 / 60, 31: 1 / 60, 64: 0.05, 120: 0.08, 170: 0 };
 // ---- Play ----
 
 /** Plays `script` on machine `name` of skeleton `sk` (`count` updates); returns the frames. */
-function play(sk, { name, script, dt, steps, count }) {
+function play(sk, { name, script, dt, steps, count, seed }) {
   const pose = new Pose(sk);
-  const m = new StateMachine(sk, name);
+  const m = new StateMachine(sk, name, seed);
   const log = [];
   m.addListener({
     stateEnter: (l, s) => log.push(`enter ${l}/${s}`),
@@ -245,7 +245,10 @@ function play(sk, { name, script, dt, steps, count }) {
 }
 
 writeGolden(out, json, { name: 'hero', script, dt: DT, steps, count: FRAMES });
-if (!args[0]) writeGolden(path.join(here, 'combat.golden.json'), ...combat());
+if (!args[0]) {
+  writeGolden(path.join(here, 'combat.golden.json'), ...combat());
+  writeGolden(path.join(here, 'random.golden.json'), ...random());
+}
 
 /**
  * Input buffers and cancel windows: presses that wait, run out or are used by one layer of two,
@@ -342,6 +345,77 @@ function combat() {
   return [rig, { name: 'fighter', script, dt: DT, steps, count: 230 }];
 }
 
+/**
+ * Random and weighted transitions: picks from a state, a group and any state, that do not repeat,
+ * behind an ordinary transition, with triggers and windows, during blends, on two layers that share
+ * the generator, with a seed above 2^31.
+ */
+function random() {
+  const rig = machineRigJson();
+  const once = (name, animation, more) => ({ name, type: 'animation', animation, loop: false, ...more });
+  const machine = {
+    name: 'crowd',
+    inputs: [
+      { name: 'attack', type: 'trigger', buffer: 0.2 },
+      { name: 'hit', type: 'trigger' },
+      { name: 'calm', type: 'bool', default: false },
+      { name: 'crouch', type: 'bool', default: false },
+    ],
+    layers: [
+      {
+        name: 'body',
+        entry: 'idle',
+        groups: [{ name: 'attacks', entry: 'slash' }],
+        states: [
+          { name: 'idle', type: 'animation', animation: 'idle', speed: 3 },
+          once('look', 'aim', { speed: 4 }),
+          once('stretch', 'run', { speed: 3 }),
+          once('yawn', 'fall', { speed: 3 }),
+          once('slash', 'run', { group: 'attacks', speed: 2 }),
+          once('stab', 'aim', { group: 'attacks', speed: 2 }),
+          once('hurt', 'fall', { speed: 3 }),
+          once('stagger', 'aim', { speed: 3 }),
+        ],
+        transitions: [
+          { from: 'any', to: 'hurt', conditions: [{ input: 'hit' }], weight: 2, duration: 0.2, self: true, interrupt: 'target' },
+          { from: 'any', to: 'stagger', conditions: [{ input: 'hit' }], weight: 1, duration: 0.2, interrupt: 'target' },
+          { from: 'attacks', to: 'look', conditions: [{ input: 'crouch', value: true }], weight: 0.5, duration: 0.05 },
+          { from: 'attacks', to: 'yawn', conditions: [{ input: 'crouch', value: true }], weight: 0.25, window: [0.3, 1], duration: 0.05 },
+          // Before the picks: an ordinary transition still goes first.
+          { from: 'idle', to: 'stretch', conditions: [{ input: 'calm', value: true }], exitTime: 1, duration: 0.05 },
+          { from: 'idle', to: 'look', exitTime: 1, weight: 3, repeat: false, duration: 0.05 },
+          { from: 'idle', to: 'stretch', exitTime: 1, weight: 1.5, duration: 0.05, interrupt: 'source' },
+          { from: 'idle', to: 'yawn', exitTime: 1, weight: 0.1, repeat: false, duration: 0.05 },
+          { from: 'idle', to: 'slash', conditions: [{ input: 'attack' }], weight: 1, repeat: false, duration: 0.05 },
+          { from: 'idle', to: 'stab', conditions: [{ input: 'attack' }], weight: 1, repeat: false, duration: 0.05 },
+          ...['look', 'stretch', 'yawn', 'slash', 'stab', 'hurt', 'stagger'].map((from) => ({ from, to: 'idle', exitTime: 1, duration: 0.05 })),
+        ],
+      },
+      {
+        name: 'arms',
+        mode: 'additive',
+        weight: 0.5,
+        entry: 'rest',
+        states: [{ name: 'rest', type: 'animation', animation: 'idle', speed: 4 }, once('wave', 'aim', { speed: 4 }), once('shrug', 'run', { speed: 4 })],
+        transitions: [
+          { from: 'rest', to: 'wave', exitTime: 1, weight: 1, duration: 0 },
+          { from: 'rest', to: 'shrug', exitTime: 1, weight: 1, duration: 0 },
+          // Alone with a weight: it always fires, and draws no number.
+          { from: 'wave', to: 'rest', exitTime: 1, weight: 5, repeat: false, duration: 0 },
+          { from: 'shrug', to: 'rest', exitTime: 1, duration: 0 },
+        ],
+      },
+    ],
+  };
+  rig.stateMachines = { version: 1, machines: [machine] };
+  const script = [];
+  for (let f = 23; f < 600; f += 23) script.push([f, 'fire', 'attack']);
+  for (let f = 40; f < 600; f += 61) script.push([f, 'fire', 'hit'], [f + 2, 'fire', 'hit'], [f + 4, 'fire', 'hit']);
+  script.push([200, 'set', 'crouch', true], [330, 'set', 'crouch', false], [340, 'set', 'calm', true], [400, 'set', 'calm', false], [450, 'travel', 'body', 'yawn']);
+  script.sort((a, b) => a[0] - b[0]);
+  return [rig, { name: 'crowd', script, seed: 3405691582, dt: DT, steps: { 77: 0.4, 78: 0 }, count: 600 }];
+}
+
 /** Records `run` on skeleton JSON `json` (and on its .skel copy) and writes the golden file `file`. */
 function writeGolden(file, json, run) {
   const sk = readSkeletonJson(structuredClone(json), 'machine').skeleton;
@@ -351,8 +425,8 @@ function writeGolden(file, json, run) {
   const skel = Buffer.from(bytes).toString('base64');
   // Its numbers are 32-bit floats, so it gets its own frames.
   const skelFrames = play(readSkeletonJson(readSkeletonBinary(bytes), 'machine').skeleton, run);
-  const { name, script, dt, steps } = run;
-  fs.writeFileSync(file, `${JSON.stringify({ machine: name, skeleton: json, skel, dt, steps, script, frames, skelFrames })}\n`);
+  const { name, script, dt, steps, seed } = run;
+  fs.writeFileSync(file, `${JSON.stringify({ machine: name, seed, skeleton: json, skel, dt, steps, script, frames, skelFrames })}\n`);
   console.log(`${file}: ${frames.length} frames, ${frames.reduce((n, f) => n + f.log.length, 0)} callbacks, ${fs.statSync(file).size} bytes`);
 }
 
@@ -372,5 +446,5 @@ async function fromSession(skeletonPath, sessionPath, file) {
     if (s !== dt) steps[f] = s;
   });
   const base = path.basename(sessionPath).replace(/(\.session)?\.json$/i, '');
-  writeGolden(file ?? path.join(here, `${base}.golden.json`), json, { name: session.machine, script: session.script, dt, steps, count: session.steps.length });
+  writeGolden(file ?? path.join(here, `${base}.golden.json`), json, { name: session.machine, script: session.script, seed: session.seed, dt, steps, count: session.steps.length });
 }

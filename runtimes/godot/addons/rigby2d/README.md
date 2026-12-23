@@ -92,6 +92,7 @@ The node's own `modulate`, `visible`, `z_index` and transform apply as usual.
 | `get_load_error()`, `get_draw_batch_count()` | Diagnostics. |
 | `use_state_machine(name)`, `stop_state_machine()`, `has_state_machine()` | Play a state machine (the first when `name` is empty) instead of the tracks; `play` also goes back to them. |
 | `set_input(name, value)`, `get_input(name)`, `fire(trigger)` | Drive it: a bool, a number, an enum value's name (String) or a `Vector2`. Returns false for an unknown input or a value of the wrong kind. |
+| `set_machine_seed(seed)` | Starts the random picks from a whole number, to get the same picks again. Without it, every character picks differently. |
 | `travel(layer, state)`, `set_state(layer, state, duration)` | Walk a layer to a state along its transitions, or switch it now with a crossfade. |
 | `get_current_state(layer)`, `get_transition_progress(layer)`, `get_state_machine_names()` | Where a layer (by index) is. |
 

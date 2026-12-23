@@ -221,6 +221,9 @@ test('validation checks transitions and conditions', () => {
   const window = "hero › base › transition 4: 'window' must be [start, end], from 0 to 1 with start before end";
   assert.deepEqual(tr({ window: [0.4, 0.7] }), []);
   for (const w of [0.5, [0.5], [0.7, 0.4], [0.5, 0.5], [-0.1, 1], [0, 1.5]]) assert.deepEqual(tr({ window: w }), [window]);
+  assert.deepEqual(tr({ weight: 0.5, repeat: false }), []);
+  for (const weight of [0, -1, '1']) assert.deepEqual(tr({ weight }), ["hero › base › transition 4: 'weight' must be above 0"]);
+  assert.deepEqual(tr({ weight: 1, repeat: 1 }), ["hero › base › transition 4: 'repeat' must be true or false"]);
   assert.deepEqual(tr({ duration: '1' }), ["hero › base › transition 4: 'duration' must be a number"]);
   assert.deepEqual(tr({ durationUnit: 'frames' }), ["hero › base › transition 4: 'durationUnit' must be one of seconds, normalized"]);
   assert.deepEqual(tr({ curve: [0, 0, 1] }), ["hero › base › transition 4: 'curve' must be 'linear', 'smooth' or [cx1, cy1, cx2, cy2]"]);

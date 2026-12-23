@@ -235,6 +235,7 @@ static std::vector<std::string> replay_machine(const SkeletonData& sk, const Jso
     StateMachine machine;
     std::string err;
     if (!machine.init(sk, golden.str_or("machine", ""), err)) return {label + ": " + err};
+    if (golden.has("seed")) machine.set_seed((uint32_t)golden.num("seed", 0));
     const MachineData& data = *machine.data;
     Pose pose(sk);
     double dt = golden.num("dt", DT);

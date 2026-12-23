@@ -369,6 +369,9 @@ fn replay_machine(sk: &SkeletonData, golden: &Json, frames: &[Json], label: &str
         Ok(m) => m,
         Err(e) => return vec![format!("{label}: {e}")],
     };
+    if let Some(seed) = golden.get("seed").as_f64() {
+        machine.set_seed(seed as u32);
+    }
     let data = machine.data.clone();
     let mut pose = Pose::new(sk);
     let dt = golden.num("dt", DT);

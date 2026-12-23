@@ -209,6 +209,8 @@ function compileTransition(t, { inputs, inputIndex, leaf, actions }) {
     conditions: (t.conditions ?? []).map((c) => compileCondition(c, inputs[inputIndex.get(c.input)])),
     exitTime: t.exitTime ?? -1,
     window: t.window ? t.window.slice() : null,
+    weight: t.weight ?? 0,
+    repeat: t.repeat ?? true,
     duration: t.duration ?? 0,
     normalizedDuration: t.durationUnit === 'normalized',
     offset: t.offset ?? 0,
@@ -320,6 +322,9 @@ class StateTrack {
   }
 }
 
+/** The seed the next machine made without one gets. */
+let nextSeed = 1;
+
 /**
  * One character's state machine: input values and, per layer, the current state and transition.
  *
@@ -331,8 +336,12 @@ class StateTrack {
  * documents (docs/state-machines-format.md).
  */
 export class StateMachine {
-  /** `machine` is a machine name (default: the first), or data from `compileMachine`. */
-  constructor(sk, machine) {
+  /**
+   * `machine` is a machine name (default: the first), or data from `compileMachine`. `seed` starts its
+   * random picks (see `setSeed`): by default each machine made gets the next number, so a crowd of
+   * the same character does not move alike.
+   */
+  constructor(sk, machine, seed = nextSeed++) {
     this.sk = sk;
     this.data = typeof machine === 'object' && machine !== null ? machine : compileMachine(sk, machine);
     this.listeners = [];
@@ -352,11 +361,34 @@ export class StateMachine {
     this.inertial = this.data.layers.some((l) => l.transitions.some((t) => t.inertialize));
     /** Per animation: its markers sorted by time (equal times keep their order), for sync markers. */
     this.markers = sk.animations.map((a) => (a.markers ?? []).map((m, i) => ({ time: m.time, name: m.name, i })).sort((x, y) => x.time - y.time || x.i - y.i));
+    this.setSeed(seed);
     this.reset();
+  }
+
+  /**
+   * Starts the random picks from `seed` (a whole number, 0 to 2^32 - 1): the same seed, inputs and
+   * updates give the same picks in every runtime. `reset` starts from it again.
+   */
+  setSeed(seed) {
+    this.seed = seed >>> 0;
+    /** The generator's state. */
+    this.random = this.seed;
+  }
+
+  /** The next random number, 0 up to 1 (mulberry32: 32-bit integer steps, alike in every runtime). */
+  nextRandom() {
+    this.random = (this.random + 0x6d2b79f5) >>> 0;
+    let x = this.random;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   }
 
   /** Back to the start: default inputs, every layer at its entry (entered on the next update). */
   reset() {
+    this.random = this.seed;
+    /** Per layer and transition: 1 for the last one picked at random among those with its `from`. */
+    this.picked = this.data.layers.map((l) => new Uint8Array(l.transitions.length));
     for (const input of this.data.inputs) {
       for (let k = 0; k < input.default.length; k++) this.values[input.slot + k] = input.default[k];
     }
@@ -570,11 +602,14 @@ export class StateMachine {
     const d = l.data;
     const current = l.current;
     const active = l.transition;
+    // While a picked transition blends, the others of its pick stay out.
+    const able = (tr, track) => !(active && (tr === active.tr || (tr.weight > 0 && active.tr.weight > 0 && sameFrom(tr, active.tr)))) && this.canTake(tr, current.state, track);
     const check = (list, track, limit = list.length) => {
       for (let i = 0; i < limit; i++) {
         const tr = d.transitions[list[i]];
-        if (active && tr === active.tr) continue;
-        if (this.canTake(tr, current.state, track)) return tr;
+        if (!able(tr, track)) continue;
+        // A weight: one of the weighted transitions that may fire now is picked at random.
+        return tr.weight > 0 ? this.pick(l, tr, list.slice(i, limit).map((k) => d.transitions[k]).filter((t) => t.weight > 0 && able(t, track))) : tr;
       }
       return null;
     };
@@ -604,6 +639,28 @@ export class StateMachine {
       default:
         return null;
     }
+  }
+
+  /** Picks one of `list` (transitions with a weight that may fire now, `first` among them) by weight. */
+  pick(l, first, list) {
+    const picked = this.picked[this.layers.indexOf(l)];
+    // One that does not repeat sits out when it was the last one picked, if there is another.
+    if (list.length > 1) list = list.filter((t) => t.repeat || !picked[t.index]);
+    let chosen = list[list.length - 1];
+    if (list.length > 1) {
+      let total = 0;
+      for (const t of list) total += t.weight;
+      let r = this.nextRandom() * total;
+      for (const t of list) {
+        r -= t.weight;
+        if (r < 0) {
+          chosen = t;
+          break;
+        }
+      }
+    }
+    for (const t of l.data.transitions) if (sameFrom(t, first)) picked[t.index] = t === chosen ? 1 : 0;
+    return chosen;
   }
 
   /** Whether transition `tr` may fire: its conditions, exit time and window (measured on `track`) hold. */
@@ -997,6 +1054,8 @@ const FORCED = Object.freeze({
   conditions: [],
   exitTime: -1,
   window: null,
+  weight: 0,
+  repeat: true,
   duration: 0,
   normalizedDuration: false,
   offset: 0,
@@ -1009,6 +1068,9 @@ const FORCED = Object.freeze({
   self: true,
   actions: [],
 });
+
+/** Whether two transitions leave from the same place (a state, a group or any). */
+export const sameFrom = (a, b) => a.from === b.from && a.fromGroup === b.fromGroup;
 
 /** Whether a transition's exit time (if it has one) is met by `track` in the last update. */
 export function exitTimeMet(tr, track) {

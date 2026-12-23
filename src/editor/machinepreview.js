@@ -7,8 +7,8 @@
 // were in, so a change shows at once. No DOM: unit-tested in Node.
 //
 // The debugger: from Start (or Restart) the preview records a session, every update's seconds and
-// every input set, trigger fired and travel, at the update it came before. A machine is
-// deterministic, so replaying the session from the start reproduces any moment exactly: `seek`
+// every input set, trigger fired and travel, at the update it came before, and the seed of its random
+// picks. A machine is deterministic, so replaying the session from the start reproduces any moment exactly: `seek`
 // shows the pose and states at an earlier update, and the history (what each layer did per update)
 // draws the timeline. After an edit the history is replayed with the edited machine when you next
 // seek, so it shows what this machine does with the same inputs. Going on from an earlier moment
@@ -28,6 +28,9 @@ export const MAX_STEPS = 7200;
 /** `format` of a session file. */
 export const SESSION_FORMAT = 'rigby2d-machine-session';
 export const SESSION_VERSION = 1;
+
+const isSeed = (n) => Number.isInteger(n) && n >= 0 && n < 2 ** 32;
+const newSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 /** Runs one script operation ([frame, op, ...args]) on `sm`. Returns whether it was accepted. */
 export function runOp(sm, op) {
@@ -87,6 +90,8 @@ export class MachinePreview {
     this.key = '';
     /** Called with (pose, seconds) after each update's pose, or null (Play mode sets it). */
     this.adjust = null;
+    /** The seed of the machine's random picks: a new one per session, kept to replay it. */
+    this.seed = 1;
     /** Seconds of one update to run while paused (a frame step), or 0. */
     this.stepOnce = 0;
     /** Follows fired triggers, to log the ones no transition used. */
@@ -132,6 +137,7 @@ export class MachinePreview {
     this.log = [];
     this.time = 0;
     this.paused = false;
+    this.seed = newSeed();
     this.clearSession();
     this.build(doc, version, false);
   }
@@ -153,6 +159,7 @@ export class MachinePreview {
     this.clearSession();
     this.log = [];
     this.add('restart', t('Restarted'));
+    this.seed = newSeed();
     this.build(this.doc, this.version, false);
   }
 
@@ -188,6 +195,7 @@ export class MachinePreview {
         }
       }
       if (!this.sm.started) this.sm.update(0);
+      this.sm.random = old.random;
       // …and at the time they were at (events at the state's start are not fired again).
       for (const l of old.layers) {
         const now = this.sm.layerAt(l.data.name);
@@ -213,7 +221,7 @@ export class MachinePreview {
       return null;
     }
     try {
-      return new StateMachine(doc, this.machine);
+      return new StateMachine(doc, this.machine, this.seed);
     } catch (e) {
       // The validator's messages say what to fix; other errors say it themselves.
       const own = formatProblems(validateStateMachines(doc.stateMachines, doc)).filter((p) => p.startsWith(`${this.machine} `) || p.startsWith(`${this.machine} ›`));
@@ -502,9 +510,9 @@ export class MachinePreview {
 
   // ---- session files -----------------------------------------------------------------------------
 
-  /** The recorded session, to save: { format, version, machine, steps, script }. */
+  /** The recorded session, to save: { format, version, machine, seed, steps, script }. */
   session() {
-    return { format: SESSION_FORMAT, version: SESSION_VERSION, machine: this.machine, steps: this.steps.slice(), script: this.script.map((op) => op.slice()) };
+    return { format: SESSION_FORMAT, version: SESSION_VERSION, machine: this.machine, seed: this.seed, steps: this.steps.slice(), script: this.script.map((op) => op.slice()) };
   }
 
   /**
@@ -522,7 +530,9 @@ export class MachinePreview {
     if (!Array.isArray(script) || !script.every((op) => Array.isArray(op) && Number.isInteger(op[0]) && op[0] >= 0 && typeof op[1] === 'string')) {
       return { ok: false, error: "'script' must be a list of [frame, operation, ...]" };
     }
+    if (session.seed !== undefined && !isSeed(session.seed)) return { ok: false, error: "'seed' must be a whole number from 0 to 4294967295" };
     this.clearSession();
+    this.seed = session.seed ?? 1;
     this.steps = steps.slice(0, MAX_STEPS);
     this.full = steps.length >= MAX_STEPS;
     this.script = script.filter((op) => op[0] <= this.steps.length).map((op) => op.slice()).sort((a, b) => a[0] - b[0]);

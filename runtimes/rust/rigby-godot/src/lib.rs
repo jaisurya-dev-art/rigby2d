@@ -397,6 +397,15 @@ impl RigbySkeleton2D {
         self.machine.as_mut().is_some_and(|m| m.fire(&name.to_string()))
     }
 
+    /// Starts the state machine's random picks from `seed` (0 to 4294967295): the same seed, inputs and
+    /// updates give the same picks. Without one, every character picks differently.
+    #[func]
+    fn set_machine_seed(&mut self, seed: i64) {
+        if let Some(m) = self.machine.as_mut() {
+            m.set_seed(seed as u32);
+        }
+    }
+
     /// Walks the shortest path of transitions on `layer` to `state`, taking each as soon as its
     /// conditions allow. False if no path leads there.
     #[func]

@@ -1045,6 +1045,12 @@ init -1500 python in rigby:
             if not rt.machine.fire(trigger):
                 raise Exception("{}: no trigger {!r}.".format(rt.common.filename, trigger))
 
+    def set_seed(tag, seed, layer=None):
+        """Starts the random picks of `tag`'s state machine from `seed` (a whole number): the same
+        seed, inputs and updates give the same picks. Without one, every character picks differently."""
+        for rt in _machines_or_error(tag, layer):
+            rt.machine.set_seed(seed)
+
     def travel(tag, machine_layer, state, layer=None):
         """Walks `machine_layer` of `tag`'s state machine to `state` along the fewest transitions."""
         for rt in _machines_or_error(tag, layer):

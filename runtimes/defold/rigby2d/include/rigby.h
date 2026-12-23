@@ -1052,6 +1052,10 @@ struct TransitionData {
     /// The part of the source, in normalized time, in which it may fire (when has_window).
     bool has_window;
     double window[2];
+    /// Its share in a random pick among the weighted transitions that may fire (0: not random).
+    double weight;
+    /// Whether a random pick may take it twice in a row.
+    bool repeat;
     double duration;
     bool normalized_duration;
     double offset;
@@ -1061,7 +1065,7 @@ struct TransitionData {
     bool ordered, self;
     std::vector<MachineAction> actions;
     TransitionData()
-        : index(-1), from(-1), from_group(false), to(0), has_window(false), duration(0), normalized_duration(false), offset(0), smooth(false), inertialize(false),
+        : index(-1), from(-1), from_group(false), to(0), has_window(false), weight(0), repeat(true), duration(0), normalized_duration(false), offset(0), smooth(false), inertialize(false),
           sync_markers(false), interrupt(InterruptNone), ordered(true), self(true) {}
 };
 
@@ -1149,6 +1153,9 @@ public:
     bool transition_of(size_t layer, std::string& from, std::string& to, double& progress) const;
     /// Advances by `dt` seconds: plays states, fires events and takes transitions.
     void update(const SkeletonData& sk, double dt);
+    /// Starts the random picks from `seed`: the same seed, inputs and updates give the same picks in
+    /// every runtime. `reset` starts from it again. Without one, each machine made gets the next number.
+    void set_seed(uint32_t seed);
     /// Walks a layer to `state` (a state or group name) along the fewest transitions, ignoring
     /// their conditions. False, changing nothing, when there is no path.
     bool travel(const std::string& layer, const std::string& state);
@@ -1187,6 +1194,14 @@ private:
     /// Per slot: the seconds a fired trigger still waits (its buffer), and whether a transition used it.
     std::vector<double> trigger_left_;
     std::vector<char> trigger_used_;
+    uint32_t seed_;
+    /// The random generator's state.
+    uint32_t random_;
+    /// Per layer and transition: 1 for the last one picked at random among those with its `from`.
+    std::vector<std::vector<char> > picked_;
+    double next_random();
+    int pick(size_t layer, std::vector<size_t>& list);
+    bool able(size_t layer, const TransitionData& tr, const Track& track) const;
     void set_trigger(size_t input, double stamp);
     double updates_;
     PoseMix mix_;
@@ -1205,8 +1220,8 @@ private:
     Track new_track(size_t layer, size_t state) const;
     void enter(const SkeletonData& sk, size_t layer, size_t state, double offset);
     void exit(const SkeletonData& sk, size_t layer, size_t state);
-    int choose(size_t layer) const;
-    int check(size_t layer, const std::vector<size_t>& list, const Track& track, size_t limit) const;
+    int choose(size_t layer);
+    int check(size_t layer, const std::vector<size_t>& list, const Track& track, size_t limit);
     bool can_take(const TransitionData& tr, size_t current, const Track& track, const LayerData& d) const;
     void take(const SkeletonData& sk, size_t layer, const TransitionData& tr);
     void run_actions(const SkeletonData& sk, const std::vector<MachineAction>& actions, size_t layer, size_t state);

@@ -116,6 +116,12 @@ transitions between the same states.
   be cancelled into a dash in the middle of the swing, not before and not after. With a buffer on the
   trigger, a press just before the window waits for it to open. On a looping state the window opens in
   every loop. The arrow in the graph shows it (*dash & 40% to 70%*).
+- **Random** makes the transition one of a random pick. Turn it on for two or more transitions out of
+  the same state, and each time one of them can fire, one is picked: an idle that sometimes looks
+  around and sometimes yawns, or an attack that is not always the same swing. The number is its
+  **weight**: 3 is picked three times as often as 1, and the chance is shown next to it and on the
+  arrow. Turn off **Can be picked twice in a row** to never see the same one twice running. To make a
+  long idle rarely do something, add a transition from the idle to itself with a high weight.
 - A transition with no condition, no exit time and no later window fires at once. The Inspector warns
   about it.
 - **Duration** is how long the blend takes, in **seconds** or as a fraction **of the state**. 0 cuts
@@ -134,6 +140,8 @@ transitions between the same states.
 - **Priority**: when several transitions out of a state can fire, the first one wins. The arrows'
   order is in the Inspector of the state (**Transitions out**) and changes with the arrows by
   **Priority**.
+
+![An idle with random transitions to curious, thinking and happy, each with its chance on the arrow, and the Random row in the Inspector](images/state-machine-random.jpg "One of three fidgets each time the idle ends")
 
 ### Any state
 

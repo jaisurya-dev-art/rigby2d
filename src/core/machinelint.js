@@ -23,6 +23,7 @@ export const LINT_TEXT = {
   overlap: 'Transitions {first} and {second} can both hold ({when}); transition {winner} wins because it is checked first.',
   immediate: 'Transition {transition} has no condition and no exit time, so it fires as soon as it can.',
   outsideWindow: 'Transition {transition} can never fire: its exit time is outside its window.',
+  loneWeight: 'Transition {transition} has a weight, but no other transition from the same place has one, so there is nothing to pick from.',
   noExit: "'{state}' plays once and then holds its last frame: no transition leaves it.",
   masked: "Layer '{layer}' is masked away everywhere, so it changes nothing.",
   silent: "Layer '{layer}' has weight 0 and no weight input, so it changes nothing.",
@@ -37,6 +38,7 @@ const SEVERITY = {
   overlap: 'info',
   immediate: 'warning',
   outsideWindow: 'warning',
+  loneWeight: 'info',
   noExit: 'warning',
   masked: 'warning',
   silent: 'warning',
@@ -138,6 +140,10 @@ function lintLayer(m, layer, inputs, add) {
     }
   });
 
+  transitions.forEach((t, i) => {
+    if (t.weight > 0 && !transitions.some((o, k) => k !== i && o.weight > 0 && o.from === t.from)) add(layer, 'loneWeight', { transition: label(i) }, { kind: 'transition', index: i });
+  });
+
   // Per state: the transitions the runtime checks there, in its order; which can fire (not
   // contradictory, not shadowed by an earlier one that always holds when it does).
   const leafOf = transitions.map((t) => leaf(t.to));
@@ -158,7 +164,9 @@ function lintLayer(m, layer, inputs, add) {
       if (!possible[i]) continue;
       const sh = shadowedIn[i];
       sh.candidate++;
-      const by = before.find((e) => transitions[e].exitTime === undefined && windowCovers(transitions[e], t) && implies(domains[e], domains[i]));
+      // Transitions with weights from the same place are picked at random: none goes first.
+      const picked = (e) => t.weight > 0 && transitions[e].weight > 0 && transitions[e].from === t.from;
+      const by = before.find((e) => !picked(e) && transitions[e].exitTime === undefined && windowCovers(transitions[e], t) && implies(domains[e], domains[i]));
       if (by !== undefined) {
         if (sh.by === null) sh.by = by;
       } else {
@@ -167,7 +175,7 @@ function lintLayer(m, layer, inputs, add) {
         // Overlap with an earlier candidate on a shared input, where neither contains the other.
         for (const e of before) {
           const key = `${e}|${i}`;
-          if (overlaps.has(key) || leafOf[e] === leafOf[i] || windowsApart(transitions[e], t)) continue;
+          if (overlaps.has(key) || leafOf[e] === leafOf[i] || picked(e) || windowsApart(transitions[e], t)) continue;
           const both = intersect(domains[e], domains[i]);
           if (both && !implies(domains[i], domains[e])) overlaps.set(key, both);
         }

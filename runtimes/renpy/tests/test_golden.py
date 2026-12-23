@@ -172,6 +172,8 @@ def replay_machine(sk, golden, frames, label):
     """Replays machine.mjs's script, comparing every frame with ``frames``."""
     problems = []
     machine = StateMachine(sk, golden.get("machine"))
+    if "seed" in golden:
+        machine.set_seed(golden["seed"])
     data = machine.data
     pose = Pose(sk)
     dt = golden.get("dt", DT)

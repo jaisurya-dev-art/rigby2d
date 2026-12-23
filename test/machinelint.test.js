@@ -177,3 +177,13 @@ test('windows: an exit time outside one, and transitions that share no moment', 
   // A window is a reason to wait, so no condition is needed.
   assert.deepEqual(list({ from: 'a', to: 'b', window: [0.5, 1] }, go('a', 'c', { window: [0, 0.4] })), []);
 });
+
+test('random picks: weighted transitions do not hide each other, and a lone weight is pointed out', () => {
+  const states = [anim('a'), anim('b'), anim('c')];
+  const go = (from, to, extra) => ({ from, to, conditions: [{ input: 'jump' }], ...extra });
+  const back = [go('b', 'a'), go('c', 'a')];
+  const list = (...transitions) => codes(lint({ entry: 'a', states, transitions: [...transitions, ...back] }));
+  assert.deepEqual(list(go('a', 'b', { weight: 1 }), go('a', 'c', { weight: 2 })), []);
+  assert.ok(list(go('a', 'b'), go('a', 'c', { weight: 2 })).includes('shadowed 2'));
+  assert.deepEqual(list(go('a', 'b', { weight: 1, exitTime: 1 }), go('a', 'c')).filter((c) => c.startsWith('lone')), ['loneWeight 1']);
+});

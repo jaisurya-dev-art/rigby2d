@@ -50,6 +50,7 @@ import {
   setMask,
   setMaskWeight,
   transitionsFrom,
+  pickChance,
 } from './machineedit.js';
 import { MachineGraph, arrowText, typeLabel } from './machinegraph.js';
 import { MachineHistory } from './machinehistory.js';
@@ -124,6 +125,7 @@ const LINT_TEXT = {
   overlap: tn('Transitions {first} and {second} can both hold ({when}), and transition {winner} wins because it is checked first.'),
   immediate: tn('Transition {transition} has no condition and no exit time, so it fires as soon as it can.'),
   outsideWindow: tn('Transition {transition} can never fire: its exit time is outside its window.'),
+  loneWeight: tn('Transition {transition} has a weight, but no other transition from the same place has one, so there is nothing to pick from.'),
   noExit: tn("'{state}' plays once and then holds its last frame: no transition leaves it."),
   masked: tn("Layer '{layer}' is masked away everywhere, so it changes nothing."),
   silent: tn("Layer '{layer}' has weight 0 and no weight input, so it changes nothing."),
@@ -1022,7 +1024,7 @@ function transitionsOut(app, layer, from) {
         { class: 'sm-trow', onclick: () => selectItem({ kind: 'transition', index: layer.transitions.indexOf(tr) }) },
         h('span', { class: 'sm-trow-prio' }, String(k + 1)),
         h('span', { class: 'sm-trow-to' }, '→ ', tr.to),
-        h('span', { class: 'sm-dim sm-trow-cond' }, arrowText(tr) || t('always')),
+        h('span', { class: 'sm-dim sm-trow-cond' }, arrowText(tr, layer) || t('always')),
       ),
     ),
     { id: 'sm-out' },
@@ -1104,6 +1106,19 @@ function transitionProps(app, m, layer, tr) {
         tr.window ? optionalNumber(tr.window[1], (v) => edit(app, () => (tr.window = [tr.window[0], Math.max(Math.min(1, v), tr.window[0] + 0.01)])), { min: 0, max: 1 }) : null,
       ),
     ),
+    fieldRow(
+      t('Random'),
+      h(
+        'span',
+        { class: 'sm-pair' },
+        checkbox('', tr.weight > 0, (on) => edit(app, () => (on ? (tr.weight = 1) : (delete tr.weight, delete tr.repeat))), {
+          title: t('Pick at random among the transitions from the same place that have this on and can fire. A higher weight is picked more often'),
+        }),
+        tr.weight > 0 ? optionalNumber(tr.weight, (v) => edit(app, () => (tr.weight = Math.max(0.01, v))), { min: 0.01 }) : null,
+        tr.weight > 0 ? h('span', { class: 'sm-dim', title: t('How often it is picked when every transition with the same conditions can fire') }, t('{percent}% chance', { percent: Math.round(pickChance(layer, tr) * 100) })) : null,
+      ),
+    ),
+    tr.weight > 0 ? fieldRow('', checkbox(t('Can be picked twice in a row'), tr.repeat !== false, (on) => edit(app, () => (on ? delete tr.repeat : (tr.repeat = false))))) : null,
     fieldRow(
       t('Duration'),
       h(

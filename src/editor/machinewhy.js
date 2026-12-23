@@ -4,7 +4,7 @@
 // DropWatch the triggers it fires, and logs what the watch reports; Play mode shows it as a pop-up.
 // No DOM: unit-tested in Node.
 
-import { COND, FROM_ANY, FROM_GROUP, INPUT, INTERRUPT, conditionHolds, exitTimeMet, windowOpen } from '../core/statemachine.js';
+import { COND, FROM_ANY, FROM_GROUP, INPUT, INTERRUPT, conditionHolds, exitTimeMet, sameFrom, windowOpen } from '../core/statemachine.js';
 import { conditionText } from './machineedit.js';
 import { t } from './i18n.js';
 
@@ -55,6 +55,8 @@ const percent = (n) => Math.round(n * 100);
  */
 function placeOf(l, tr) {
   const { current, transition: active } = l;
+  // The others of a random pick wait until the picked one has blended.
+  if (active && tr.weight > 0 && active.tr.weight > 0 && sameFrom(tr, active.tr)) return 'blending';
   if (tr.from === FROM_ANY) return active && tr === active.tr ? 'blending' : 'current';
   const here = tr.from === FROM_GROUP ? current.state.groups.includes(tr.fromGroup) : tr.from === current.state.index;
   if (!active) return here ? 'current' : 'elsewhere';

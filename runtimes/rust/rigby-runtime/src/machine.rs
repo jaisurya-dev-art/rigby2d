@@ -15,7 +15,9 @@
 //! for event in machine.drain_events() { /* state changes and event keys */ }
 //! ```
 
+use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::blend2d::{directional_weights, directions, freeform_weights, triangulate, Directions, Triangulation};
 use crate::curve::Curve;
@@ -159,6 +161,10 @@ pub struct TransitionData {
     pub exit_time: Option<f64>,
     /// The part of the source, in normalized time, in which it may fire.
     pub window: Option<(f64, f64)>,
+    /// Its share in a random pick among the weighted transitions that may fire (0: not random).
+    pub weight: f64,
+    /// Whether a random pick may take it twice in a row.
+    pub repeat: bool,
     pub duration: f64,
     pub normalized_duration: bool,
     pub offset: f64,
@@ -470,6 +476,8 @@ fn compile(m: &Json, sk: &SkeletonData) -> Result<MachineData, LoadError> {
                     [a, b] => Some((a.as_f64().unwrap_or(0.0), b.as_f64().unwrap_or(1.0))),
                     _ => None,
                 },
+                weight: t.get("weight").as_f64().unwrap_or(0.0),
+                repeat: t.get("repeat").as_bool().unwrap_or(true),
                 duration: t.get("duration").as_f64().unwrap_or(0.0),
                 normalized_duration: t.get("durationUnit").as_str() == Some("normalized"),
                 offset: t.get("offset").as_f64().unwrap_or(0.0),
@@ -663,6 +671,9 @@ struct Marker {
     name: String,
 }
 
+/// The seed the next machine gets.
+static NEXT_SEED: AtomicU32 = AtomicU32::new(1);
+
 /// One character's state machine.
 pub struct StateMachine {
     pub data: Rc<MachineData>,
@@ -672,6 +683,11 @@ pub struct StateMachine {
     trigger_left: Vec<f64>,
     /// Per slot: whether a transition used the trigger (kept until it is fired again).
     trigger_used: Vec<bool>,
+    seed: u32,
+    /// The random generator's state.
+    random: Cell<u32>,
+    /// Per layer and transition: true for the last one picked at random among those with its `from`.
+    picked: Vec<Vec<Cell<bool>>>,
     updates: f64,
     /// Seconds since the last `apply`, simulated by physics constraints then.
     pub physics_delta: f64,
@@ -707,6 +723,9 @@ impl StateMachine {
             trigger_stamp: vec![-1.0; data.slots],
             trigger_left: vec![0.0; data.slots],
             trigger_used: vec![false; data.slots],
+            seed: NEXT_SEED.fetch_add(1, Ordering::Relaxed),
+            random: Cell::new(0),
+            picked: Vec::new(),
             updates: 0.0,
             physics_delta: 0.0,
             mix: PoseMix::default(),
@@ -733,8 +752,58 @@ impl StateMachine {
         self.trigger_stamp.fill(-1.0);
         self.trigger_left.fill(0.0);
         self.trigger_used.fill(false);
+        self.random.set(self.seed);
+        self.picked = data.layers.iter().map(|l| vec![Cell::new(false); l.transitions.len()]).collect();
         self.layers = data.layers.iter().map(|_| Layer { current: None, transition: None, result: None, prev_result: None, result_dt: 0.0, travel: None }).collect();
         self.started = false;
+    }
+
+    /// Starts the random picks from `seed`: the same seed, inputs and updates give the same picks in
+    /// every runtime. `reset` starts from it again. Without one, each machine made gets the next number.
+    pub fn set_seed(&mut self, seed: u32) {
+        self.seed = seed;
+        self.random.set(seed);
+    }
+
+    /// The next random number, 0 up to 1 (mulberry32, as every runtime).
+    fn next_random(&self) -> f64 {
+        let mut x = self.random.get().wrapping_add(0x6d2b79f5);
+        self.random.set(x);
+        x = (x ^ (x >> 15)).wrapping_mul(x | 1);
+        x ^= x.wrapping_add((x ^ (x >> 7)).wrapping_mul(x | 61));
+        (x ^ (x >> 14)) as f64 / 4294967296.0
+    }
+
+    /// Picks one of `list` (transitions with a weight that may fire now) by weight.
+    fn pick(&self, li: usize, mut list: Vec<usize>) -> usize {
+        let d = &self.data.layers[li];
+        let picked = &self.picked[li];
+        let first = &d.transitions[list[0]];
+        // One that does not repeat sits out when it was the last one picked, if there is another.
+        if list.len() > 1 {
+            list.retain(|&i| d.transitions[i].repeat || !picked[i].get());
+        }
+        let mut chosen = list[list.len() - 1];
+        if list.len() > 1 {
+            let mut total = 0.0;
+            for &i in &list {
+                total += d.transitions[i].weight;
+            }
+            let mut r = self.next_random() * total;
+            for &i in &list {
+                r -= d.transitions[i].weight;
+                if r < 0.0 {
+                    chosen = i;
+                    break;
+                }
+            }
+        }
+        for (i, t) in d.transitions.iter().enumerate() {
+            if t.from == first.from {
+                picked[i].set(i == chosen);
+            }
+        }
+        chosen
     }
 
     /// Takes the events reported since the last call.
@@ -944,17 +1013,19 @@ impl StateMachine {
         let current = l.current.as_ref().unwrap();
         let cur_state = &d.states[current.state];
         let active = l.transition.as_ref();
+        let able = |i: usize, track: &Track| -> bool {
+            let tr = &d.transitions[i];
+            // While a picked transition blends, the others of its pick stay out.
+            let out = active.is_some_and(|a| a.tr.index >= 0 && (a.tr.index == tr.index || (tr.weight > 0.0 && a.tr.weight > 0.0 && tr.from == a.tr.from)));
+            !out && self.can_take(tr, current.state, track, d)
+        };
         let check = |list: &[usize], track: &Track, limit: usize| -> Option<usize> {
-            for &i in &list[..limit] {
-                let tr = &d.transitions[i];
-                if active.is_some_and(|a| a.tr.index >= 0 && a.tr.index == tr.index) {
-                    continue;
-                }
-                if self.can_take(tr, current.state, track, d) {
-                    return Some(i);
-                }
+            let k = list[..limit].iter().position(|&i| able(i, track))?;
+            if d.transitions[list[k]].weight > 0.0 {
+                // A weight: one of the weighted transitions that may fire now is picked at random.
+                return Some(self.pick(li, list[k..limit].iter().copied().filter(|&i| d.transitions[i].weight > 0.0 && able(i, track)).collect()));
             }
-            None
+            Some(list[k])
         };
         if let Some(found) = check(&d.any, current, d.any.len()) {
             return Some(found);
@@ -1467,6 +1538,8 @@ fn forced() -> TransitionData {
         conditions: Vec::new(),
         exit_time: None,
         window: None,
+        weight: 0.0,
+        repeat: true,
         duration: 0.0,
         normalized_duration: false,
         offset: 0.0,

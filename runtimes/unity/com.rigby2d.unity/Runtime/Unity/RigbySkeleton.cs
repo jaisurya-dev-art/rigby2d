@@ -322,6 +322,9 @@ namespace Rigby2D.Unity
         /// <summary>Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it.</summary>
         public bool Fire(string trigger) => Machine != null && Machine.Fire(trigger);
 
+        /// <summary>Starts the state machine's random picks from seed: the same seed, inputs and updates give the same picks. Without one, every character picks differently.</summary>
+        public void SetMachineSeed(uint seed) => Machine?.SetSeed(seed);
+
         /// <summary>Walks the shortest path of transitions on layer to state, taking each as soon as its conditions allow.</summary>
         public bool Travel(string layer, string state) => Machine != null && Machine.Travel(layer, state);
 

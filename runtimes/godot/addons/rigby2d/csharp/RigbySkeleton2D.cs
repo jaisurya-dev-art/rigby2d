@@ -63,6 +63,7 @@ namespace Rigby2D
             public static readonly StringName SetInput = "set_input";
             public static readonly StringName GetInput = "get_input";
             public static readonly StringName Fire = "fire";
+            public static readonly StringName SetMachineSeed = "set_machine_seed";
             public static readonly StringName Travel = "travel";
             public static readonly StringName SetState = "set_state";
             public static readonly StringName GetCurrentState = "get_current_state";
@@ -225,6 +226,9 @@ namespace Rigby2D
 
         /// <summary>Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it. False if unknown.</summary>
         public bool Fire(string name) => Node.Call(MethodName.Fire, name).AsBool();
+
+        /// <summary>Starts the state machine's random picks from <paramref name="seed"/>: the same seed, inputs and updates give the same picks. Without one, every character picks differently.</summary>
+        public void SetMachineSeed(uint seed) => Node.Call(MethodName.SetMachineSeed, (long)seed);
 
         /// <summary>Walks the shortest path of transitions on <paramref name="layer"/> to <paramref name="state"/>. False if no path leads there.</summary>
         public bool Travel(string layer, string state) => Node.Call(MethodName.Travel, layer, state).AsBool();
