@@ -124,7 +124,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
 - **Your work is safe**: saves that never leave a half-written file, `.rigby1` backups like Blender's
   `.blend1`, auto-save, and crash recovery. See [Saving and recovery](https://rigby2d.com/docs/recovery.html).
 - **Preferences and add-ons**: the language (English, Japanese, Simplified and Traditional Chinese, Korean, Spanish,
-  Portuguese, Russian, Italian),
+  Portuguese, Russian, Italian, Indonesian),
   interface scale, shortcuts with Reference and Blender-like keys, and an add-on gallery for sandboxed
   Python add-ons. See [Add-ons](https://rigby2d.com/docs/addons.html).
 - **Coming from other tools**: opens Spine exports (with a migration checker), DragonBones projects and

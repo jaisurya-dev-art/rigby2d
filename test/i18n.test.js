@@ -84,12 +84,19 @@ test('the language follows the system and falls back to English', () => {
   assert.equal(languageFor(['zh-Hant']), 'zh-TW');
   assert.equal(languageFor(['zh-Hans']), 'zh-CN');
   assert.equal(languageFor(['it-IT', 'en']), 'it');
+  assert.equal(languageFor(['id-ID']), 'id');
+  assert.equal(languageFor(['in-ID']), 'id'); // legacy code some systems still report
+  assert.deepEqual(LANGUAGES.find(([code]) => code === 'id'), ['id', 'Bahasa Indonesia']);
   assert.deepEqual(LANGUAGES.find(([code]) => code === 'it'), ['it', 'Italiano']);
   assert.equal(languageFor(['fr-FR', 'de']), 'en');
   setLanguage('es');
   assert.equal(t('Save'), 'Guardar');
   assert.equal(t('Saved {file}', { file: 'a.rigby' }), 'Guardado: a.rigby');
   assert.equal(t('Not a known text'), 'Not a known text');
+  setLanguage('id');
+  assert.equal(t('Save'), 'Simpan');
+  assert.equal(t('Saved {file}', { file: 'a.rigby' }), 'Tersimpan: a.rigby');
+  assert.equal(t('Unknown label: {name}', { name: 'Walk' }), 'Unknown label: Walk');
   setLanguage('it');
   assert.equal(t('Save'), 'Salva');
   assert.equal(t('Unknown label: {name}', { name: 'Walk' }), 'Unknown label: Walk');

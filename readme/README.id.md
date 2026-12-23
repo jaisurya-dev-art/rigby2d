@@ -124,7 +124,7 @@ runtime, dan server MCP. Halaman-halamannya juga ada di [`docs/`](../docs/).
 - **Karyamu aman**: sistem save yang tidak pernah meninggalkan file setengah tertulis, backup `.rigby1` seperti
   `.blend1` di Blender, auto-save, dan recovery dari crash. Lihat [Save dan recovery](https://rigby2d.com/docs/recovery.html).
 - **Settings dan add-on**: bahasa (Inggris, Jepang, Mandarin Sederhana dan Tradisional, Korea, Spanyol,
-  Portugis, Rusia, Italia),
+  Portugis, Rusia, Italia, Indonesia),
   skala UI, shortcut dengan tombol Reference dan ala Blender, dan galeri add-on untuk add-on Python
   yang ter-sandbox. Lihat [Add-on](https://rigby2d.com/docs/addons.html).
 - **Migrasi dari tool lain**: membuka export Spine (dengan checker migrasi), proyek DragonBones, dan file

@@ -12,6 +12,7 @@ import es from './i18n/es.js';
 import pt from './i18n/pt-BR.js';
 import ru from './i18n/ru.js';
 import it from './i18n/it.js';
+import id from './i18n/id.js';
 
 /** [code, name in its own language]. */
 export const LANGUAGES = [
@@ -24,9 +25,10 @@ export const LANGUAGES = [
   ['pt-BR', 'Português (Brasil)'],
   ['ru', 'Русский'],
   ['it', 'Italiano'],
+  ['id', 'Bahasa Indonesia'],
 ];
 
-export const TABLES = { ja, 'zh-CN': zh, 'zh-TW': zh_tw, ko, es, 'pt-BR': pt, ru, it };
+export const TABLES = { ja, 'zh-CN': zh, 'zh-TW': zh_tw, ko, es, 'pt-BR': pt, ru, it, id };
 
 let current = 'en';
 let table = null;
@@ -38,6 +40,7 @@ export function languageFor(preferred = []) {
     const exact = LANGUAGES.find(([code]) => code.toLowerCase() === lower);
     if (exact) return exact[0];
     const parts = lower.split('-');
+    if (parts[0] === 'in') return 'id'; // legacy ISO code for Indonesian, still reported by some systems
     if (parts[0] === 'zh') {
       const script = parts.find((part) => part === 'hans' || part === 'hant');
       if (script) return script === 'hant' ? 'zh-TW' : 'zh-CN';
