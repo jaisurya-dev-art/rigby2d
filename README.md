@@ -106,7 +106,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
 - **AutoRig**: a layered PSD, SVG or Aseprite file becomes an editable rig in one step: bones, joints,
   bending meshes and IK.
 - **An interface built on one design language**: dock any panel anywhere or into another's tabs, a Rig
-  panel, saved layouts, and themes (Rigby Dark, Mammoth, Rigby Light, or your own `.rigbytheme`).
+  panel, saved layouts, and themes (Rigby Dark, Mammoth, Mantis, Rigby Light, or your own `.rigbytheme`).
 - **Full rigging toolset**: bones and point bones, weighted meshes with locked points and holes, linked
   meshes, image sequences, skins, events, clipping and paths, with IK, transform, path, physics and
   slider constraints that never jump. Test a pose or let the bone wiggle while you paint weights, and
@@ -123,7 +123,8 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
   the runtimes. See [Scenes](https://rigby2d.com/docs/scenes.html).
 - **Your work is safe**: saves that never leave a half-written file, `.rigby1` backups like Blender's
   `.blend1`, auto-save, and crash recovery. See [Saving and recovery](https://rigby2d.com/docs/recovery.html).
-- **Preferences and add-ons**: the language (English, Japanese, Chinese, Korean, Spanish, Portuguese),
+- **Preferences and add-ons**: the language (English, Japanese, Simplified and Traditional Chinese, Korean, Spanish,
+  Portuguese, Russian, Italian),
   interface scale, shortcuts with Reference and Blender-like keys, and an add-on gallery for sandboxed
   Python add-ons. See [Add-ons](https://rigby2d.com/docs/addons.html).
 - **Coming from other tools**: opens Spine exports (with a migration checker), DragonBones projects and
