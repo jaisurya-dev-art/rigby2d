@@ -7,6 +7,9 @@
 //
 // Usage: node machine.mjs [out.golden.json]
 //
+// Without an out file it writes machine.golden.json and combat.golden.json (input buffers and cancel
+// windows) next to this script.
+//
 // A session saved from the editor's state machine debugger (Preview > Save session) becomes a golden
 // file too, so what someone tried in the editor is checked in every runtime:
 //   node machine.mjs --session <skeleton.json> <session.json> [out.golden.json]
@@ -242,6 +245,102 @@ function play(sk, { name, script, dt, steps, count }) {
 }
 
 writeGolden(out, json, { name: 'hero', script, dt: DT, steps, count: FRAMES });
+if (!args[0]) writeGolden(path.join(here, 'combat.golden.json'), ...combat());
+
+/**
+ * Input buffers and cancel windows: presses that wait, run out or are used by one layer of two,
+ * windows on states that loop, play once and play backwards, from any state and a group, crossed by
+ * long frames, and a travel that ignores them.
+ */
+function combat() {
+  const rig = machineRigJson();
+  rig.animations.swing = { bones: { arm: { rotate: [{ time: 0, value: 0 }, { time: 0.3, value: 120 }, { time: 0.8, value: 0 }] } }, events: [{ time: 0.3, name: 'footstep' }] };
+  const machine = {
+    name: 'fighter',
+    inputs: [
+      { name: 'attack', type: 'trigger', buffer: 0.2 },
+      { name: 'dash', type: 'trigger', buffer: 0.35 },
+      { name: 'parry', type: 'trigger' },
+      { name: 'echo', type: 'trigger', buffer: 0.1 },
+      { name: 'stun', type: 'trigger', buffer: 0 },
+      { name: 'pace', type: 'number', default: 1, min: -2, max: 2 },
+    ],
+    layers: [
+      {
+        name: 'body',
+        entry: 'idle',
+        groups: [{ name: 'moves', entry: 'swing' }],
+        states: [
+          { name: 'idle', type: 'animation', animation: 'idle', speedInput: 'pace' },
+          { name: 'swing', type: 'animation', animation: 'swing', loop: false, group: 'moves' },
+          { name: 'swing2', type: 'animation', animation: 'swing', loop: false, group: 'moves', speed: 1.5 },
+          { name: 'dash', type: 'animation', animation: 'run', loop: false },
+          { name: 'parry', type: 'animation', animation: 'aim' },
+          { name: 'stunned', type: 'animation', animation: 'fall', loop: false },
+        ],
+        transitions: [
+          { from: 'any', to: 'stunned', conditions: [{ input: 'stun' }], window: [0.1, 1], duration: 0.05 },
+          { from: 'moves', to: 'dash', conditions: [{ input: 'dash' }], window: [0.4, 0.7], duration: 0.1 },
+          { from: 'swing', to: 'swing2', conditions: [{ input: 'attack' }], window: [0.5, 1], duration: 0.05, actions: [{ type: 'fire', input: 'echo' }] },
+          { from: 'swing', to: 'idle', exitTime: 1.2, duration: 0.15 },
+          { from: 'swing2', to: 'idle', exitTime: 1, duration: 0.15, interrupt: 'target' },
+          { from: 'idle', to: 'swing', conditions: [{ input: 'attack' }], duration: 0.05 },
+          { from: 'idle', to: 'parry', conditions: [{ input: 'parry' }], window: [0.25, 0.3], duration: 0 },
+          { from: 'idle', to: 'dash', conditions: [{ input: 'dash' }], window: [0.8, 1], duration: 0.05 },
+          { from: 'parry', to: 'idle', exitTime: 0.5, window: [0.4, 0.6], duration: 0.1 },
+          { from: 'dash', to: 'idle', exitTime: 1, duration: 0.1 },
+          { from: 'stunned', to: 'idle', window: [0.2, 0.25], duration: 0.1 },
+        ],
+      },
+      {
+        name: 'arms',
+        mode: 'additive',
+        weight: 0.5,
+        entry: 'rest',
+        states: [
+          { name: 'rest', type: 'empty' },
+          { name: 'follow', type: 'animation', animation: 'swing', loop: false },
+        ],
+        transitions: [
+          { from: 'rest', to: 'follow', conditions: [{ input: 'attack' }], duration: 0.1 },
+          { from: 'rest', to: 'follow', conditions: [{ input: 'echo' }], duration: 0.1 },
+          { from: 'follow', to: 'rest', exitTime: 0.5, duration: 0.1 },
+        ],
+      },
+    ],
+  };
+  rig.stateMachines = { version: 1, machines: [machine] };
+  const script = [
+    [4, 'fire', 'attack'], // used at once, by both layers
+    [9, 'fire', 'attack'], // runs out before the swing's window
+    [14, 'fire', 'attack'], // waits for the window
+    [18, 'fire', 'dash'], // waits for its window on the group
+    [45, 'fire', 'parry'], // no buffer: misses the short window
+    [47, 'fire', 'parry'], // a long frame crosses the whole window
+    [60, 'fire', 'dash'], // waits for the loop's end
+    [90, 'fire', 'stun'],
+    [110, 'set', 'pace', -1],
+    [112, 'fire', 'dash'],
+    [130, 'set', 'pace', 2],
+    [131, 'fire', 'attack'],
+    [150, 'travel', 'body', 'swing2'],
+    [152, 'fire', 'dash'], // fired again before it is used: the wait starts over
+    [156, 'fire', 'dash'],
+    [175, 'fire', 'parry'],
+    [176, 'fire', 'parry'],
+    [177, 'fire', 'parry'],
+    [178, 'fire', 'parry'],
+    [180, 'setState', 'body', 'idle', 0],
+    [181, 'fire', 'attack'],
+    [184, 'setState', 'body', 'swing', 0],
+    [185, 'fire', 'attack'],
+    [205, 'fire', 'parry'],
+    [206, 'fire', 'attack'],
+  ];
+  // Long frames that jump over a whole window, and updates of no time.
+  const steps = { 20: 0.01, 47: 0.6, 113: 0.5, 157: 0.25, 176: 0, 186: 0, 188: 0.5, 205: 0.9 };
+  return [rig, { name: 'fighter', script, dt: DT, steps, count: 230 }];
+}
 
 /** Records `run` on skeleton JSON `json` (and on its .skel copy) and writes the golden file `file`. */
 function writeGolden(file, json, run) {

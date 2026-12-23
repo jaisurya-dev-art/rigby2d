@@ -135,6 +135,8 @@ test('validation checks inputs', () => {
     [{ name: 'a', type: 'number', min: 2, max: 1 }, "hero › input 'a': 'min' is greater than 'max'"],
     [{ name: 'a', type: 'bool', default: 1 }, "hero › input 'a': 'default' must be true or false"],
     [{ name: 'a', type: 'trigger', default: true }, "hero › input 'a': a trigger has no default"],
+    [{ name: 'a', type: 'trigger', buffer: -1 }, "hero › input 'a': 'buffer' must be at least 0 (seconds)"],
+    [{ name: 'a', type: 'bool', buffer: 0.1 }, "hero › input 'a': only a trigger has a 'buffer'"],
     [{ name: 'a', type: 'enum', values: [] }, "hero › input 'a': 'values' must be a list of names"],
     [{ name: 'a', type: 'enum', values: ['x', 'x'] }, "hero › input 'a': 'values' has the same name twice"],
     [{ name: 'a', type: 'enum', values: ['x'], default: 'y' }, "hero › input 'a': 'default' must be one of x"],
@@ -216,6 +218,9 @@ test('validation checks transitions and conditions', () => {
   assert.deepEqual(tr({ from: 'nowhere' }), ["hero › base › transition 4: 'from' must name a state, a group or 'any'"]);
   assert.deepEqual(tr({ to: 'any' }), ["hero › base › transition 4: 'to' must name a state or group"]);
   assert.deepEqual(tr({ exitTime: -1 }), ["hero › base › transition 4: 'exitTime' must be at least 0"]);
+  const window = "hero › base › transition 4: 'window' must be [start, end], from 0 to 1 with start before end";
+  assert.deepEqual(tr({ window: [0.4, 0.7] }), []);
+  for (const w of [0.5, [0.5], [0.7, 0.4], [0.5, 0.5], [-0.1, 1], [0, 1.5]]) assert.deepEqual(tr({ window: w }), [window]);
   assert.deepEqual(tr({ duration: '1' }), ["hero › base › transition 4: 'duration' must be a number"]);
   assert.deepEqual(tr({ durationUnit: 'frames' }), ["hero › base › transition 4: 'durationUnit' must be one of seconds, normalized"]);
   assert.deepEqual(tr({ curve: [0, 0, 1] }), ["hero › base › transition 4: 'curve' must be 'linear', 'smooth' or [cx1, cy1, cx2, cy2]"]);

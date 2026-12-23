@@ -391,7 +391,7 @@ impl RigbySkeleton2D {
         }
     }
 
-    /// Fires a state machine trigger: it stays set until the end of the next update.
+    /// Fires a state machine trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it.
     #[func]
     fn fire(&mut self, name: GString) -> bool {
         self.machine.as_mut().is_some_and(|m| m.fire(&name.to_string()))

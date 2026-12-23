@@ -10,8 +10,9 @@
 // bounding boxes show as hitboxes and hurtboxes, a dummy stands in front of it to hit, and event
 // keys pop up by the character (drawn by viewport.js from `overlay`).
 //
-// A trigger pressed when the machine cannot take it yet is kept for a moment (the input buffer,
-// Stage settings), as games do. F4 restarts: entry states, default inputs, back in place. A layer
+// A press the machine drops says why in a pop-up ("attack: nothing from hurt uses it"), as the
+// preview logs it (machinewhy.js). How long a press waits is the trigger's own buffer, part of the
+// machine, so it feels here as it will in the game. F4 restarts: entry states, default inputs, back in place. A layer
 // stuck in a state with no way out (a death, often) says so in the State card.
 //
 // A gamepad drives the inputs too (Back stops, Start pauses). F6 pauses, F7 steps one frame and
@@ -21,7 +22,7 @@
 // Every play is recorded as a debugger session: with the State machine panel open, the play stays
 // there after it stops, paused, so its timeline can be scrubbed and saved like any preview.
 
-import { InputBuffer, PAD, PlayControls, bindingRows, bindingsFor, keyLabel, padLabel } from './playcontrols.js';
+import { PAD, PlayControls, bindingRows, bindingsFor, keyLabel, padLabel } from './playcontrols.js';
 import { PlayMotion, motionFor, rootBoneOf, rootOffset, takeRootMotion } from './playmotion.js';
 import { Dummy, autoDummyDistance, characterBounds, dummySize, follow, hasHitbox, hitboxes, noWayOut, stageFor } from './playstage.js';
 import { animationRoles, extraAnimations, starterMachine } from './playstarter.js';
@@ -47,8 +48,12 @@ const SPEEDS = [1, 0.5, 0.25];
 const FRAME = 1 / 60;
 /** Seconds an event pop-up stays. */
 const POPUP_TIME = 1.2;
+/** Seconds the reason a press did nothing stays (a sentence to read). */
+const DROPPED_TIME = 2.4;
 /** Event pop-ups shown at once. */
 const POPUPS_SHOWN = 4;
+
+const popupTime = (p) => (p.dropped ? DROPPED_TIME : POPUP_TIME);
 
 const play = {
   on: false,
@@ -84,7 +89,7 @@ const play = {
   boxes: [],
   /** The dummy, or null. */
   dummy: null,
-  /** Event keys popping up: { text, age, hit }. */
+  /** What pops up by the character: { text, age, hit, dropped } (event keys, hits, dropped presses). */
   popups: [],
   /** The preview's logCount already turned into pop-ups. */
   logSeen: 0,
@@ -92,10 +97,6 @@ const play = {
   height: 0,
   /** The video being recorded (PlayRecorder), or null. */
   recorder: null,
-  /** Trigger presses waiting for the machine (InputBuffer). */
-  buffer: null,
-  /** The StateMachine the buffer listens to (the preview makes a new one on a rebuild). */
-  listened: null,
 };
 
 /** Whether Play mode is running. */
@@ -169,7 +170,7 @@ export function start(app) {
   app.setStatus(statusMessage('Playing {name}. Esc or F5 stops.', { name: m.name }));
 }
 
-/** The parts of a play that start over on a restart: controls, motion, dummy, buffer, pop-ups. */
+/** The parts of a play that start over on a restart: controls, motion, dummy, pop-ups. */
 function fresh(app, m) {
   const preview = machineUi.preview;
   play.controls = new PlayControls(m, bindingsFor(m, app.doc.playControls));
@@ -183,8 +184,6 @@ function fresh(app, m) {
     const size = dummySize(bounds);
     play.dummy = new Dummy(stage.dummyDistance ?? autoDummyDistance(bounds), size.height, size.width);
   } else play.dummy = null;
-  play.buffer = new InputBuffer(stage.buffer);
-  play.listened = null;
   play.boxes = [];
   play.popups = [];
   play.logSeen = preview.logCount;
@@ -202,25 +201,6 @@ function restart(app) {
   if (play.view) Object.assign(app.view, play.view);
   app.setStatus(statusMessage('Restarted {name}', { name: m.name }));
   updateHud(app);
-}
-
-/**
- * The buffer listens to the machine: a transition that uses a trigger spends it. A transition is
- * known by its layer and target here, so every trigger one into that state waits for counts.
- */
-function listenBuffer(app, sm) {
-  play.listened = sm;
-  sm.addListener({
-    transitionStart: (layer, from, to) => {
-      if (play.listened !== sm || !play.buffer) return;
-      const m = app.doc.stateMachines?.machines?.find((x) => x?.name === play.machine);
-      const l = m?.layers?.find((x) => x?.name === layer);
-      for (const tr of l?.transitions ?? []) {
-        if (tr?.to !== to) continue;
-        for (const c of tr.conditions ?? []) play.buffer.consume(c?.input);
-      }
-    },
-  });
 }
 
 /** A rig without a state machine: offers to make a starter one from its animations, then plays it. */
@@ -293,8 +273,6 @@ export function stop(app) {
   play.dummy = null;
   play.boxes = [];
   play.popups = [];
-  play.buffer = null;
-  play.listened = null;
   app.changed();
 }
 
@@ -311,21 +289,12 @@ export function tick(app, dt) {
   if (!play.on) return;
   // Paused, the controls move on only with a frame step (so keys ramp as they would have).
   const seconds = preview.paused ? preview.stepOnce : Math.min(dt, 0.1) * preview.speed;
-  if (preview.sm && play.listened !== preview.sm) listenBuffer(app, preview.sm);
   const ops = [...play.motionOps, ...play.controls.update(seconds)];
   play.motionOps = [];
-  const fired = new Set();
   for (const op of ops) {
-    if (op[0] === 'fire') {
-      preview.fire(op[1]);
-      fired.add(op[1]);
-    } else preview.set(op[1], op[2]);
+    if (op[0] === 'fire') preview.fire(op[1]);
+    else preview.set(op[1], op[2]);
   }
-  // Presses the machine has not taken yet fire again, until the buffer's time is up. The time
-  // waits while a layer blends between states, as a blend can rarely take a press.
-  const blending = preview.sm?.layers.some((l) => l.transition);
-  for (const name of play.buffer.update(blending ? 0 : seconds)) if (!fired.has(name)) preview.fire(name);
-  for (const name of fired) play.buffer.press(name);
   play.frameOps.push(...ops);
   watchHits(app, seconds);
   followCamera(app, dt);
@@ -345,7 +314,7 @@ export function tick(app, dt) {
 
 /**
  * The hitboxes of the pose shown, the dummy's reaction to them, and pop-ups for the events the
- * machine fired (and the hits that landed).
+ * machine fired, the hits that landed and the presses it dropped.
  */
 function watchHits(app, seconds) {
   const preview = machineUi.preview;
@@ -353,12 +322,18 @@ function watchHits(app, seconds) {
   if (play.dummy?.update(seconds, play.boxes)) play.popups.push({ text: t('Hit'), age: 0, hit: true, x: play.dummy.x, y: play.dummy.height });
   const fresh = Math.min(preview.logCount - play.logSeen, preview.log.length);
   play.logSeen = preview.logCount;
+  const { misses } = stageFor(app.doc.playStage);
   for (const e of preview.log.slice(preview.log.length - Math.max(0, fresh))) {
     // An event is "state › name": the name pops up.
     if (e.kind === 'event') play.popups.push({ text: e.text.split(' › ').pop(), age: 0, hit: false });
+    // Pressed again and again, a press that does nothing keeps one pop-up.
+    if (e.kind === 'dropped' && misses) {
+      play.popups = play.popups.filter((p) => p.text !== e.text);
+      play.popups.push({ text: e.text, age: 0, hit: false, dropped: true });
+    }
   }
   for (const p of play.popups) p.age += seconds;
-  play.popups = play.popups.filter((p) => p.age < POPUP_TIME).slice(-POPUPS_SHOWN);
+  play.popups = play.popups.filter((p) => p.age < popupTime(p)).slice(-POPUPS_SHOWN);
 }
 
 /**
@@ -375,7 +350,7 @@ export function overlay(app) {
     shown: stage.hitboxes,
     touching: play.dummy?.touching ?? new Set(),
     dummy: play.dummy,
-    popups: play.popups.map((p) => ({ text: p.text, hit: p.hit, at: p.x !== undefined ? [p.x, p.y] : head, life: p.age / POPUP_TIME })),
+    popups: play.popups.map((p) => ({ text: p.text, hit: p.hit, dropped: p.dropped, at: p.x !== undefined ? [p.x, p.y] : head, life: p.age / popupTime(p) })),
   };
 }
 

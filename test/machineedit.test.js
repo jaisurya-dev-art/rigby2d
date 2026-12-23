@@ -92,7 +92,9 @@ test('inputs: add, rename everywhere, change type, remove with what uses them', 
   valid(doc);
 
   // A trigger becomes a number: its conditions become valid number conditions.
+  setInputType(m, m.inputs[2], 'trigger');
   setInputType(m, m.inputs[2], 'number');
+  assert.equal(m.inputs[2].buffer, undefined);
   assert.deepEqual(m.layers[0].transitions[0].conditions, [{ input: 'jump', op: '>', value: 0 }]);
   valid(doc);
 
@@ -113,6 +115,7 @@ test('conditionFor gives a valid condition for every type', () => {
   assert.deepEqual(t.conditions.map(conditionText), ['speed > 0', 'grounded', 'jump', 'aim > 0', 'weapon == sword', 'move.length > 0.5']);
   assert.equal(conditionText({ input: 'grounded', value: false }), '!grounded');
   assert.equal(transitionText({ conditions: [{ input: 'jump' }], exitTime: 1 }), 'jump & @1');
+  assert.equal(transitionText({ conditions: [{ input: 'dash' }], window: [0.4, 0.7] }), 'dash & @0.4-0.7');
 });
 
 test('layers: add, rename, reorder, keep at least one', () => {

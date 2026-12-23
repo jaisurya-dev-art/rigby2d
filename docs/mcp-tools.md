@@ -976,7 +976,7 @@ Check animations for common motion problems. Warnings: frame_jump (a bone moves 
 
 ### `lint_state_machines`
 
-Check a project's state machines. 'problems' are what runtimes refuse (fix these first; a machine with problems is not linted). 'findings' are what they accept but is likely a mistake: states no transition reaches, transitions that can never fire (contradicting conditions, or an earlier transition that always fires first), conditions that overlap so only the order decides, once states with no way out, layers that change nothing, unused inputs. Each finding has a severity (warning or info), a code, a path and its target (state, transition index from 0, input or layer). *Read only.*
+Check a project's state machines. 'problems' are what runtimes refuse (fix these first; a machine with problems is not linted). 'findings' are what they accept but is likely a mistake: states no transition reaches, transitions that can never fire (contradicting conditions, an exit time outside the time window, or an earlier transition that always fires first), conditions that overlap so only the order decides, once states with no way out, layers that change nothing, unused inputs. Each finding has a severity (warning or info), a code, a path and its target (state, transition index from 0, input or layer). *Read only.*
 
 | Parameter | Type | Description |
 | --- | --- | --- |

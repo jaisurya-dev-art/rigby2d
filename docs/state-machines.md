@@ -51,13 +51,18 @@ type:
 | --- | --- | --- |
 | **Bool** | Something on or off | `grounded`, `crouching` |
 | **Number** | A value | `speed`, `health` |
-| **Trigger** | A moment: on for one update, then off by itself | `jump`, `attack`, `hurt` |
+| **Trigger** | A moment: a press, off again once it is used | `jump`, `attack`, `hurt` |
 | **Enum** | One of a list of names | `weapon`: `none`, `sword`, `bow` |
 | **Vector 2** | A direction or a position | `move`, `aim` |
 
 Select an input to edit its **Name**, its **Default** (the value it starts with), a **Range** for
 numbers, the **Values** of an enum, and a **Description** that tells the game's programmer what it
 is for. The description is exported with the skeleton.
+
+A trigger also has a **Buffer**: how long a press waits for a transition that can use it. A player who
+presses attack just before the last swing ends expects the next swing, so new triggers wait 0.15 s.
+The buffer is part of the machine and every runtime does the same, so the game needs no code for it.
+Set it to 0 for a trigger that must count at that moment or not at all, such as a hit taken.
 
 Name inputs for what they mean in the game (`speed`, `grounded`), not for an animation
 (`play_run`). A good machine reads like the game's rules: *when grounded is false, fall*.
@@ -96,7 +101,7 @@ A state also has:
 A transition moves the layer from one state to another when its **conditions** hold. Select an arrow
 to edit it.
 
-![A transition in the Inspector: a condition on the mood input, then where the transition goes, its exit time, duration and start](images/state-machine-transition.jpg "The transition from idle to react")
+![A transition in the Inspector: a condition on the mood input, then where the transition goes, its exit time, time window, duration and start](images/state-machine-transition.jpg "The transition from idle to react")
 
 **Conditions** compare an input with a value: a bool *is true* or *is false*, a number with `<`,
 `>`, `==` and the others, a vector 2 by its `x`, its `y` or its `length`, an enum `==` or `!=` a
@@ -106,7 +111,13 @@ transitions between the same states.
 - **Exit time** waits until the state has played this far before the transition can fire: 1 is the
   end of the animation, 0.5 the middle. With exit time and no conditions, the state plays to that
   point and moves on, as an attack returning to idle does.
-- A transition with no condition and no exit time fires at once. The Inspector warns about it.
+- **Time window** lets the transition fire only in one part of the state, from 0 (its start) to 1 (its
+  end). It makes **cancel windows**: an attack with a window of 0.4 to 0.7 on its *dash* transition can
+  be cancelled into a dash in the middle of the swing, not before and not after. With a buffer on the
+  trigger, a press just before the window waits for it to open. On a looping state the window opens in
+  every loop. The arrow in the graph shows it (*dash & 40% to 70%*).
+- A transition with no condition, no exit time and no later window fires at once. The Inspector warns
+  about it.
 - **Duration** is how long the blend takes, in **seconds** or as a fraction **of the state**. 0 cuts
   straight to the target.
 - **Start at** starts the target that many seconds in. **Match markers** starts it at the same point
@@ -192,7 +203,8 @@ triggers fired, the events and where the machine was edited.
   Setting an input does the same.
 - After an edit, looking back replays the session with the edited machine, so you see what the
   change does with exactly the same inputs.
-- **Log** lists the states entered, the transitions and the events.
+- **Log** lists the states entered, the transitions, the events, and the presses that did nothing, with
+  the reason (see [Play mode](play-mode.md#when-a-press-does-nothing)).
 - **Save session…** writes the session to a file, and **Load session…** opens one. A saved session
   replays exactly, in the editor and in the runtimes' tests (see
   [State machine format](state-machines-format.md#debugger-sessions)), so a bug a tester found can be
@@ -208,7 +220,8 @@ The problems button in the toolbar says whether the machine is ready:
 - **Problems** are what the runtimes refuse, such as a transition to a state that no longer exists
   or a blend without an input. A runtime will not play a machine with problems.
 - **Warnings** are what is allowed but almost certainly a mistake: a transition that can never fire
-  (its conditions contradict each other, or an earlier transition always takes its place), a state
+  (its conditions contradict each other, its exit time is outside its time window, or an earlier
+  transition always takes its place), a state
   that plays once and has no way out, or a layer that changes nothing.
 - **Notes** are worth a look: a state no transition reaches, two transitions that can both hold
   (and which one wins), an input nothing uses.

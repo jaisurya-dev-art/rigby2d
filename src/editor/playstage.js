@@ -13,9 +13,9 @@
 // edge sits in the world (0 is the ground). `hitboxes` shows the bounding boxes while playing,
 // `dummy` puts a dummy `dummyDistance` in front of the character (null: just clear of it, from
 // its size). The dummy stands only for a rig with a hitbox: there is nothing to hit it with
-// otherwise. `buffer` is how long a trigger press waits for the machine (playcontrols.InputBuffer).
+// otherwise. `misses` pops up why a press did nothing (machinewhy.js).
 
-export const STAGE_DEFAULTS = Object.freeze({ ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: null, buffer: 0.15 });
+export const STAGE_DEFAULTS = Object.freeze({ ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: null, misses: true });
 /** Names of background images in the image store start with this. */
 export const BACKGROUND_PREFIX = 'play-stage/';
 
@@ -44,7 +44,7 @@ export function stageFor(stored) {
     hitboxes: typeof o.hitboxes === 'boolean' ? o.hitboxes : STAGE_DEFAULTS.hitboxes,
     dummy: typeof o.dummy === 'boolean' ? o.dummy : STAGE_DEFAULTS.dummy,
     dummyDistance: Number.isFinite(o.dummyDistance) ? num(o.dummyDistance, 0, -1e6, 1e6) : null,
-    buffer: Number.isFinite(o.buffer) ? num(o.buffer, STAGE_DEFAULTS.buffer, 0, 2) : STAGE_DEFAULTS.buffer,
+    misses: typeof o.misses === 'boolean' ? o.misses : STAGE_DEFAULTS.misses,
     backgrounds: (Array.isArray(o.backgrounds) ? o.backgrounds : []).map(readBackground).filter(Boolean),
   };
 }

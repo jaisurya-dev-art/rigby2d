@@ -6,8 +6,9 @@
 // state that plays once with no way out, and layers that change nothing. Used by the editor's State
 // machine panel and the MCP server. No DOM.
 //
-// It reasons about conditions exactly (as the runtime compares them) but about exit times and
-// actions not at all, so it only says "never" when no input values could make it happen.
+// It reasons about conditions exactly (as the runtime compares them), about exit times only against
+// the transition's own window, and about actions not at all, so it only says "never" when no input
+// values could make it happen.
 
 import { ANY, validateStateMachines } from './machinedata.js';
 
@@ -21,6 +22,7 @@ export const LINT_TEXT = {
   shadowed: 'Transition {transition} can never fire: transition {by} is checked first and holds whenever it does.',
   overlap: 'Transitions {first} and {second} can both hold ({when}); transition {winner} wins because it is checked first.',
   immediate: 'Transition {transition} has no condition and no exit time, so it fires as soon as it can.',
+  outsideWindow: 'Transition {transition} can never fire: its exit time is outside its window.',
   noExit: "'{state}' plays once and then holds its last frame: no transition leaves it.",
   masked: "Layer '{layer}' is masked away everywhere, so it changes nothing.",
   silent: "Layer '{layer}' has weight 0 and no weight input, so it changes nothing.",
@@ -34,6 +36,7 @@ const SEVERITY = {
   shadowed: 'warning',
   overlap: 'info',
   immediate: 'warning',
+  outsideWindow: 'warning',
   noExit: 'warning',
   masked: 'warning',
   silent: 'warning',
@@ -124,9 +127,13 @@ function lintLayer(m, layer, inputs, add) {
   // Conditions as domains, and whether each transition can hold at all.
   const domains = transitions.map((t) => conditionDomains(t.conditions ?? [], inputs));
   const possible = domains.map((d) => d.ok);
+  const byName = new Map(states.map((s) => [s.name, s]));
   transitions.forEach((t, i) => {
-    if (!possible[i]) add(layer, 'contradiction', { transition: label(i), input: domains[i].input }, { kind: 'transition', index: i });
-    else if (!(t.conditions?.length) && t.exitTime === undefined && t.from !== ANY && !groups.has(t.from)) {
+    if (possible[i] && missesWindow(t, byName.get(t.from))) {
+      possible[i] = false;
+      add(layer, 'outsideWindow', { transition: label(i) }, { kind: 'transition', index: i });
+    } else if (!possible[i]) add(layer, 'contradiction', { transition: label(i), input: domains[i].input }, { kind: 'transition', index: i });
+    else if (!(t.conditions?.length) && t.exitTime === undefined && !(t.window?.[0] > 0) && t.from !== ANY && !groups.has(t.from)) {
       add(layer, 'immediate', { transition: label(i) }, { kind: 'transition', index: i });
     }
   });
@@ -151,7 +158,7 @@ function lintLayer(m, layer, inputs, add) {
       if (!possible[i]) continue;
       const sh = shadowedIn[i];
       sh.candidate++;
-      const by = before.find((e) => transitions[e].exitTime === undefined && implies(domains[e], domains[i]));
+      const by = before.find((e) => transitions[e].exitTime === undefined && windowCovers(transitions[e], t) && implies(domains[e], domains[i]));
       if (by !== undefined) {
         if (sh.by === null) sh.by = by;
       } else {
@@ -160,7 +167,7 @@ function lintLayer(m, layer, inputs, add) {
         // Overlap with an earlier candidate on a shared input, where neither contains the other.
         for (const e of before) {
           const key = `${e}|${i}`;
-          if (overlaps.has(key) || leafOf[e] === leafOf[i]) continue;
+          if (overlaps.has(key) || leafOf[e] === leafOf[i] || windowsApart(transitions[e], t)) continue;
           const both = intersect(domains[e], domains[i]);
           if (both && !implies(domains[i], domains[e])) overlaps.set(key, both);
         }
@@ -196,6 +203,29 @@ function lintLayer(m, layer, inputs, add) {
     if (!reached.has(s.name)) add(layer, 'unreachable', { state: s.name }, { kind: 'state', name: s.name });
     else if (s.loop === false && s.type !== 'empty' && !(firing.get(s.name) ?? []).length) add(layer, 'noExit', { state: s.name }, { kind: 'state', name: s.name });
   }
+}
+
+/**
+ * Whether a transition from state `source` waits for an exit time its window never holds. A state
+ * that loops meets an exit time of 1 or more for good, so any window opens after it.
+ */
+function missesWindow(t, source) {
+  if (!t.window || t.exitTime === undefined || !source) return false;
+  const [start, end] = t.window;
+  if (source.loop === false) return end < 1 && t.exitTime > end;
+  return t.exitTime < 1 && (t.exitTime < start || t.exitTime > end);
+}
+
+/** Whether transition `a` may fire at every moment `b` may, by their windows. */
+function windowCovers(a, b) {
+  if (!a.window) return true;
+  const w = b.window ?? [0, 1];
+  return a.window[0] <= w[0] && a.window[1] >= w[1];
+}
+
+/** Whether the windows of `a` and `b` have no moment in common. */
+function windowsApart(a, b) {
+  return !!a.window && !!b.window && (a.window[1] < b.window[0] || b.window[1] < a.window[0]);
 }
 
 /** Every input a machine reads or sets. */

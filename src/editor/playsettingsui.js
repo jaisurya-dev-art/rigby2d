@@ -149,9 +149,9 @@ function content(app, redraw) {
   out.push(
     fields(
       fieldRow(
-        t('Input buffer'),
-        Object.assign(dragValue(stage.buffer, (v) => setStage('buffer', Math.min(2, Math.max(0, v))), { speed: 0.01, decimals: 2, min: 0, max: 2, suffix: ' s' }), {
-          title: t('How long a pressed trigger waits when the machine cannot take it yet, as games buffer input. 0 turns it off.'),
+        '',
+        checkbox(t('Missed presses'), stage.misses, (v) => setStage('misses', v), {
+          title: t('Pops up why a pressed trigger did nothing: what it waited for, or that nothing uses it there'),
         }),
       ),
     ),

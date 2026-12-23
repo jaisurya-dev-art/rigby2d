@@ -6,6 +6,8 @@
 // idle after, up to EXTRAS of them. The result is ordinary machine data, editable in the State machine panel. No DOM:
 // unit-tested in Node.
 
+import { TRIGGER_BUFFER } from './machineedit.js';
+
 const words = (name) =>
   String(name)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -93,21 +95,21 @@ export function starterMachine(names, name = 'player') {
     }
   }
   if (r.jump) {
-    inputs.push({ name: 'jump', type: 'trigger' }, { name: 'grounded', type: 'bool', default: true });
+    inputs.push({ name: 'jump', type: 'trigger', buffer: TRIGGER_BUFFER }, { name: 'grounded', type: 'bool', default: true });
     state('jump', r.jump, { loop: false, actions: [{ on: 'enter', type: 'setInput', input: 'grounded', value: false }] });
     for (const from of ground) go(from, 'jump', [{ input: 'jump' }], { duration: 0.08 });
     if (r.fall) {
       state('fall', r.fall);
       go('jump', 'fall', [], { exitTime: 1 });
-      go('fall', 'idle', [{ input: 'grounded', value: true }], { duration: 0.1 });
+      go('fall', 'idle', [{ input: 'grounded', value: true }], { duration: 0.1, interrupt: 'target' });
     }
-    go('jump', 'idle', [{ input: 'grounded', value: true }], { duration: 0.1 });
+    go('jump', 'idle', [{ input: 'grounded', value: true }], { duration: 0.1, interrupt: 'target' });
   }
   if (r.attack) {
-    inputs.push({ name: 'attack', type: 'trigger' });
+    inputs.push({ name: 'attack', type: 'trigger', buffer: TRIGGER_BUFFER });
     state('attack', r.attack, { loop: false });
     for (const from of ground) go(from, 'attack', [{ input: 'attack' }], { duration: 0.05 });
-    go('attack', 'idle', [], { exitTime: 1 });
+    go('attack', 'idle', [], { exitTime: 1, interrupt: 'target' });
   }
   if (r.hurt) {
     inputs.push({ name: 'hurt', type: 'trigger' });

@@ -48,6 +48,8 @@ pub struct InputData {
     pub max: f64,
     pub values: Vec<String>,
     pub default: Vec<f64>,
+    /// Seconds a fired trigger waits for a transition (0: only the next update).
+    pub buffer: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +157,8 @@ pub struct TransitionData {
     pub to: usize,
     pub conditions: Vec<Condition>,
     pub exit_time: Option<f64>,
+    /// The part of the source, in normalized time, in which it may fire.
+    pub window: Option<(f64, f64)>,
     pub duration: f64,
     pub normalized_duration: bool,
     pub offset: f64,
@@ -239,7 +243,7 @@ fn compile(m: &Json, sk: &SkeletonData) -> Result<MachineData, LoadError> {
             Some("vector2") => InputKind::Vector2,
             other => return fail(format!("input '{name}' has an unknown type {other:?}")),
         };
-        let mut input = InputData { name, kind, slot: slots, min: f64::NEG_INFINITY, max: f64::INFINITY, values: Vec::new(), default: vec![0.0] };
+        let mut input = InputData { name, kind, slot: slots, min: f64::NEG_INFINITY, max: f64::INFINITY, values: Vec::new(), default: vec![0.0], buffer: 0.0 };
         match kind {
             InputKind::Number => {
                 input.min = def.get("min").as_f64().unwrap_or(f64::NEG_INFINITY);
@@ -258,7 +262,7 @@ fn compile(m: &Json, sk: &SkeletonData) -> Result<MachineData, LoadError> {
                 let d = def.get("default").as_array();
                 input.default = if d.len() == 2 { vec![d[0].as_f64().unwrap_or(0.0), d[1].as_f64().unwrap_or(0.0)] } else { vec![0.0, 0.0] };
             }
-            InputKind::Trigger => {}
+            InputKind::Trigger => input.buffer = def.get("buffer").as_f64().unwrap_or(0.0),
         }
         slots += if kind == InputKind::Vector2 { 2 } else { 1 };
         inputs.push(input);
@@ -462,6 +466,10 @@ fn compile(m: &Json, sk: &SkeletonData) -> Result<MachineData, LoadError> {
                 to: leaf(t.get("to").as_str().unwrap_or(""))?,
                 conditions,
                 exit_time: t.get("exitTime").as_f64(),
+                window: match t.get("window").as_array() {
+                    [a, b] => Some((a.as_f64().unwrap_or(0.0), b.as_f64().unwrap_or(1.0))),
+                    _ => None,
+                },
                 duration: t.get("duration").as_f64().unwrap_or(0.0),
                 normalized_duration: t.get("durationUnit").as_str() == Some("normalized"),
                 offset: t.get("offset").as_f64().unwrap_or(0.0),
@@ -660,6 +668,10 @@ pub struct StateMachine {
     pub data: Rc<MachineData>,
     values: Vec<f64>,
     trigger_stamp: Vec<f64>,
+    /// Per slot: the seconds a fired trigger still waits for a transition (its buffer).
+    trigger_left: Vec<f64>,
+    /// Per slot: whether a transition used the trigger (kept until it is fired again).
+    trigger_used: Vec<bool>,
     updates: f64,
     /// Seconds since the last `apply`, simulated by physics constraints then.
     pub physics_delta: f64,
@@ -693,6 +705,8 @@ impl StateMachine {
         let mut m = StateMachine {
             values: vec![0.0; data.slots],
             trigger_stamp: vec![-1.0; data.slots],
+            trigger_left: vec![0.0; data.slots],
+            trigger_used: vec![false; data.slots],
             updates: 0.0,
             physics_delta: 0.0,
             mix: PoseMix::default(),
@@ -717,6 +731,8 @@ impl StateMachine {
             }
         }
         self.trigger_stamp.fill(-1.0);
+        self.trigger_left.fill(0.0);
+        self.trigger_used.fill(false);
         self.layers = data.layers.iter().map(|_| Layer { current: None, transition: None, result: None, prev_result: None, result_dt: 0.0, travel: None }).collect();
         self.started = false;
     }
@@ -765,16 +781,25 @@ impl StateMachine {
         })
     }
 
-    /// Fires a trigger: it stays set until the end of the next update. False if not a trigger.
+    /// Fires a trigger: it stays set until the end of the next update or, with a buffer, until a
+    /// transition uses it or the buffer's seconds have passed. False if not a trigger.
     pub fn fire(&mut self, name: &str) -> bool {
         let Some(i) = self.input_index(name) else { return false };
         let input = &self.data.inputs[i];
         if input.kind != InputKind::Trigger {
             return false;
         }
-        self.values[input.slot] = 1.0;
-        self.trigger_stamp[input.slot] = self.updates;
+        self.set_trigger(i, self.updates);
         true
+    }
+
+    /// Sets a trigger, for update `stamp` and as long after it as its buffer lasts.
+    fn set_trigger(&mut self, input: usize, stamp: f64) {
+        let (slot, buffer) = (self.data.inputs[input].slot, self.data.inputs[input].buffer);
+        self.values[slot] = 1.0;
+        self.trigger_stamp[slot] = stamp;
+        self.trigger_left[slot] = buffer;
+        self.trigger_used[slot] = false;
     }
 
     /// Index of a layer by name.
@@ -866,16 +891,24 @@ impl StateMachine {
                 }
             } else if let Some(next) = self.choose(li) {
                 let tr = data.layers[li].transitions[next].clone();
+                // The triggers it waited for are spent (before its actions, which may fire them again).
+                for c in &tr.conditions {
+                    self.trigger_used[c.slot] = true;
+                }
                 self.take(sk, li, tr);
             }
         }
-        // Triggers set before this update reset now.
+        // Triggers set before this update reset now, unless their buffer keeps them waiting.
         for input in &data.inputs {
             if input.kind != InputKind::Trigger {
                 continue;
             }
             let stamp = self.trigger_stamp[input.slot];
             if stamp >= 0.0 && stamp <= self.updates {
+                self.trigger_left[input.slot] -= dt;
+                if self.trigger_left[input.slot] > 0.0 && !self.trigger_used[input.slot] {
+                    continue;
+                }
                 self.values[input.slot] = 0.0;
                 self.trigger_stamp[input.slot] = -1.0;
             }
@@ -964,7 +997,7 @@ impl StateMachine {
         if !tr.conditions.iter().all(|c| condition_holds(c, &self.values)) {
             return false;
         }
-        exit_time_met(tr, track, d)
+        exit_time_met(tr, track, d) && window_open(tr, track, d)
     }
 
     /// Walks a layer to `state` (a state or group name) along the fewest transitions, ignoring
@@ -1086,10 +1119,8 @@ impl StateMachine {
                     }
                 }
                 Action::Fire { input } => {
-                    let slot = self.data.inputs[*input].slot;
-                    self.values[slot] = 1.0;
-                    // Fired during this update: set until the end of the next one.
-                    self.trigger_stamp[slot] = self.updates + 1.0;
+                    // Fired during this update: set until the end of the next one (and its buffer starts then).
+                    self.set_trigger(*input, self.updates + 1.0);
                 }
             }
         }
@@ -1435,6 +1466,7 @@ fn forced() -> TransitionData {
         to: 0,
         conditions: Vec::new(),
         exit_time: None,
+        window: None,
         duration: 0.0,
         normalized_duration: false,
         offset: 0.0,
@@ -1459,6 +1491,23 @@ fn exit_time_met(tr: &TransitionData, track: &Track, d: &LayerData) -> bool {
         return (track.n0 - e).floor() < (track.n1 - e).floor();
     }
     track.n1 >= e
+}
+
+/// Whether some of what `track` played in the last update is inside the transition's window.
+fn window_open(tr: &TransitionData, track: &Track, d: &LayerData) -> bool {
+    let Some((start, mut end)) = tr.window else { return true };
+    let mut lo = track.n0.min(track.n1);
+    let mut hi = track.n0.max(track.n1);
+    if d.states[track.state].looping {
+        end += (hi - start).floor();
+    } else {
+        lo = lo.clamp(0.0, 1.0);
+        hi = hi.clamp(0.0, 1.0);
+        if hi < start {
+            return false;
+        }
+    }
+    end > lo || end >= hi
 }
 
 fn sample_time(d: f64, time: f64, looping: bool) -> f64 {

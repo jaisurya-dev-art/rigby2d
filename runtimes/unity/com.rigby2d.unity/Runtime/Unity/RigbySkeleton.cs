@@ -319,7 +319,7 @@ namespace Rigby2D.Unity
         /// <summary>Sets a 2D vector input.</summary>
         public bool SetInput(string input, Vector2 value) => Machine != null && Machine.Set(input, MachineValue.Vector(value.x, value.y));
 
-        /// <summary>Fires a trigger: it stays set until the end of the next update.</summary>
+        /// <summary>Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it.</summary>
         public bool Fire(string trigger) => Machine != null && Machine.Fire(trigger);
 
         /// <summary>Walks the shortest path of transitions on layer to state, taking each as soon as its conditions allow.</summary>

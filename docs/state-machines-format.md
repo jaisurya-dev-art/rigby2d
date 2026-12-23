@@ -52,10 +52,14 @@ right; please open an issue so this page can be fixed.
 | `default` | by type | `false`, `0`, none, first value, `[0, 0]` | Value when the machine starts or resets. |
 | `min`, `max` | number | none | `number` only: values set by the game are clamped to this range. |
 | `values` | string[] | required for `enum` | The allowed names, in order. |
+| `buffer` | number ≥ 0 | `0` | `trigger` only: seconds a fired trigger waits for a transition to use it. |
 | `description` | string | none | Shown in the editor and in generated code. |
 
 - A **trigger** is set by `fire(name)` and stays set until the end of the next `update`. Every layer
   sees it during that update; then it resets, whether or not a transition used it.
+- A trigger with a **`buffer`** stays set for longer: until the end of the update in which a transition
+  uses it, or until `buffer` seconds of updates have passed (see [Input buffer](#input-buffer)). A
+  press that comes a moment early is not lost.
 - Setting an `enum` to a name that is not in `values` is an error in the editor and is ignored by
   runtimes (they log a warning in debug builds).
 
@@ -154,6 +158,7 @@ Groups are a way to organise and scope transitions; the layer always has exactly
 | `to` | state or group name | required | |
 | `conditions` | Condition[] | `[]` | All must hold. Several transitions with the same `from` and `to` act as OR. |
 | `exitTime` | number ≥ 0 | none | Normalised time of the source state the transition waits for (see below). |
+| `window` | `[start, end]` | none | The part of the source state, in normalised time (0 ≤ start < end ≤ 1), in which the transition may fire (see [Window](#window)). |
 | `duration` | number ≥ 0 | `0` | Length of the blend. `0` switches at once. |
 | `durationUnit` | `"seconds"`, `"normalized"` | `"seconds"` | `normalized` is a fraction of the source state's length. |
 | `offset` | number | `0` | Normalised time the target starts at. |
@@ -194,6 +199,23 @@ When `n` moves from `n0` to `n1` in an update, a transition's `exitTime` `e` is 
 
 On the update a state is entered, `n0 = n1 = offset`, so an exit time equal to the offset is met at once.
 
+### Window
+
+A `window` `[s, e]` lets a transition fire only in that part of the source state: an attack that can be
+cancelled into a dash between 40% and 70% has `"window": [0.4, 0.7]`. It does not fire anything by
+itself: the conditions (and the exit time, if there is one) must hold too. For a transition from `any`
+or from a group it is measured on the current state.
+
+With `lo` and `hi` the smaller and the larger of `n0` and `n1`, the window is open:
+
+- if the state loops: when `e + floor(hi − s) > lo`, or `e + floor(hi − s) ≥ hi`, so it opens in
+  every loop;
+- otherwise, with `lo` and `hi` clamped to 0..1: when `hi ≥ s`, and `e > lo` or `e ≥ hi`. The state
+  holds its end, so a window whose end is 1 stays open after the animation is over.
+
+That is, some of what the state played in this update lies inside the window, so a long frame cannot
+jump over a short one.
+
 ## Actions
 
 ```json
@@ -210,7 +232,7 @@ On the update a state is entered, `n0 = n1 = offset`, so an exit time equal to t
 
 An input set by an action is seen by the layers after this one in the same update and by every layer
 in the next. A trigger fired by an action stays set until the end of the next update, so the layers
-before this one see it then.
+before this one see it then. Its `buffer`, if it has one, starts to run in that next update.
 
 ## Runtime behaviour
 
@@ -238,15 +260,29 @@ This section is what every runtime implements identically. `t` is seconds.
       is blending, the candidates are the `any` transitions, then the ones its `interrupt` allows:
       `source` means the source state's transitions (with `orderedInterruption`, only those listed
       before the blending one), `target` the current state's; the blending transition itself is never
-      a candidate. The first candidate whose conditions and exit time hold fires (exit time measured
-      on the source for source transitions, else on the current state):
+      a candidate. The first candidate whose conditions, exit time and window hold fires (exit time and
+      window measured on the source for source transitions, else on the current state). Every trigger
+      among its conditions is now used:
       1. if a transition was blending, it is interrupted: `transitionEnd`, `stateExit` of its source
          and the source's exit actions. The pose it had reached is frozen and is the new source;
       2. `transitionStart`, then the transition's actions;
       3. the target becomes current at time `offset`: `stateEnter`, then its enter actions;
       4. with a duration of 0 (a cut), it ends at once: `transitionEnd`, `stateExit` of the source,
          then the source's exit actions.
-2. Every trigger set before this update resets.
+2. Every trigger set before this update resets, except one whose buffer keeps it waiting.
+
+#### Input buffer
+
+Firing a trigger sets its remaining time to `buffer` and marks it unused; firing it again starts the
+wait over. In step 2, `dt` is taken off the remaining time of every trigger set before this update. The
+trigger stays set when the time left is above 0 and no transition used it, and resets otherwise. So:
+
+- a `buffer` of 0 is the same as none;
+- the layers after the one that used the trigger still see it in the same update, and nobody sees it
+  in the next;
+- a trigger is used by a transition that has it as a condition. `travel` and `setState` use none;
+- the time is the machine's own, `dt` as given to `update`. It also runs while a layer blends, so where
+  a press should come through during a blend, let the blend be interrupted (`interrupt`).
 
 A transition from `any` or from a group does not fire to the state that is already current unless
 it has `self: true`. A transition written from a state to that same state always may: it restarts
@@ -369,7 +405,7 @@ uses its first marker of that name and the marker after it, the same way.
 `travel(layer, state)` finds the shortest path of transitions from the current state to `state` (a
 state, or a group meaning its entry): fewest transitions, searched breadth-first with each state's
 candidates in the order of [Update](#update) step 4, so ties go to the candidate checked first.
-Conditions are ignored. In step 4 of each update the layer then takes the next step once no
+Conditions and windows are ignored. In step 4 of each update the layer then takes the next step once no
 transition is blending and the step's exit time (if any) is met. Normal transitions are not checked
 while travelling. `setState` or another `travel` cancels it. It returns false, and does nothing, when
 there is no path; travelling to the current state succeeds with no steps.
@@ -412,7 +448,7 @@ know. Bytes after the data that do not start with `RGBY` are an error, as before
     "inputs": [
       { "name": "speed", "type": "number", "default": 0, "min": 0, "max": 1 },
       { "name": "grounded", "type": "bool", "default": true },
-      { "name": "jump", "type": "trigger" },
+      { "name": "jump", "type": "trigger", "buffer": 0.15 },
       { "name": "aim", "type": "number", "default": 0, "min": 0, "max": 1 }
     ],
     "layers": [

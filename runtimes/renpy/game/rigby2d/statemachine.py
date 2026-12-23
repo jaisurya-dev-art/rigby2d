@@ -630,7 +630,7 @@ def _fail(what):
 
 
 class InputData(object):
-    __slots__ = ("name", "kind", "slot", "min", "max", "values", "default")
+    __slots__ = ("name", "kind", "slot", "min", "max", "values", "default", "buffer")
 
 
 class PointData(object):
@@ -655,7 +655,7 @@ class GroupData(object):
 class TransitionData(object):
     """``frm`` is ``("any",)``, ``("group", index)`` or ``("state", index)``."""
 
-    __slots__ = ("index", "frm", "to", "conditions", "exit_time", "duration", "normalized_duration", "offset", "curve", "smooth", "inertialize",
+    __slots__ = ("index", "frm", "to", "conditions", "exit_time", "window", "duration", "normalized_duration", "offset", "curve", "smooth", "inertialize",
                  "sync_markers", "interrupt", "ordered", "self", "actions")
 
     def __init__(self):
@@ -664,6 +664,7 @@ class TransitionData(object):
         self.to = 0
         self.conditions = []
         self.exit_time = None
+        self.window = None
         self.duration = 0.0
         self.normalized_duration = False
         self.offset = 0.0
@@ -798,6 +799,8 @@ class _Compiler(object):
             inp.max = _INF
             inp.values = []
             inp.default = [0.0]
+            # Seconds a fired trigger waits for a transition (0: only the next update).
+            inp.buffer = _num(d.get("buffer"), 0.0) if kind == TRIGGER else 0.0
             if kind == NUMBER:
                 inp.min = _num(d.get("min"), -_INF)
                 inp.max = _num(d.get("max"), _INF)
@@ -976,6 +979,9 @@ class _Compiler(object):
             tr.to = leaf(_str(t.get("to")) or "")
             et = t.get("exitTime")
             tr.exit_time = float(et) if isinstance(et, (int, float)) and not isinstance(et, bool) else None
+            window = t.get("window")
+            if isinstance(window, list) and len(window) == 2:
+                tr.window = (_num(window[0], 0.0), _num(window[1], 1.0))
             tr.duration = _num(t.get("duration"), 0.0)
             tr.normalized_duration = t.get("durationUnit") == "normalized"
             tr.offset = _num(t.get("offset"), 0.0)
@@ -1108,6 +1114,23 @@ def _exit_time_met(tr, track, d):
     return track.n1 >= e
 
 
+def _window_open(tr, track, d):
+    """Whether some of what ``track`` played in the last update is inside the transition's window."""
+    if tr.window is None:
+        return True
+    start, end = tr.window
+    lo = min(track.n0, track.n1)
+    hi = max(track.n0, track.n1)
+    if d.states[track.state].looping:
+        end += math.floor(hi - start)
+    else:
+        lo = clamp(lo, 0.0, 1.0)
+        hi = clamp(hi, 0.0, 1.0)
+        if hi < start:
+            return False
+    return end > lo or end >= hi
+
+
 def _sample_time(d, time, looping):
     if looping and d > 0:
         return math.fmod(math.fmod(time, d) + d, d)
@@ -1184,6 +1207,9 @@ class StateMachine(object):
             for k, v in enumerate(inp.default):
                 self.values[inp.slot + k] = v
         self.trigger_stamp = [-1.0] * self.data.slots
+        # Per slot: the seconds a fired trigger still waits (its buffer), and whether a transition used it.
+        self.trigger_left = [0.0] * self.data.slots
+        self.trigger_used = [False] * self.data.slots
         self.layers = [_Layer() for _ in self.data.layers]
         self.started = False
 
@@ -1240,16 +1266,23 @@ class StateMachine(object):
         return v
 
     def fire(self, name):
-        """Fires a trigger: it stays set until the end of the next update. False if not a trigger."""
+        """Fires a trigger: it stays set until the end of the next update or, with a buffer, until a
+        transition uses it or the buffer's seconds have passed. False if not a trigger."""
         i = self._input_index(name)
         if i is None:
             return False
         inp = self.data.inputs[i]
         if inp.kind != TRIGGER:
             return False
-        self.values[inp.slot] = 1.0
-        self.trigger_stamp[inp.slot] = self.updates
+        self._set_trigger(inp, self.updates)
         return True
+
+    def _set_trigger(self, inp, stamp):
+        """Sets a trigger, for update ``stamp`` and as long after it as its buffer lasts."""
+        self.values[inp.slot] = 1.0
+        self.trigger_stamp[inp.slot] = stamp
+        self.trigger_left[inp.slot] = inp.buffer
+        self.trigger_used[inp.slot] = False
 
     def layer_index(self, name):
         """Index of a layer by name, or None."""
@@ -1323,13 +1356,20 @@ class StateMachine(object):
             else:
                 nxt = self._choose(li)
                 if nxt is not None:
-                    self._take(li, data.layers[li].transitions[nxt])
-        # Triggers set before this update reset now.
+                    tr = data.layers[li].transitions[nxt]
+                    # The triggers it waited for are spent (before its actions, which may fire them again).
+                    for c in tr.conditions:
+                        self.trigger_used[c[1]] = True
+                    self._take(li, tr)
+        # Triggers set before this update reset now, unless their buffer keeps them waiting.
         for inp in data.inputs:
             if inp.kind != TRIGGER:
                 continue
             stamp = self.trigger_stamp[inp.slot]
             if 0 <= stamp <= self.updates:
+                self.trigger_left[inp.slot] -= dt
+                if self.trigger_left[inp.slot] > 0 and not self.trigger_used[inp.slot]:
+                    continue
                 self.values[inp.slot] = 0.0
                 self.trigger_stamp[inp.slot] = -1.0
         self.updates += 1.0
@@ -1423,7 +1463,7 @@ class StateMachine(object):
         for c in tr.conditions:
             if not self._condition_holds(c):
                 return False
-        return _exit_time_met(tr, track, d)
+        return _exit_time_met(tr, track, d) and _window_open(tr, track, d)
 
     def travel(self, layer, state):
         """Walks a layer to ``state`` (a state or group name) along the fewest transitions, ignoring
@@ -1526,10 +1566,8 @@ class StateMachine(object):
                 for k, v in enumerate(a[2]):
                     self.values[slot + k] = v
             else:
-                slot = self.data.inputs[a[1]].slot
-                self.values[slot] = 1.0
-                # Fired during this update: set until the end of the next one.
-                self.trigger_stamp[slot] = self.updates + 1.0
+                # Fired during this update: set until the end of the next one (and its buffer starts then).
+                self._set_trigger(self.data.inputs[a[1]], self.updates + 1.0)
 
     def apply(self, pose):
         """Resets ``pose`` to the setup pose, applies every layer in order and updates world

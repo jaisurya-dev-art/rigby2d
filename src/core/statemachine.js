@@ -66,7 +66,7 @@ function compile(m, sk) {
   let slots = 0;
   for (const def of m.inputs ?? []) {
     const type = INPUT[def.type];
-    const input = { name: def.name, type, slot: slots, min: -Infinity, max: Infinity, values: null, default: [0] };
+    const input = { name: def.name, type, slot: slots, min: -Infinity, max: Infinity, values: null, default: [0], buffer: def.buffer ?? 0 };
     if (type === INPUT.number) {
       input.min = def.min ?? -Infinity;
       input.max = def.max ?? Infinity;
@@ -208,6 +208,7 @@ function compileTransition(t, { inputs, inputIndex, leaf, actions }) {
     to: leaf(t.to),
     conditions: (t.conditions ?? []).map((c) => compileCondition(c, inputs[inputIndex.get(c.input)])),
     exitTime: t.exitTime ?? -1,
+    window: t.window ? t.window.slice() : null,
     duration: t.duration ?? 0,
     normalizedDuration: t.durationUnit === 'normalized',
     offset: t.offset ?? 0,
@@ -338,6 +339,10 @@ export class StateMachine {
     this.values = new Float64Array(this.data.slots);
     /** Per input slot: the update a trigger was fired for (-1 = not set); it resets after that update. */
     this.triggerStamp = new Float64Array(this.data.slots);
+    /** Per input slot: the seconds a fired trigger still waits for a transition (its buffer). */
+    this.triggerLeft = new Float64Array(this.data.slots);
+    /** Per input slot: 1 once a transition used the trigger (kept until it is fired again). */
+    this.triggerUsed = new Uint8Array(this.data.slots);
     /** Updates done so far. */
     this.updates = 0;
     /** Seconds since the last `apply`, simulated by physics constraints then. */
@@ -356,6 +361,8 @@ export class StateMachine {
       for (let k = 0; k < input.default.length; k++) this.values[input.slot + k] = input.default[k];
     }
     this.triggerStamp.fill(-1);
+    this.triggerLeft.fill(0);
+    this.triggerUsed.fill(0);
     // `result` is the layer's pose before its weight and mask, kept from the last `apply` (an
     // interrupted transition blends from it).
     // `travel` is the path of transition indices still to take (see `travel`).
@@ -434,13 +441,23 @@ export class StateMachine {
     }
   }
 
-  /** Fires a trigger: it stays set until the end of the next update. False if not a trigger. */
+  /**
+   * Fires a trigger: it stays set until the end of the next update or, with a buffer, until a
+   * transition uses it or the buffer's seconds have passed. False if not a trigger.
+   */
   fire(name) {
     const input = this.input(name);
     if (!input || input.type !== INPUT.trigger) return false;
-    this.values[input.slot] = 1;
-    this.triggerStamp[input.slot] = this.updates;
+    this.setTrigger(input, this.updates);
     return true;
+  }
+
+  /** Sets a trigger, for update `stamp` and as long after it as its buffer lasts. */
+  setTrigger(input, stamp) {
+    this.values[input.slot] = 1;
+    this.triggerStamp[input.slot] = stamp;
+    this.triggerLeft[input.slot] = input.buffer;
+    this.triggerUsed[input.slot] = 0;
   }
 
   /** Name of a layer's current state (the target while a transition blends). */
@@ -511,14 +528,20 @@ export class StateMachine {
         }
       } else {
         const next = this.choose(l);
-        if (next) this.take(l, next);
+        if (next) {
+          // The triggers it waited for are spent (before its actions, which may fire them again).
+          for (const c of next.conditions) if (c.kind === COND.trigger) this.triggerUsed[c.slot] = 1;
+          this.take(l, next);
+        }
       }
     }
-    // Triggers set before this update reset now.
+    // Triggers set before this update reset now, unless their buffer keeps them waiting.
     for (const input of this.data.inputs) {
       if (input.type !== INPUT.trigger) continue;
       const stamp = this.triggerStamp[input.slot];
       if (stamp >= 0 && stamp <= this.updates) {
+        const left = (this.triggerLeft[input.slot] -= dt);
+        if (left > 0 && !this.triggerUsed[input.slot]) continue;
         this.values[input.slot] = 0;
         this.triggerStamp[input.slot] = -1;
       }
@@ -583,16 +606,16 @@ export class StateMachine {
     }
   }
 
-  /** Whether transition `tr` may fire: its conditions and exit time (measured on `track`) hold. */
+  /** Whether transition `tr` may fire: its conditions, exit time and window (measured on `track`) hold. */
   canTake(tr, currentState, track) {
     if (tr.from < 0 && !tr.self && tr.to === currentState.index) return false;
     for (const c of tr.conditions) if (!conditionHolds(c, this.values)) return false;
-    return exitTimeMet(tr, track);
+    return exitTimeMet(tr, track) && windowOpen(tr, track);
   }
 
   /**
    * Walks layer `layer` to `state` (a state or group name) along the fewest transitions, ignoring
-   * their conditions; each step waits for its exit time and for the step before to finish
+   * their conditions and windows; each step waits for its exit time and for the step before to finish
    * blending. Other transitions are not checked meanwhile. Returns false, changing nothing, when
    * there is no path. `setState` or another `travel` cancels it.
    */
@@ -701,9 +724,9 @@ export class StateMachine {
         continue;
       }
       const input = this.data.inputs[a.input];
-      for (let k = 0; k < a.value.length; k++) this.values[input.slot + k] = a.value[k];
-      // Fired during this update: set until the end of the next one.
-      if (a.type === ACTION.fire) this.triggerStamp[input.slot] = this.updates + 1;
+      // Fired during this update: set until the end of the next one (and its buffer starts then).
+      if (a.type === ACTION.fire) this.setTrigger(input, this.updates + 1);
+      else for (let k = 0; k < a.value.length; k++) this.values[input.slot + k] = a.value[k];
     }
   }
 
@@ -973,6 +996,7 @@ const FORCED = Object.freeze({
   to: 0,
   conditions: [],
   exitTime: -1,
+  window: null,
   duration: 0,
   normalizedDuration: false,
   offset: 0,
@@ -987,11 +1011,31 @@ const FORCED = Object.freeze({
 });
 
 /** Whether a transition's exit time (if it has one) is met by `track` in the last update. */
-function exitTimeMet(tr, track) {
+export function exitTimeMet(tr, track) {
   if (tr.exitTime < 0) return true;
   const e = tr.exitTime;
   if (track.state.loop && e < 1) return Math.floor(track.n0 - e) < Math.floor(track.n1 - e);
   return track.n1 >= e;
+}
+
+/**
+ * Whether a transition's window (if it has one) is open: some of what `track` played in the last
+ * update is inside it, so a long frame cannot jump over a short window. In a looping state it opens
+ * in every loop; a state that plays once holds its end, so a window up to 1 stays open there.
+ */
+export function windowOpen(tr, track) {
+  if (!tr.window) return true;
+  let lo = Math.min(track.n0, track.n1);
+  let hi = Math.max(track.n0, track.n1);
+  let end = tr.window[1];
+  if (track.state.loop) {
+    end += Math.floor(hi - tr.window[0]);
+  } else {
+    lo = clamp(lo, 0, 1);
+    hi = clamp(hi, 0, 1);
+    if (hi < tr.window[0]) return false;
+  }
+  return end > lo || end >= hi;
 }
 
 /** Where in `anim` a clock at `time` seconds is: wrapped when looping, else held at the ends. */

@@ -422,7 +422,7 @@ the demo game in `runtimes/renpy/demo`.
 
 A [state machine](state-machines-format.md) made in the editor travels with the skeleton (in the
 `.json`, and in a block of the `.skel`), and every runtime plays it the same way, frame by frame:
-states, 1D and 2D blends, transitions with conditions and exit times, sync markers,
+states, 1D and 2D blends, transitions with conditions, exit times and cancel windows, buffered triggers, sync markers,
 inertialization, layers with masks and additive layers, travel and actions. Your game only sets
 inputs; the machine picks the animations.
 
@@ -440,7 +440,8 @@ inputs; the machine picks the animations.
 | Python, C++, C# | `StateMachine(sk, "hero")` | `set`, `fire`, `travel`, `set_state` | `drain_events()` |
 
 Inputs take a bool, a number (clamped to its range), an enum value's name or a 2D vector; setting
-an input that does not exist, or a value of the wrong kind, returns false and changes nothing.
+an input that does not exist, or a value of the wrong kind, returns false and changes nothing. A fired
+trigger waits for the buffer set in the editor, so there is no need to fire it again every frame.
 Playing an animation (`play`, `set_animation`) hands the skeleton back to the animation tracks.
 
 ```js

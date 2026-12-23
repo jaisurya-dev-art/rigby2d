@@ -123,6 +123,7 @@ const LINT_TEXT = {
   shadowed: tn('Transition {transition} can never fire: transition {by} is checked first and holds whenever it does.'),
   overlap: tn('Transitions {first} and {second} can both hold ({when}), and transition {winner} wins because it is checked first.'),
   immediate: tn('Transition {transition} has no condition and no exit time, so it fires as soon as it can.'),
+  outsideWindow: tn('Transition {transition} can never fire: its exit time is outside its window.'),
   noExit: tn("'{state}' plays once and then holds its last frame: no transition leaves it."),
   masked: tn("Layer '{layer}' is masked away everywhere, so it changes nothing."),
   silent: tn("Layer '{layer}' has weight 0 and no weight input, so it changes nothing."),
@@ -773,6 +774,16 @@ function inputProps(app, m, input) {
     ),
   ];
   if (input.type !== 'trigger') rows.push(fieldRow(t('Default'), valueControl(app, m, input, { live: false })));
+  if (input.type === 'trigger') {
+    rows.push(
+      fieldRow(
+        t('Buffer'),
+        Object.assign(dragValue(input.buffer ?? 0, (v) => edit(app, () => (v > 0 ? (input.buffer = v) : delete input.buffer)), { speed: 0.01, decimals: 2, min: 0, suffix: ' s' }), {
+          title: t('How long a press waits for a transition that can use it, in every runtime. 0: it counts for one update only.'),
+        }),
+      ),
+    );
+  }
   if (input.type === 'number') {
     rows.push(
       fieldRow(
@@ -1082,6 +1093,18 @@ function transitionProps(app, m, layer, tr) {
       ),
     ),
     fieldRow(
+      t('Time window'),
+      h(
+        'span',
+        { class: 'sm-pair' },
+        checkbox('', !!tr.window, (on) => edit(app, () => (on ? (tr.window = [0.4, 0.7]) : delete tr.window)), {
+          title: t('Only while the state is between these points (0 = its start, 1 = its end), such as an attack that can be cancelled into a dash'),
+        }),
+        tr.window ? optionalNumber(tr.window[0], (v) => edit(app, () => (tr.window = [Math.min(Math.max(0, v), tr.window[1] - 0.01), tr.window[1]])), { min: 0, max: 1 }) : null,
+        tr.window ? optionalNumber(tr.window[1], (v) => edit(app, () => (tr.window = [tr.window[0], Math.max(Math.min(1, v), tr.window[0] + 0.01)])), { min: 0, max: 1 }) : null,
+      ),
+    ),
+    fieldRow(
       t('Duration'),
       h(
         'span',
@@ -1139,7 +1162,7 @@ function transitionProps(app, m, layer, tr) {
       ),
     ),
   );
-  const warn = !tr.conditions?.length && tr.exitTime === undefined ? hint(t('No condition and no exit time: it fires at once.'), { tone: 'warning' }) : null;
+  const warn = !tr.conditions?.length && tr.exitTime === undefined && !(tr.window?.[0] > 0) ? hint(t('No condition and no exit time: it fires at once.'), { tone: 'warning' }) : null;
   return [
     // Which transition, and its delete; the conditions come first (what is edited most).
     h(

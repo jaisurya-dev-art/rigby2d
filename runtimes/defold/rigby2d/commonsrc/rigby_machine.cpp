@@ -806,6 +806,7 @@ struct Compiler {
             input.min = -INF;
             input.max = INF;
             input.def.assign(1, 0.0);
+            input.buffer = 0.0;
             switch (input.kind) {
                 case InputNumber:
                     input.min = num_or(def.get("min"), -INF);
@@ -829,7 +830,7 @@ struct Compiler {
                     }
                     break;
                 }
-                case InputTrigger: break;
+                case InputTrigger: input.buffer = num_or(def.get("buffer"), 0.0); break;
             }
             slots += input.kind == InputVector2 ? 2 : 1;
             inputs.push_back(input);
@@ -1036,6 +1037,10 @@ struct Compiler {
             if (!leaf(t.str_or("to", std::string()), tr.to, err)) return false;
             double e;
             if (as_num(t.get("exitTime"), e)) tr.exit_time = Opt<double>(e);
+            const std::vector<Json>& window = array_of(t.get("window"));
+            tr.has_window = window.size() == 2;
+            tr.window[0] = tr.has_window ? num_or(window[0], 0.0) : 0.0;
+            tr.window[1] = tr.has_window ? num_or(window[1], 1.0) : 1.0;
             tr.duration = num_or(t.get("duration"), 0.0);
             tr.normalized_duration = str_is(t.get("durationUnit"), "normalized");
             tr.offset = num_or(t.get("offset"), 0.0);
@@ -1197,6 +1202,21 @@ bool exit_time_met(const TransitionData& tr, const Track& track, const LayerData
     return track.n1 >= e;
 }
 
+/// Whether some of what `track` played in the last update is inside the transition's window.
+template <class Track>
+bool window_open(const TransitionData& tr, const Track& track, const LayerData& d) {
+    if (!tr.has_window) return true;
+    double lo = std::min(track.n0, track.n1), hi = std::max(track.n0, track.n1), end = tr.window[1];
+    if (d.states[track.state].looping) {
+        end += std::floor(hi - tr.window[0]);
+    } else {
+        lo = clampd(lo, 0.0, 1.0);
+        hi = clampd(hi, 0.0, 1.0);
+        if (hi < tr.window[0]) return false;
+    }
+    return end > lo || end >= hi;
+}
+
 }  // namespace
 
 bool StateMachine::init(const SkeletonData& sk, const std::string& name, std::string& err) {
@@ -1222,6 +1242,8 @@ void StateMachine::init(const SkeletonData& sk, std::shared_ptr<const MachineDat
             if (data->layers[l].transitions[t].inertialize) inertial_ = true;
     values_.assign(data->slots, 0.0);
     trigger_stamp_.assign(data->slots, -1.0);
+    trigger_left_.assign(data->slots, 0.0);
+    trigger_used_.assign(data->slots, 0);
     updates_ = 0;
     physics_delta = 0;
     mix_ = PoseMix();
@@ -1236,6 +1258,8 @@ void StateMachine::reset() {
         for (size_t k = 0; k < input.def.size(); k++) values_[input.slot + k] = input.def[k];
     }
     std::fill(trigger_stamp_.begin(), trigger_stamp_.end(), -1.0);
+    std::fill(trigger_left_.begin(), trigger_left_.end(), 0.0);
+    std::fill(trigger_used_.begin(), trigger_used_.end(), 0);
     layers_.clear();
     layers_.resize(data->layers.size());
     started_ = false;
@@ -1296,11 +1320,18 @@ bool StateMachine::get(const std::string& name, MachineValue& out) const {
 bool StateMachine::fire(const std::string& name) {
     int i = data ? input_index(name) : NONE;
     if (i < 0) return false;
-    const InputData& input = data->inputs[(size_t)i];
-    if (input.kind != InputTrigger) return false;
-    values_[input.slot] = 1.0;
-    trigger_stamp_[input.slot] = updates_;
+    if (data->inputs[(size_t)i].kind != InputTrigger) return false;
+    set_trigger((size_t)i, updates_);
     return true;
+}
+
+/// Sets a trigger, for update `stamp` and as long after it as its buffer lasts.
+void StateMachine::set_trigger(size_t i, double stamp) {
+    const InputData& input = data->inputs[i];
+    values_[input.slot] = 1.0;
+    trigger_stamp_[input.slot] = stamp;
+    trigger_left_[input.slot] = input.buffer;
+    trigger_used_[input.slot] = 0;
 }
 
 int StateMachine::layer_index(const std::string& name) const {
@@ -1405,16 +1436,20 @@ void StateMachine::update(const SkeletonData& sk, double dt) {
             int next = choose(li);
             if (next >= 0) {
                 TransitionData tr = d->layers[li].transitions[(size_t)next];
+                // The triggers it waited for are spent (before its actions, which may fire them again).
+                for (size_t c = 0; c < tr.conditions.size(); c++) trigger_used_[tr.conditions[c].slot] = 1;
                 take(sk, li, tr);
             }
         }
     }
-    // Triggers set before this update reset now.
+    // Triggers set before this update reset now, unless their buffer keeps them waiting.
     for (size_t i = 0; i < d->inputs.size(); i++) {
         const InputData& input = d->inputs[i];
         if (input.kind != InputTrigger) continue;
         double stamp = trigger_stamp_[input.slot];
         if (stamp >= 0 && stamp <= updates_) {
+            trigger_left_[input.slot] -= dt;
+            if (trigger_left_[input.slot] > 0 && !trigger_used_[input.slot]) continue;
             values_[input.slot] = 0.0;
             trigger_stamp_[input.slot] = -1.0;
         }
@@ -1513,7 +1548,7 @@ bool StateMachine::can_take(const TransitionData& tr, size_t current, const Trac
     if (!from_state && !tr.self && tr.to == current) return false;
     for (size_t i = 0; i < tr.conditions.size(); i++)
         if (!condition_holds(tr.conditions[i], values_)) return false;
-    return exit_time_met(tr, track, d);
+    return exit_time_met(tr, track, d) && window_open(tr, track, d);
 }
 
 bool StateMachine::travel(const std::string& layer, const std::string& state) {
@@ -1649,10 +1684,8 @@ void StateMachine::run_actions(const SkeletonData& sk, const std::vector<Machine
                 break;
             }
             case MachineAction::Fire: {
-                size_t slot = data->inputs[a.input].slot;
-                values_[slot] = 1.0;
-                // Fired during this update: set until the end of the next one.
-                trigger_stamp_[slot] = updates_ + 1.0;
+                // Fired during this update: set until the end of the next one (and its buffer starts then).
+                set_trigger(a.input, updates_ + 1.0);
                 break;
             }
         }

@@ -203,7 +203,7 @@ end
 -- { x = .., y = .. } for a 2D vector (true fires a trigger). False for an unknown input.
 function Player:set_input(name, value) return self.skeleton:set_input(name, value) end
 function Player:get_input(name) return self.skeleton:get_input(name) end
---- Fires a trigger: it stays set until the end of the next update.
+--- Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it.
 function Player:fire(name) return self.skeleton:fire(name) end
 --- Walks a layer to `state` along the fewest transitions, as their conditions allow.
 function Player:travel(layer, state) return self.skeleton:travel(layer, state) end

@@ -160,3 +160,20 @@ test('every finding has a message, a path and something to select', () => {
   sm.machines[0].layers[0].entry = 'nowhere';
   assert.deepEqual(lintStateMachines(sm, doc), []);
 });
+
+test('windows: an exit time outside one, and transitions that share no moment', () => {
+  const states = [anim('a', { loop: false }), anim('b'), anim('c')];
+  const go = (from, to, extra) => ({ from, to, conditions: [{ input: 'jump' }], ...extra });
+  const back = [go('b', 'a'), go('c', 'a')];
+  const list = (...transitions) => codes(lint({ entry: 'a', states, transitions: [...transitions, ...back] })).filter((c) => !c.startsWith('unreachable'));
+  // Played once, the state is past the window by then; a loop comes round to it.
+  assert.deepEqual(list(go('a', 'b', { exitTime: 0.8, window: [0.2, 0.5] }), go('a', 'c')), ['outsideWindow 1']);
+  assert.deepEqual(list(go('a', 'b', { exitTime: 0.2, window: [0.4, 0.5] }), go('a', 'c')), []);
+  assert.deepEqual(list(go('a', 'b'), go('b', 'c', { exitTime: 0.8, window: [0.2, 0.5] })).slice(0, 1), ['outsideWindow 2']);
+  assert.deepEqual(list(go('a', 'b'), go('b', 'c', { exitTime: 1, window: [0.2, 0.5] })).filter((c) => c.startsWith('outside')), []);
+  // An earlier transition hides a later one only where its window covers the later one's.
+  assert.deepEqual(list(go('a', 'b', { window: [0, 0.4] }), go('a', 'c', { window: [0.5, 1] })), []);
+  assert.deepEqual(list(go('a', 'b', { window: [0.2, 0.9] }), go('a', 'c', { window: [0.5, 0.8] })), ['shadowed 2']);
+  // A window is a reason to wait, so no condition is needed.
+  assert.deepEqual(list({ from: 'a', to: 'b', window: [0.5, 1] }, go('a', 'c', { window: [0, 0.4] })), []);
+});

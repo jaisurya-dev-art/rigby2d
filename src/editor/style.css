@@ -6616,6 +6616,9 @@ input[type='range'] {
 .sm-log-event {
   color: var(--success);
 }
+.sm-log-dropped {
+  color: var(--warning);
+}
 .sm-log-enter,
 .sm-log-restart {
   color: var(--fg-muted);

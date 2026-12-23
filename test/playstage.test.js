@@ -6,9 +6,9 @@ import { readSkeletonJson } from '../src/core/interop.js';
 import { Pose } from '../src/core/pose.js';
 
 test('stage settings are cleaned over the defaults', () => {
-  assert.deepEqual(stageFor(undefined), { ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: null, buffer: 0.15, backgrounds: [] });
-  assert.equal(stageFor({ buffer: 9 }).buffer, 2);
-  assert.equal(stageFor({ buffer: -1 }).buffer, 0);
+  assert.deepEqual(stageFor(undefined), { ground: true, follow: true, hitboxes: true, dummy: true, dummyDistance: null, misses: true, backgrounds: [] });
+  assert.equal(stageFor({ misses: false }).misses, false);
+  assert.equal(stageFor({ misses: 1 }).misses, true);
   const s = stageFor({ ground: false, backgrounds: [{ image: 'play-stage/sky', parallax: 3 }, { image: '' }, null] });
   assert.equal(s.ground, false);
   assert.deepEqual(s.backgrounds, [{ image: 'play-stage/sky', parallax: 1, y: 0, scale: 1 }]);

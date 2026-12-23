@@ -650,3 +650,147 @@ test('timeline markers travel in the state machine block of exported skeleton JS
   assert.equal(back.stateMachines.markers, undefined);
   assert.deepEqual(writeSkeletonJson(back, { version: '4.2' }).json.stateMachines, json.stateMachines);
 });
+
+/** The hero with a buffer on its jump, and an attack (0.6 s) that can be cancelled into a dash. */
+const fighter = (window, extra = {}) => (mm) => {
+  mm.inputs.push({ name: 'attack', type: 'trigger' }, { name: 'dash', type: 'trigger', buffer: 0.25, ...extra });
+  mm.layers[0] = {
+    name: 'base',
+    entry: 'attack',
+    states: [
+      { name: 'attack', type: 'animation', animation: 'jump', loop: false },
+      { name: 'loop', type: 'animation', animation: 'idle' },
+      { name: 'dash', type: 'animation', animation: 'run' },
+    ],
+    transitions: [
+      { from: 'attack', to: 'dash', conditions: [{ input: 'dash' }], ...(window ? { window } : { exitTime: 1 }) },
+      { from: 'loop', to: 'dash', conditions: [{ input: 'dash' }], window: window ?? [0, 1] },
+    ],
+  };
+};
+
+test('a buffered trigger waits for a transition, and is spent by it', () => {
+  const { m } = play(fighter(null));
+  run(m, 5); // 0.4 s into the 0.6 s attack once entered (the first update enters it and plays 0.1)
+  m.fire('dash');
+  m.update(0.05);
+  assert.deepEqual([m.currentState(), m.get('dash')], ['attack', true]);
+  m.update(0.1); // the end
+  assert.deepEqual([m.currentState(), m.get('dash')], ['dash', false]);
+});
+
+test('a buffered trigger runs out after its seconds, and firing again starts the wait over', () => {
+  const { m } = play(fighter(null));
+  m.update(0.01);
+  m.fire('dash');
+  run(m, 2);
+  assert.equal(m.get('dash'), true);
+  m.update(0.1);
+  assert.equal(m.get('dash'), false);
+  m.fire('dash');
+  run(m, 2, 0.01);
+  m.fire('dash');
+  m.update(0.24);
+  assert.equal(m.get('dash'), true);
+  m.reset();
+  assert.equal(m.get('dash'), false);
+});
+
+test('a buffer of 0 is no buffer; an update of no time does not use up a buffer', () => {
+  const none = play(fighter(null, { buffer: 0 })).m;
+  none.update(0.1);
+  none.fire('dash');
+  none.update(0);
+  assert.equal(none.get('dash'), false);
+  const { m } = play(fighter(null));
+  m.update(0.1);
+  m.fire('dash');
+  run(m, 5, 0);
+  assert.equal(m.get('dash'), true);
+});
+
+test('every layer sees a buffered trigger in the update that uses it, and none after', () => {
+  const { m } = play((mm) => {
+    fighter(null)(mm);
+    mm.layers[1] = {
+      name: 'arms',
+      entry: 'rest',
+      states: [{ name: 'rest', type: 'empty' }, { name: 'aim', type: 'animation', animation: 'aim' }],
+      transitions: [{ from: 'rest', to: 'aim', conditions: [{ input: 'dash' }] }],
+    };
+    mm.layers[0].transitions[0].exitTime = 0.5;
+  });
+  run(m, 4);
+  m.fire('dash');
+  m.update(0.01);
+  assert.deepEqual([m.currentState(0), m.currentState(1), m.get('dash')], ['dash', 'aim', false]);
+});
+
+test('an action that fires a buffered trigger starts its wait on the next update', () => {
+  const { m } = play((mm) => {
+    fighter(null)(mm);
+    mm.layers[0].states[0].actions = [{ on: 'enter', type: 'fire', input: 'dash' }];
+  });
+  m.update(0.2); // fired while entering
+  assert.equal(m.get('dash'), true);
+  m.update(0.2);
+  assert.equal(m.get('dash'), true);
+  m.update(0.1);
+  assert.equal(m.get('dash'), false);
+});
+
+test('a window lets a transition fire only in that part of a state that plays once', () => {
+  const { m } = play(fighter([0.4, 0.7], { buffer: 0 }));
+  const at = (time, dt = 0.001) => {
+    m.setState('base', 'attack');
+    m.update(time - dt);
+    m.fire('dash');
+    m.update(dt);
+    return m.currentState();
+  };
+  // Of 0.6 s: open from 0.24 to 0.42.
+  assert.equal(at(0.2), 'attack');
+  assert.equal(at(0.25), 'dash');
+  assert.equal(at(0.41), 'dash');
+  assert.equal(at(0.43), 'attack');
+  assert.equal(at(5), 'attack');
+  // A long frame over the whole window still opens it.
+  assert.equal(at(0.5, 0.4), 'dash');
+});
+
+test('a window up to 1 stays open while a once state holds its end', () => {
+  const { m } = play(fighter([0.8, 1]));
+  run(m, 20);
+  m.fire('dash');
+  m.update(0.1);
+  assert.equal(m.currentState(), 'dash');
+});
+
+test('a window opens in every loop, whichever way the state plays', () => {
+  for (const speed of [1, -1]) {
+    const { m } = play((mm) => {
+      fighter([0.4, 0.5], { buffer: 0 })(mm);
+      mm.layers[0].entry = 'loop';
+      mm.layers[0].states[1].speed = speed;
+      mm.layers[0].transitions[1].conditions = [{ input: 'dash' }];
+    });
+    const open = [];
+    for (let i = 0; i < 30; i++) {
+      m.setState('base', 'loop');
+      m.reset();
+      m.update(0.05 + i * 0.1);
+      m.fire('dash');
+      m.update(0.001);
+      if (m.currentState() === 'dash') open.push(i);
+    }
+    assert.deepEqual(open, speed > 0 ? [4, 14, 24] : [5, 15, 25]);
+  }
+});
+
+test('travel ignores windows, as it does conditions', () => {
+  const { m } = play(fighter([0.4, 0.7]));
+  run(m, 20);
+  assert.equal(m.travel('base', 'dash'), true);
+  m.update(0.1);
+  assert.equal(m.currentState(), 'dash');
+});

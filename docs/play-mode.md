@@ -67,11 +67,10 @@ section.
 - A number has a **Ramp**: the seconds it takes to reach its maximum, for a smooth walk to run.
 - **Reset** goes back to the guess. A warning shows a key used by two inputs.
 
-Play mode buffers input, as games do: a trigger pressed when the machine cannot take it yet (near the
-end of an attack, say) waits a moment and is used as soon as a transition can take it, so attacks
-chain. **Input buffer** in Play settings sets how long it waits (0.15 s, 0 turns it off). The time
-does not run while a layer blends between states. Runtimes keep a trigger for one update only, so a
-game that wants the same feel buffers its presses the same way.
+A trigger pressed when the machine cannot take it yet (near the end of an attack, say) waits for its
+**Buffer** and is used as soon as a transition can take it, so attacks chain. The buffer is a setting of
+the trigger in the [State machine panel](state-machines.md#inputs), and every runtime follows it, so
+the game feels the way Play mode does.
 
 Your controls are saved in the `.rigby` work file only. Exports do not change.
 
@@ -89,7 +88,7 @@ The gear next to Play opens **Play settings**. **Moves** chooses how the charact
 | **By input** | A direction input at a set **Speed**. A **Jump** input launches it at **Jump speed**, **Gravity** pulls it down. |
 | **Root motion** | What its animations step: a bone's keyed movement (the **Root bone**) moves the character, and the bone stays in place in the pose. No foot sliding. |
 
-![Play settings: the movement modes, the root bone, the direction and jump inputs, the stage options and the input buffer](images/play-mode-settings.jpg "Play settings for the mecha, set to root motion")
+![Play settings: the movement modes, the root bone, the direction and jump inputs, the stage options and the missed presses option](images/play-mode-settings.jpg "Play settings for the mecha, set to root motion")
 
 - **Direction**, **Jump** and **Grounded** are guessed from the inputs' names. Pick **None** to turn
   one off.
@@ -125,6 +124,27 @@ settings.
 ![The mecha's blade hitbox (red) striking the dummy, with its body hurtbox in blue](images/play-mode-hitboxes.jpg "A blade hitbox in red and a body hurtbox in blue, the dummy flinching")
 
 Event keys pop up above the character as the machine fires them, like a game's debug view.
+
+## When a press does nothing
+
+When you press a key and no transition uses it, a pop-up above the character says why:
+
+![The mecha in the middle of an attack, with the pop-up dash: only from 60% to 80% of attack](images/play-mode-missed.jpg "Dash was pressed too early in the swing")
+
+| Pop-up | What it means |
+| --- | --- |
+| *attack: nothing from hurt uses it* | No transition out of the current state has this trigger as a condition. |
+| *attack: waits for 100% of slash* | The transition is there, but its exit time has not come. |
+| *dash: only from 40% to 70% of slash* | The press came outside the transition's time window. |
+| *jump: needs grounded* | Another condition of the transition does not hold. |
+| *attack: still blending into idle* | The layer is in a transition that cannot be interrupted. |
+| *hurt: already in hurt* | The transition goes to the state that is already playing. |
+| *dash: another transition went first* | Something with a higher priority fired in the same moment. |
+| *wave: no transition uses it* | Nothing in the machine has this trigger as a condition. |
+
+A press with a buffer says so when its time is up, not before. With several transitions that could have
+used it, the pop-up tells about the one that came nearest to firing. The same lines are in the **Log** of the
+State machine panel. **Missed presses** in Play settings turns the pop-ups off.
 
 ## Slow motion and recording
 

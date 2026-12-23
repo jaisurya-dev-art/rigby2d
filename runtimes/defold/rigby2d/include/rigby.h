@@ -974,6 +974,8 @@ struct InputData {
     double min, max;
     std::vector<std::string> values;
     std::vector<double> def;
+    /// Seconds a fired trigger waits for a transition (0: only the next update).
+    double buffer;
 };
 
 enum StateKind { StateAnimation, StateBlend1d, StateBlend2d, StateDirect, StateEmpty };
@@ -1047,6 +1049,9 @@ struct TransitionData {
     size_t to;
     std::vector<MachineCondition> conditions;
     Opt<double> exit_time;
+    /// The part of the source, in normalized time, in which it may fire (when has_window).
+    bool has_window;
+    double window[2];
     double duration;
     bool normalized_duration;
     double offset;
@@ -1056,7 +1061,7 @@ struct TransitionData {
     bool ordered, self;
     std::vector<MachineAction> actions;
     TransitionData()
-        : index(-1), from(-1), from_group(false), to(0), duration(0), normalized_duration(false), offset(0), smooth(false), inertialize(false),
+        : index(-1), from(-1), from_group(false), to(0), has_window(false), duration(0), normalized_duration(false), offset(0), smooth(false), inertialize(false),
           sync_markers(false), interrupt(InterruptNone), ordered(true), self(true) {}
 };
 
@@ -1134,7 +1139,7 @@ public:
     bool set(const std::string& name, const MachineValue& value);
     /// An input's value (a trigger: whether it is set); false if unknown.
     bool get(const std::string& name, MachineValue& out) const;
-    /// Fires a trigger: it stays set until the end of the next update. False if not a trigger.
+    /// Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it. False if not a trigger.
     bool fire(const std::string& name);
     /// Index of a layer by name, or NONE.
     int layer_index(const std::string& name) const;
@@ -1179,6 +1184,10 @@ private:
         Layer() : result_dt(0) {}
     };
     std::vector<double> values_, trigger_stamp_;
+    /// Per slot: the seconds a fired trigger still waits (its buffer), and whether a transition used it.
+    std::vector<double> trigger_left_;
+    std::vector<char> trigger_used_;
+    void set_trigger(size_t input, double stamp);
     double updates_;
     PoseMix mix_;
     bool inertial_;

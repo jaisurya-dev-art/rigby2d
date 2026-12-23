@@ -788,6 +788,8 @@ namespace Rigby2D
         public double Min = double.NegativeInfinity, Max = double.PositiveInfinity;
         public List<string> Values = new List<string>();
         public double[] Default = { 0.0 };
+        /// <summary>Seconds a fired trigger waits for a transition (0: only the next update).</summary>
+        public double Buffer;
     }
 
     public enum StateKind : byte { Animation, Blend1d, Blend2d, Direct, Empty }
@@ -872,6 +874,8 @@ namespace Rigby2D
         public int To;
         public List<MachineCondition> Conditions = new List<MachineCondition>();
         public double? ExitTime;
+        /// <summary>The part of the source, in normalized time, in which it may fire: start and end, or null.</summary>
+        public double[] Window;
         public double Duration;
         public bool NormalizedDuration;
         public double Offset;
@@ -1068,6 +1072,9 @@ namespace Rigby2D
                             string d = def["default"].AsString;
                             input.Default = new[] { d == null ? 0.0 : input.Values.IndexOf(d) };
                             break;
+                        case InputKind.Trigger:
+                            input.Buffer = def["buffer"].AsNumber ?? 0.0;
+                            break;
                         case InputKind.Vector2:
                             var dv = def["default"].AsArray;
                             input.Default = dv.Count == 2 ? new[] { dv[0].AsNumber ?? 0.0, dv[1].AsNumber ?? 0.0 } : new[] { 0.0, 0.0 };
@@ -1241,6 +1248,8 @@ namespace Rigby2D
                     if (curve.IsArray && cp.Count == 4) tr.Curve = Curve.Bezier(cp[0].AsNumber ?? 0.0, cp[1].AsNumber ?? 0.0, cp[2].AsNumber ?? 1.0, cp[3].AsNumber ?? 1.0);
                     tr.To = Leaf(t.StrOr("to", ""));
                     tr.ExitTime = t["exitTime"].AsNumber;
+                    var window = t["window"].AsArray;
+                    if (t["window"].IsArray && window.Count == 2) tr.Window = new[] { window[0].AsNumber ?? 0.0, window[1].AsNumber ?? 1.0 };
                     tr.Duration = t["duration"].AsNumber ?? 0.0;
                     tr.NormalizedDuration = t["durationUnit"].AsString == "normalized";
                     tr.Offset = t["offset"].AsNumber ?? 0.0;
@@ -1361,6 +1370,10 @@ namespace Rigby2D
         public double PhysicsDelta;
 
         readonly double[] values, triggerStamp;
+        /// <summary>Per slot: the seconds a fired trigger still waits for a transition (its buffer).</summary>
+        readonly double[] triggerLeft;
+        /// <summary>Per slot: whether a transition used the trigger (kept until it is fired again).</summary>
+        readonly bool[] triggerUsed;
         double updates;
         readonly PoseMix mix = new PoseMix();
         readonly bool inertial;
@@ -1391,6 +1404,8 @@ namespace Rigby2D
                     if (t.Inertialize) inertial = true;
             values = new double[data.Slots];
             triggerStamp = new double[data.Slots];
+            triggerLeft = new double[data.Slots];
+            triggerUsed = new bool[data.Slots];
             Reset();
         }
 
@@ -1401,7 +1416,12 @@ namespace Rigby2D
         {
             foreach (var input in Data.Inputs)
                 for (int k = 0; k < input.Default.Length; k++) values[input.Slot + k] = input.Default[k];
-            for (int i = 0; i < triggerStamp.Length; i++) triggerStamp[i] = -1.0;
+            for (int i = 0; i < triggerStamp.Length; i++)
+            {
+                triggerStamp[i] = -1.0;
+                triggerLeft[i] = 0.0;
+                triggerUsed[i] = false;
+            }
             layers = new Layer[Data.Layers.Count];
             for (int i = 0; i < layers.Length; i++) layers[i] = new Layer();
             started = false;
@@ -1467,16 +1487,24 @@ namespace Rigby2D
             }
         }
 
-        /// <summary>Fires a trigger: it stays set until the end of the next update. False if not a trigger.</summary>
+        /// <summary>Fires a trigger: it stays set until the end of the next update or, with a buffer, until a transition uses it or the buffer's seconds have passed. False if not a trigger.</summary>
         public bool Fire(string name)
         {
             int i = InputIndex(name);
             if (i < 0) return false;
             var input = Data.Inputs[i];
             if (input.Kind != InputKind.Trigger) return false;
-            values[input.Slot] = 1.0;
-            triggerStamp[input.Slot] = updates;
+            SetTrigger(input, updates);
             return true;
+        }
+
+        /// <summary>Sets a trigger, for update stamp and as long after it as its buffer lasts.</summary>
+        void SetTrigger(InputData input, double stamp)
+        {
+            values[input.Slot] = 1.0;
+            triggerStamp[input.Slot] = stamp;
+            triggerLeft[input.Slot] = input.Buffer;
+            triggerUsed[input.Slot] = false;
         }
 
         /// <summary>Index of a layer by name, or -1.</summary>
@@ -1569,16 +1597,24 @@ namespace Rigby2D
                 else
                 {
                     int next = Choose(li);
-                    if (next >= 0) Take(sk, li, Data.Layers[li].Transitions[next]);
+                    if (next >= 0)
+                    {
+                        var tr = Data.Layers[li].Transitions[next];
+                        // The triggers it waited for are spent (before its actions, which may fire them again).
+                        foreach (var c in tr.Conditions) triggerUsed[c.Slot] = true;
+                        Take(sk, li, tr);
+                    }
                 }
             }
-            // Triggers set before this update reset now.
+            // Triggers set before this update reset now, unless their buffer keeps them waiting.
             foreach (var input in Data.Inputs)
             {
                 if (input.Kind != InputKind.Trigger) continue;
                 double stamp = triggerStamp[input.Slot];
                 if (stamp >= 0 && stamp <= updates)
                 {
+                    triggerLeft[input.Slot] -= dt;
+                    if (triggerLeft[input.Slot] > 0 && !triggerUsed[input.Slot]) continue;
                     values[input.Slot] = 0.0;
                     triggerStamp[input.Slot] = -1.0;
                 }
@@ -1665,7 +1701,7 @@ namespace Rigby2D
             if (tr.FromKind != TransitionFrom.State && !tr.Self && tr.To == current) return false;
             foreach (var c in tr.Conditions)
                 if (!ConditionHolds(c)) return false;
-            return ExitTimeMet(tr, track, d);
+            return ExitTimeMet(tr, track, d) && WindowOpen(tr, track, d);
         }
 
         bool ConditionHolds(MachineCondition c)
@@ -1688,6 +1724,24 @@ namespace Rigby2D
             double e = tr.ExitTime.Value;
             if (d.States[track.State].Looping && e < 1.0) return Math.Floor(track.N0 - e) < Math.Floor(track.N1 - e);
             return track.N1 >= e;
+        }
+
+        /// <summary>Whether some of what track played in the last update is inside the transition's window.</summary>
+        static bool WindowOpen(TransitionData tr, Track track, LayerData d)
+        {
+            if (tr.Window == null) return true;
+            double lo = Math.Min(track.N0, track.N1), hi = Math.Max(track.N0, track.N1), end = tr.Window[1];
+            if (d.States[track.State].Looping)
+            {
+                end += Math.Floor(hi - tr.Window[0]);
+            }
+            else
+            {
+                lo = Clamp(lo, 0.0, 1.0);
+                hi = Clamp(hi, 0.0, 1.0);
+                if (hi < tr.Window[0]) return false;
+            }
+            return end > lo || end >= hi;
         }
 
         static int Resolve(LayerData d, string name)
@@ -1828,10 +1882,8 @@ namespace Rigby2D
                         for (int k = 0; k < a.Value.Length; k++) values[slot + k] = a.Value[k];
                         break;
                     case ActionKind.Fire:
-                        int fs = Data.Inputs[a.Input].Slot;
-                        values[fs] = 1.0;
-                        // Fired during this update: set until the end of the next one.
-                        triggerStamp[fs] = updates + 1.0;
+                        // Fired during this update: set until the end of the next one (and its buffer starts then).
+                        SetTrigger(Data.Inputs[a.Input], updates + 1.0);
                         break;
                 }
             }

@@ -653,10 +653,14 @@ export class MachineGraph {
   }
 }
 
-/** A transition's label: its conditions, and how far the source must have played ("at 100%"). */
+/**
+ * A transition's label: its conditions, how far the source must have played ("at 100%") and the part
+ * of it in which it may fire ("40% to 70%").
+ */
 export function arrowText(tr) {
   const parts = (Array.isArray(tr.conditions) ? tr.conditions : []).map(conditionText);
   if (typeof tr.exitTime === 'number') parts.push(t('at {percent}%', { percent: Math.round(tr.exitTime * 100) }));
+  if (Array.isArray(tr.window)) parts.push(t('{start}% to {end}%', { start: Math.round(tr.window[0] * 100), end: Math.round(tr.window[1] * 100) }));
   return parts.join(' & ');
 }
 

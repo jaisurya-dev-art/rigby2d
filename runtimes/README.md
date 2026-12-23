@@ -59,6 +59,8 @@ drawables, draw order and events; `tests/golden.rs` replays them in Rust and com
   pose, the callbacks and each layer's state per frame, from both the `.json` and the `.skel`.
   The Rust, C++, C# and Python runtimes replay it and match within about 1e-15; the Godot tests
   replay it through the `RigbySkeleton2D` node.
+- `tests/golden/combat.golden.json`, made by the same script, covers buffered triggers and cancel
+  windows: presses that wait, run out or are used, on looping, once and backwards states.
 - `tests/golden/scene.golden.json`, made by `tests/golden/scene.mjs`, plays the demo scene
   (`runtimes/godot/demo/scene`: NILA with hair physics and Rigbytron on a parallax stage) with the
   JavaScript `ScenePlayer` and records the stage, every character and the draw list per frame;

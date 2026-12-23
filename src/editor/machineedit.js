@@ -57,12 +57,16 @@ export function removeMachine(doc, machine) {
 const INPUT_BASE = { bool: 'flag', number: 'value', trigger: 'trigger', enum: 'choice', vector2: 'direction' };
 
 /** A fresh input definition of `type` (named by the caller). */
+/** Seconds a new trigger waits for a transition (its buffer), as games usually buffer input. */
+export const TRIGGER_BUFFER = 0.15;
+
 function inputOfType(name, type) {
   const input = { name, type };
   if (type === 'bool') input.default = false;
   else if (type === 'number') input.default = 0;
   else if (type === 'enum') input.values = ['a', 'b'];
   else if (type === 'vector2') input.default = [0, 0];
+  else if (type === 'trigger') input.buffer = TRIGGER_BUFFER;
   return input;
 }
 
@@ -120,7 +124,7 @@ export function conditionFor(input) {
 export function setInputType(machine, input, type) {
   if (input.type === type) return;
   const fresh = inputOfType(input.name, type);
-  for (const key of ['default', 'values', 'min', 'max']) delete input[key];
+  for (const key of ['default', 'values', 'min', 'max', 'buffer']) delete input[key];
   Object.assign(input, fresh);
   for (const l of machine.layers ?? []) {
     for (const t of l.transitions ?? []) {
@@ -351,10 +355,11 @@ export function conditionText(c) {
   return `${subject} ${c.op} ${c.value}`;
 }
 
-/** A short text for a transition's conditions and exit time, for its label in the graph. */
+/** A short text for a transition's conditions, exit time and window, for its label in the graph. */
 export function transitionText(t) {
   const parts = (t.conditions ?? []).map(conditionText);
   if (t.exitTime !== undefined) parts.push(`@${t.exitTime}`);
+  if (t.window) parts.push(`@${t.window[0]}-${t.window[1]}`);
   return parts.join(' & ');
 }
 

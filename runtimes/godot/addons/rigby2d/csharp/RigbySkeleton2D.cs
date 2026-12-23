@@ -223,7 +223,7 @@ namespace Rigby2D
         /// <summary>An input's value (bool, double, string or Vector2; a trigger: whether it's set), or null if unknown.</summary>
         public Variant GetInput(string name) => Node.Call(MethodName.GetInput, name);
 
-        /// <summary>Fires a trigger: it stays set until the end of the next update. False if unknown.</summary>
+        /// <summary>Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it. False if unknown.</summary>
         public bool Fire(string name) => Node.Call(MethodName.Fire, name).AsBool();
 
         /// <summary>Walks the shortest path of transitions on <paramref name="layer"/> to <paramref name="state"/>. False if no path leads there.</summary>

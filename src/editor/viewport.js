@@ -24,6 +24,9 @@ import { FLINCH, stageShown } from './playstage.js';
 import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked } from './visibility.js';
 import { boneMenu, slotMenu } from './tree.js';
 
+/** The highest a Play mode pop-up starts, in pixels: clear of the banner with a full stack above it. */
+const POPUP_TOP = 150;
+
 const SELECTED = 'rgb(255,170,40)';
 const BONE = 'rgb(110,200,230)';
 // Magenta so the hover glow stands clear of the cyan bones (BONE) and the orange selection.
@@ -442,14 +445,18 @@ export class Viewport {
     ctx.textBaseline = 'bottom';
     // Newest lowest: older pop-ups have risen above it.
     (popups ?? []).forEach((p, i, all) => {
-      const [x, y] = this.toScreen(p.at);
-      // A hit pops up above the dummy's hit count, not over it.
-      const rise = 28 * p.life + (all.length - 1 - i) * 4 + (p.hit ? 24 : 0);
+      const at = this.toScreen(p.at);
+      // Close up, the place can be off screen or under the play banner: keep the text in sight.
+      const half = ctx.measureText(p.text).width / 2 + 12;
+      const x = Math.max(half, Math.min(this.canvas.clientWidth - half, at[0]));
+      const y = Math.max(POPUP_TOP, at[1]);
+      // A hit pops up above the dummy's hit count, not over it. The others stack, a line each.
+      const rise = 28 * p.life + (p.hit ? 24 : all.slice(i + 1).filter((o) => !o.hit).length * 18);
       ctx.globalAlpha = Math.max(0, 1 - p.life * p.life);
       ctx.lineWidth = 3;
       ctx.strokeStyle = shade;
       ctx.strokeText(p.text, x, y - rise);
-      ctx.fillStyle = p.hit ? hit : canvasColor('--warning');
+      ctx.fillStyle = p.hit ? hit : p.dropped ? ink : canvasColor('--warning');
       ctx.fillText(p.text, x, y - rise);
     });
     ctx.restore();

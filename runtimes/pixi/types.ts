@@ -200,7 +200,7 @@ export interface StateMachine {
   set(name: string, value: MachineValue): boolean;
   /** An input's value, or `undefined` for an unknown input. */
   get(name: string): MachineValue | undefined;
-  /** Fires a trigger: it stays set until the end of the next update. */
+  /** Fires a trigger: it stays set until the end of the next update, or until its buffer (set in the editor) runs out or a transition uses it. */
   fire(name: string): boolean;
   /** Name of a layer's current state (by layer index or name; the target while a transition blends). */
   currentState(layer?: number | string): string | null;

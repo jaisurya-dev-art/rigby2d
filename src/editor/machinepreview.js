@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Previewing a state machine in the editor: the State machine panel's play button runs the machine
 // on the document, and the viewport shows its pose (App.pose returns `pose` while it runs). The
-// inputs are set from the panel; a log keeps what happened (states entered, transitions, events).
+// inputs are set from the panel; a log keeps what happened (states entered, transitions, events,
+// and triggers that ran out unused, with the reason: machinewhy.js).
 // Editing the machine while it runs rebuilds it, keeping the input values and the states the layers
 // were in, so a change shows at once. No DOM: unit-tested in Node.
 //
@@ -18,6 +19,7 @@ import { formatProblems, validateStateMachines } from '../core/machinedata.js';
 import { Pose } from '../core/pose.js';
 import { t } from './i18n.js';
 import { INPUT, StateMachine } from '../core/statemachine.js';
+import { DropWatch, whyText } from './machinewhy.js';
 
 /** Entries kept in the log. */
 const LOG_SIZE = 60;
@@ -87,6 +89,8 @@ export class MachinePreview {
     this.adjust = null;
     /** Seconds of one update to run while paused (a frame step), or 0. */
     this.stepOnce = 0;
+    /** Follows fired triggers, to log the ones no transition used. */
+    this.drops = new DropWatch();
     this.clearSession();
   }
 
@@ -118,6 +122,7 @@ export class MachinePreview {
     this.replaying = false;
     /** Changes counted, so the panel knows when to redraw the timeline. */
     this.revision = 0;
+    this.drops.clear();
   }
 
   /** Starts previewing machine `name` of `doc` (from its entry states, with default inputs). */
@@ -167,6 +172,7 @@ export class MachinePreview {
     this.doc = doc;
     this.version = version;
     this.sm = this.create(doc);
+    this.drops.clear();
     if (!this.sm) return;
     for (const [name, value] of this.values) if (!this.sm.set(name, value)) this.values.delete(name);
     if (old) {
@@ -254,11 +260,18 @@ export class MachinePreview {
     const step = once ? this.stepOnce : this.paused ? 0 : Math.min(dt, 0.1) * this.speed;
     this.stepOnce = 0;
     this.time += step;
+    this.drops.before(this.sm, this.data());
     this.sm.update(step);
+    for (const [name, reason] of this.drops.after(this.sm)) this.add('dropped', whyText(name, reason));
     this.sm.apply(this.pose);
     // Play mode moves the character in the world after the machine posed it (playmode.js).
     this.adjust?.(this.pose, step);
     this.record(step);
+  }
+
+  /** The previewed machine's data in the document. */
+  data() {
+    return this.doc?.stateMachines?.machines?.find((m) => m?.name === this.machine) ?? null;
   }
 
   /** Adds an update of `dt` seconds to the session. */
@@ -301,6 +314,7 @@ export class MachinePreview {
     if (!this.sm) return false;
     this.goLive();
     if (!this.sm.fire(name)) return false;
+    this.drops.fire(name);
     this.op('fire', name);
     return true;
   }
@@ -360,6 +374,7 @@ export class MachinePreview {
     if (this.stale) this.resimulate();
     if (!this.sm) return false;
     this.paused = true;
+    this.drops.clear();
     // Forwards from the moment shown, the machine just runs on.
     if (this.cursor !== null && n >= this.cursor && this.sm) {
       this.replay(this.sm, this.pose, this.cursor, n);
@@ -401,8 +416,11 @@ export class MachinePreview {
     this.revision++;
   }
 
-  /** Runs updates `from` to `to` (excluding `to`) of the session on `sm`, posing `pose` after each. */
-  replay(sm, pose, from, to, record = false) {
+  /**
+   * Runs updates `from` to `to` (excluding `to`) of the session on `sm`, posing `pose` after each.
+   * With `record`, rebuilds the history, and logs triggers that ran out (watched by `record`).
+   */
+  replay(sm, pose, from, to, record = null) {
     const script = this.script;
     let k = 0;
     while (k < script.length && script[k][0] < from) k++;
@@ -410,8 +428,13 @@ export class MachinePreview {
     let failed = 0;
     this.replaying = true;
     for (let f = from; f < to; f++) {
-      for (; k < script.length && script[k][0] === f; k++) if (!runOp(sm, script[k])) failed++;
+      for (; k < script.length && script[k][0] === f; k++) {
+        if (!runOp(sm, script[k])) failed++;
+        else if (script[k][1] === 'fire') record?.drops.fire(script[k][2]);
+      }
+      record?.drops.before(sm, this.data());
       sm.update(this.steps[f]);
+      for (const [name, reason] of record?.drops.after(sm) ?? []) record.log('dropped', whyText(name, reason));
       sm.apply(pose);
       time += this.steps[f];
       if (record) this.history[f] = { time, layers: snapshot(sm) };
@@ -446,13 +469,14 @@ export class MachinePreview {
         this.events.push({ frame: frame + 1, text: `${s} › ${e.name}` });
       },
     });
+    const drops = new DropWatch();
     const pose = new Pose(this.doc);
     sm.apply(pose);
     // Frame by frame, so event keys are marked at their update.
     let failed = 0;
     for (frame = 0; frame < this.steps.length; frame++) {
       time += this.steps[frame];
-      failed += this.replay(sm, pose, frame, frame + 1, true);
+      failed += this.replay(sm, pose, frame, frame + 1, { drops, log });
     }
     if (this.log.length > LOG_SIZE) this.log.splice(0, this.log.length - LOG_SIZE);
     this.history.length = this.steps.length;

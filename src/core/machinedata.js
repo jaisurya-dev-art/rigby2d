@@ -190,6 +190,7 @@ function validateMachine(m, path, refs, report) {
 
 function validateInput(input, p, report) {
   const d = input.default;
+  if (input.buffer !== undefined && input.type !== 'trigger') report(p, "only a trigger has a 'buffer'");
   switch (input.type) {
     case 'bool':
       if (d !== undefined && typeof d !== 'boolean') report(p, "'default' must be true or false");
@@ -202,6 +203,7 @@ function validateInput(input, p, report) {
       break;
     case 'trigger':
       if (d !== undefined) report(p, 'a trigger has no default');
+      if (input.buffer !== undefined && !(isNumber(input.buffer) && input.buffer >= 0)) report(p, "'buffer' must be at least 0 (seconds)");
       break;
     case 'enum': {
       const v = input.values;
@@ -320,6 +322,9 @@ function validateLayer(layer, path, ctx) {
       else t.conditions.forEach((c, j) => validateCondition(c, [...p, `condition ${j + 1}`], ctx));
     }
     checkNumber(ctx, p, t, 'exitTime', { min: 0 });
+    if (t.window !== undefined && !(isVector(t.window) && t.window[0] >= 0 && t.window[0] < t.window[1] && t.window[1] <= 1)) {
+      report(p, "'window' must be [start, end], from 0 to 1 with start before end");
+    }
     checkNumber(ctx, p, t, 'duration', { min: 0 });
     checkOneOf(ctx, p, t, 'durationUnit', DURATION_UNITS);
     checkNumber(ctx, p, t, 'offset');
