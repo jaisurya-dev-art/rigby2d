@@ -3,30 +3,32 @@
 // "shoe_right") as a role and a side. AutoRig uses it to identify artwork layers; retargeting
 // uses it to match bones between characters whose names differ.
 
-/** Roles, most specific first (so "eyebrow" is a brow, not an eye, and "forearm" not an arm). */
+/** Roles, most specific first (so "eyebrow" is a brow, not an eye, and "forearm" not an arm).
+ *  The "wear" names (topwear, handwear, ...) and irides are what automatic layer splitters write;
+ *  their handwear is the whole arm. */
 export const ROLES = [
-  ['pupil', ['pupil', 'pupils', 'iris']],
+  ['pupil', ['pupil', 'pupils', 'iris', 'irises', 'irides']],
   ['brow', ['brow', 'brows', 'eyebrow', 'eyebrows']],
-  ['eye', ['eye', 'eyes', 'eyeball', 'eyeballs', 'sclera', 'eyelid', 'eyelids', 'lid', 'lids']],
+  ['eye', ['eye', 'eyes', 'eyeball', 'eyeballs', 'sclera', 'eyelid', 'eyelids', 'lid', 'lids', 'eyelash', 'eyelashes', 'lash', 'lashes', 'eyewhite', 'eyewhites']],
   ['mouth', ['mouth', 'lips', 'lip', 'teeth', 'tongue', 'smile']],
   ['nose', ['nose', 'snout', 'beak']],
-  ['ear', ['ear', 'ears', 'earring', 'earrings']],
+  ['ear', ['ear', 'ears', 'earring', 'earrings', 'earwear']],
   ['jaw', ['jaw', 'chin']],
-  ['hair', ['hair', 'bangs', 'fringe', 'ponytail', 'pigtail', 'braid', 'hat', 'cap', 'helmet', 'horn', 'horns', 'antenna']],
+  ['hair', ['hair', 'bangs', 'fringe', 'ponytail', 'pigtail', 'braid', 'hat', 'cap', 'helmet', 'horn', 'horns', 'antenna', 'headwear']],
   ['neck', ['neck']],
   ['forearm', ['forearm', 'lowerarm', 'elbow']],
   ['upperarm', ['upperarm', 'bicep', 'biceps', 'shoulder', 'sleeve']],
   ['hand', ['hand', 'hands', 'fist', 'palm', 'glove', 'gloves', 'finger', 'fingers', 'thumb', 'claw', 'mitt', 'wrist']],
   ['thigh', ['thigh', 'thighs', 'upperleg']],
   ['shin', ['shin', 'shins', 'calf', 'calves', 'lowerleg', 'knee']],
-  ['foot', ['foot', 'feet', 'shoe', 'shoes', 'boot', 'boots', 'toe', 'toes', 'paw', 'paws', 'ankle', 'heel']],
-  ['arm', ['arm', 'arms']],
-  ['leg', ['leg', 'legs']],
+  ['foot', ['foot', 'feet', 'shoe', 'shoes', 'boot', 'boots', 'toe', 'toes', 'footwear', 'paw', 'paws', 'ankle', 'heel']],
+  ['arm', ['arm', 'arms', 'handwear']],
+  ['leg', ['leg', 'legs', 'legwear']],
   ['tail', ['tail']],
   ['wing', ['wing', 'wings']],
-  ['pelvis', ['pelvis', 'hip', 'hips', 'waist', 'pants', 'shorts', 'skirt', 'butt', 'belt', 'groin']],
-  ['head', ['head', 'face', 'skull', 'blush', 'bindi', 'freckles']],
-  ['torso', ['torso', 'body', 'chest', 'trunk', 'belly', 'abdomen', 'stomach', 'shirt', 'spine', 'ribs', 'jacket', 'coat', 'dress', 'top', 'upperbody']],
+  ['pelvis', ['pelvis', 'hip', 'hips', 'waist', 'pants', 'shorts', 'skirt', 'butt', 'belt', 'groin', 'bottomwear']],
+  ['head', ['head', 'face', 'skull', 'blush', 'bindi', 'freckles', 'eyewear']],
+  ['torso', ['torso', 'body', 'chest', 'trunk', 'belly', 'abdomen', 'stomach', 'shirt', 'spine', 'ribs', 'jacket', 'coat', 'dress', 'top', 'upperbody', 'topwear', 'neckwear']],
 ];
 
 const ROLE_OF = new Map(ROLES.flatMap(([role, words]) => words.map((w) => [w, role])));

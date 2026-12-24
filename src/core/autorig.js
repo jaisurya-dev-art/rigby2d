@@ -9,7 +9,7 @@ import { Affine, toAffine } from './math.js';
 import { autoWeights, triangulateMesh } from './meshgeom.js';
 import { makeBone } from './model.js';
 import { Pose } from './pose.js';
-import { PAIRED, classify } from './bodyparts.js';
+import { PAIRED, classify, words } from './bodyparts.js';
 
 const DEG = Math.PI / 180;
 const ARM = ['upperarm', 'forearm', 'hand'];
@@ -20,6 +20,12 @@ const BEND_POSITIVE_IS_CCW = true;
 
 /** Roles a part can be given (by name, position or by hand). 'extra' rides on the nearest bone. */
 export const PART_ROLES = ['head', 'neck', 'torso', 'pelvis', 'upperarm', 'forearm', 'hand', 'arm', 'thigh', 'shin', 'foot', 'leg', 'eye', 'pupil', 'brow', 'mouth', 'nose', 'jaw', 'ear', 'hair', 'tail', 'wing', 'extra'];
+
+/** Which way a character can face: toward the viewer, or the image's left or right (a side view). */
+export const FACINGS = ['front', 'left', 'right'];
+
+/** Names of one layer that holds both limbs of a pair, when it has no side ("legs", "shoes"). */
+const PAIR_NAMES = new Set(['legs', 'legwear', 'feet', 'shoes', 'boots', 'footwear', 'arms', 'hands', 'gloves', 'handwear']);
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -46,13 +52,34 @@ function measure(pose, slot, att, alpha) {
   const iw = alpha?.width ?? Math.max(1, Math.round(att.width));
   const ih = alpha?.height ?? Math.max(1, Math.round(att.height));
   const toWorld = pixelToWorld(pose, slot, att, iw, ih);
-  const step = Math.max(1, Math.ceil(Math.sqrt((iw * ih) / 6000)));
   const points = [];
-  if (alpha) {
-    for (let y = 0; y < ih; y += step) for (let x = 0; x < iw; x += step) if (alpha.data[y * iw + x] >= 64) points.push(toWorld.apply([x + 0.5, y + 0.5]));
+  // The box of the visible pixels first, so a small part on a big, mostly empty layer is sampled as
+  // finely as a big one. A layer with nothing near opaque is measured from its strongest pixels.
+  let peak = 0;
+  if (alpha) for (let i = 0; i < iw * ih; i++) if (alpha.data[i] > peak) peak = alpha.data[i];
+  const visible = Math.max(1, peak >= 64 ? 64 : peak / 2);
+  let [px0, py0, px1, py1, count] = [iw, ih, 0, 0, 0];
+  if (peak) {
+    const { data } = alpha;
+    for (let y = 0, i = 0; y < ih; y++) {
+      for (let x = 0; x < iw; x++, i++) {
+        if (data[i] < visible) continue;
+        count++;
+        if (x < px0) px0 = x;
+        if (x >= px1) px1 = x + 1;
+        if (y < py0) py0 = y;
+        py1 = y + 1;
+      }
+    }
+  } else {
+    [px0, py0, px1, py1] = [0, 0, iw, ih];
+  }
+  const step = Math.max(1, Math.ceil(Math.sqrt(((px1 - px0) * (py1 - py0)) / 6000)));
+  if (peak) {
+    for (let y = py0; y < py1; y += step) for (let x = px0; x < px1; x += step) if (alpha.data[y * iw + x] >= visible) points.push(toWorld.apply([x + 0.5, y + 0.5]));
   }
   if (points.length < 3) {
-    for (let y = 0; y <= 10; y++) for (let x = 0; x <= 10; x++) points.push(toWorld.apply([(x / 10) * iw, (y / 10) * ih]));
+    for (let y = 0; y <= 10; y++) for (let x = 0; x <= 10; x++) points.push(toWorld.apply([px0 + (x / 10) * (px1 - px0), py0 + (y / 10) * (py1 - py0)]));
   }
   const n = points.length;
   const c = points.reduce((s, p) => add(s, p), [0, 0]).map((v) => v / n);
@@ -91,7 +118,18 @@ function measure(pose, slot, att, alpha) {
     y1 = Math.max(y1, p[1]);
   }
   const pixel = (att.width / iw) * (att.height / ih);
-  return { points, c, u, v, amin, amax, pmin, pmax, box: { x0, y0, x1, y1 }, area: n * step * step * pixel, length: amax - amin, thickness: pmax - pmin, toWorld, iw, ih };
+  // A layer without alpha data counts as solid.
+  const area = (alpha ? count : iw * ih) * pixel;
+  return { points, c, u, v, amin, amax, pmin, pmax, box: { x0, y0, x1, y1 }, area, faint: !!alpha && peak < 64, length: amax - amin, thickness: pmax - pmin, toWorld, iw, ih };
+}
+
+/** The same shape measured up and down: the main axis of two legs or shoes side by side says nothing. */
+function upright(g) {
+  const { x0, y0, x1, y1 } = g.box;
+  const c = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const [h, w] = [(y1 - y0) / 2, (x1 - x0) / 2];
+  // One leg is about half as thick as the pair.
+  return { ...g, c, u: [0, 1], v: [-1, 0], amin: -h, amax: h, pmin: -w, pmax: w, length: 2 * h, thickness: Math.min(w, 2 * h) };
 }
 
 /** The ends of a part along its main axis, nearer one first relative to `toward`, pulled in from the edge. */
@@ -108,7 +146,9 @@ function ends(g, toward, pull = 1) {
 /**
  * Finds the parts of unrigged artwork: one per slot on the root bone with an image (region)
  * attachment. `alphaOf(image)` gives { width, height, data (alpha 0-255 per pixel) } or null.
- * Returns parts with their role, side and how the role was found ('name', 'position', 'manual').
+ * Returns parts with their role, side and how the role was found ('name', 'position', 'manual', or
+ * 'empty' for a layer with next to nothing on it: it rides on the nearest bone).
+ * `pair` marks one layer that holds both legs, shoes or arms.
  */
 export function findParts(doc, alphaOf, { roles = {}, sides = {} } = {}) {
   if (doc.bones.length > 1) throw new Error('AutoRig works on unrigged artwork: this project already has bones. Start from a new project with the imported layers.');
@@ -129,19 +169,62 @@ export function findParts(doc, alphaOf, { roles = {}, sides = {} } = {}) {
       role,
       // Only paired parts have sides: "mouth_viseme_L" is a mouth shape, not the mouth's left side.
       side: slot.name in sides ? sides[slot.name] : PAIRED.has(role) ? (found?.side ?? null) : null,
+      fixedSide: slot.name in sides,
       index: found?.index ?? null,
       from: manual ? 'manual' : found ? 'name' : null,
     });
   });
+  // Leftovers of automatic splitting: a few almost transparent pixels under a body part's name. They
+  // must not get a joint of their own, nor shift the others.
+  const box = unionBox(parts);
+  for (const p of parts) if (p.from !== 'manual' && p.g.faint && p.g.area < 0.001 * (box.x1 - box.x0) * (box.y1 - box.y0)) Object.assign(p, { role: 'extra', side: null, from: 'empty' });
+  // "Handwear" is the whole arm, unless the arms are there as well: then it is gloves.
+  const arms = parts.some((p) => ARM.concat('arm').includes(p.role) && !words(p.name).includes('handwear'));
+  if (arms) for (const p of parts) if (p.role === 'arm' && p.from === 'name' && words(p.name).includes('handwear')) p.role = 'hand';
+  for (const p of parts) {
+    if (p.side || p.name in sides || !LEG.concat('leg', 'arm', 'hand').includes(p.role) || !words(p.name).some((w) => PAIR_NAMES.has(w))) continue;
+    if (parts.some((q) => q !== p && q.role === p.role)) continue;
+    p.pair = true;
+    p.g = upright(p.g);
+  }
   guessByPosition(parts);
   return parts;
 }
 
+const unionBox = (parts) => parts.reduce((b, p) => ({ x0: Math.min(b.x0, p.g.box.x0), y0: Math.min(b.y0, p.g.box.y0), x1: Math.max(b.x1, p.g.box.x1), y1: Math.max(b.y1, p.g.box.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+
+/**
+ * Which way the character faces: 'left' or 'right' (of the image) for a side view, else 'front'.
+ * In a side view the face sits off the middle of the head and both feet point the same way.
+ */
+export function facingOf(parts) {
+  const seen = parts.filter((p) => p.from !== 'empty');
+  const side = (sign) => (sign > 0 ? 'right' : 'left');
+  const head = seen.filter((p) => p.role === 'head').sort((a, b) => b.g.area - a.g.area)[0];
+  const face = seen.filter((p) => ['nose', 'mouth', 'eye', 'pupil', 'brow'].includes(p.role));
+  let look = null;
+  if (head && face.length) {
+    const { x0, x1 } = head.g.box;
+    look = (face.reduce((s, p) => s + p.g.c[0], 0) / face.length - (x0 + x1) / 2) / Math.max(1e-6, x1 - x0);
+  }
+  // A foot points from its ankle (the top of its image) toward the toes.
+  const feet = seen.filter((p) => p.role === 'foot' && !p.pair).map(({ g }) => {
+    const { x0, y0, x1, y1 } = g.box;
+    const top = g.points.filter((p) => p[1] >= y1 - (y1 - y0) * 0.25);
+    return ((x0 + x1) / 2 - top.reduce((s, p) => s + p[0], 0) / Math.max(1, top.length)) / Math.max(1e-6, x1 - x0);
+  });
+  const known = feet.length >= 2;
+  const toes = known && feet.every((f) => f > 0.08) ? 1 : known && feet.every((f) => f < -0.08) ? -1 : 0;
+  if (look === null) return toes ? side(toes) : 'front';
+  if (Math.abs(look) >= 0.1 && toes === Math.sign(look)) return side(look);
+  return Math.abs(look) >= 0.2 && !known ? side(look) : 'front';
+}
+
 /** Roles and sides for parts their names do not explain, from where they are relative to the torso. */
 function guessByPosition(parts) {
-  const all = parts.filter((p) => p.role !== 'none');
+  const all = parts.filter((p) => p.role !== 'none' && p.from !== 'empty');
   if (!all.length) return;
-  const box = all.reduce((b, p) => ({ x0: Math.min(b.x0, p.g.box.x0), y0: Math.min(b.y0, p.g.box.y0), x1: Math.max(b.x1, p.g.box.x1), y1: Math.max(b.y1, p.g.box.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+  const box = unionBox(all);
   let torso = all.find((p) => p.role === 'torso');
   if (!torso) {
     // The biggest unnamed part near the middle of the figure.
@@ -171,15 +254,23 @@ function guessByPosition(parts) {
   for (const chain of [['upperarm', 'arm', 'forearm', 'hand'], ['thigh', 'leg', 'shin', 'foot']]) {
     chain.forEach((role, level) => {
       for (const p of all) {
-        if (p.role !== role || p.side) continue;
+        if (p.role !== role || p.side || p.pair) continue;
         const above = all.filter((q) => q.side && chain.indexOf(q.role) >= 0 && chain.indexOf(q.role) < Math.max(level, 2) && q !== p);
         const nearest = level >= 2 ? above.sort((a, b) => dist(a.g.c, p.g.c) - dist(b.g.c, p.g.c))[0] : null;
         p.side = nearest ? nearest.side : sideFromPosition(p);
       }
     });
   }
+  // Eye layers drawn in the same place are one eye, whatever their names say: a splitter may call the
+  // white of a side view's only eye left and its lashes right.
+  const eyes = all.filter((p) => p.role === 'eye').sort((a, b) => b.g.area - a.g.area);
+  for (const p of all) {
+    if (!['eye', 'pupil', 'brow'].includes(p.role) || p.from !== 'name' || p.fixedSide) continue;
+    const over = eyes.find((q) => q.side && Math.abs(q.g.c[0] - p.g.c[0]) < (q.g.box.x1 - q.g.box.x0) * 0.5);
+    if (over) p.side = over.side;
+  }
   // Other paired parts without a side: the figure faces the viewer, so its left is on the image's right.
-  for (const p of all) if (PAIRED.has(p.role) && !p.side) p.side = sideFromPosition(p);
+  for (const p of all) if (PAIRED.has(p.role) && !p.side && !p.pair) p.side = sideFromPosition(p);
 }
 
 // ---- rig --------------------------------------------------------------------------------------
@@ -188,11 +279,14 @@ function guessByPosition(parts) {
  * Builds the rig. Options: meshes ('deforming': meshes for parts that bend across bones,
  * 'all': every part, 'none'), ik (true: IK for two-bone arms and legs), roles and sides
  * ({ slotName: role / side } to override the detection; role 'none' leaves a part on the root).
- * Returns a report: { parts: [{ name, role, side, from, bone, mesh }], bones, ik, warnings }.
+ * `facing` ('front', 'left' or 'right') overrides which way the character was found to face: in a side
+ * view knees bend forward and elbows back.
+ * Returns a report: { parts: [{ name, role, side, from, bone, mesh }], bones, ik, facing, warnings }.
  */
 export function autoRig(doc, alphaOf, options = {}) {
   const { meshes = 'deforming', ik = true } = options;
   const parts = findParts(doc, alphaOf, options).filter((p) => p.role !== 'none');
+  const facing = FACINGS.includes(options.facing) ? options.facing : facingOf(parts);
   const warnings = [];
   const frames = [new Pose(doc).world[0]];
   const tips = [[0, 0]];
@@ -294,6 +388,11 @@ export function autoRig(doc, alphaOf, options = {}) {
   // Face: a small bone per feature at its center; pupils follow their eye.
   const featureBones = new Map();
   const featureOrder = ['jaw', 'eye', 'brow', 'nose', 'mouth', 'pupil'];
+  // A side view shows one eye, and its layers may disagree about which one it is.
+  const eyeOf = (side) => {
+    const eyes = [...featureBones].filter(([key]) => key === 'eye' || key.startsWith('eye_')).map(([, b]) => b);
+    return featureBones.get(`eye${sfx(side)}`) ?? (eyes.length === 1 ? eyes[0] : undefined);
+  };
   for (const role of featureOrder) {
     for (const p of byRole(role)) {
       const key = `${role}${sfx(p.side)}`;
@@ -301,7 +400,7 @@ export function autoRig(doc, alphaOf, options = {}) {
         own(p, featureBones.get(key));
         continue;
       }
-      const parent = (role === 'pupil' && featureBones.get(`eye${sfx(p.side)}`)) || (role === 'mouth' && featureBones.get('jaw')) || headBone;
+      const parent = (role === 'pupil' && eyeOf(p.side)) || (role === 'mouth' && featureBones.get('jaw')) || headBone;
       const c = role === 'jaw' ? [p.g.c[0], p.g.box.y1] : p.g.c;
       const b = bone(key, parent, c, add(c, [Math.max(1, (p.g.box.x1 - p.g.box.x0) * 0.4), 0]));
       featureBones.set(key, b);
@@ -331,7 +430,7 @@ export function autoRig(doc, alphaOf, options = {}) {
   const iks = [];
   const limb = (names, generic, side, parent, anchor) => {
     const [upperRole, lowerRole, endRole] = names;
-    const pick = (role) => byRole(role, side);
+    const pick = (role) => byRole(role, side).filter((p) => !owners.has(p));
     const chain = [pick(upperRole)[0], pick(lowerRole)[0], pick(endRole)[0]];
     // Generic "arm" / "leg" layers fill the missing upper and lower parts, nearest the body first.
     const gen = pick(generic).sort((a, b) => dist(a.g.c, anchor) - dist(b.g.c, anchor));
@@ -374,7 +473,8 @@ export function autoRig(doc, alphaOf, options = {}) {
       const [a, b] = made;
       const target = bone(`ik_${names[2]}${sfx(side)}`, 0, tips[b], add(tips[b], [Math.max(1, doc.bones[b].length * 0.2), 0]));
       // Bend the way the artwork bends. A straight limb bends its middle joint away from the body
-      // (elbows out and down, knees out); the IK settings can flip it.
+      // (elbows out and down, knees out), or in a side view knees forward and elbows back. The IK
+      // settings can flip it.
       const root = frames[a].apply([0, 0]);
       const d1 = sub(tips[a], root);
       const d2 = sub(tips[b], tips[a]);
@@ -382,7 +482,8 @@ export function autoRig(doc, alphaOf, options = {}) {
       if (Math.abs(cross) < 0.05 * Math.hypot(...d1) * Math.hypot(...d2)) {
         const along = sub(tips[b], root);
         const outward = root[0] >= neckBase[0] ? 1 : -1;
-        const prefer = generic === 'arm' ? [outward, -0.5] : [outward, 0];
+        const ahead = facing === 'right' ? 1 : -1;
+        const prefer = facing === 'front' ? (generic === 'arm' ? [outward, -0.5] : [outward, 0]) : generic === 'arm' ? [-ahead, -0.5] : [ahead, 0.5];
         let w = [-along[1], along[0]];
         if (w[0] * prefer[0] + w[1] * prefer[1] < 0) w = mul(w, -1);
         // A joint pushed toward w gives a chain whose cross product has the sign of -(along x w).
@@ -393,6 +494,11 @@ export function autoRig(doc, alphaOf, options = {}) {
       iks.push(doc.bones[target].name);
     }
   };
+  // Both legs in one layer bend together, as one limb. Both arms have the body between them, so they
+  // stay with the chest.
+  const pairs = parts.filter((p) => p.pair && !p.side);
+  for (const p of pairs) if (p.role === 'arm' || p.role === 'hand') own(p, upper);
+  if (pairs.length) warnings.push(`Both sides in one layer: ${pairs.map((p) => p.name).join(', ')}. Put the left and the right one on their own layers so they can move apart.`);
   for (const side of ['l', 'r', null]) {
     limb(ARM, 'arm', side, upper, chest ? lerp2(frames[chest].apply([0, 0]), neckBase, 0.85) : neckBase);
     limb(LEG, 'leg', side, hip, frames[hip].apply([0, 0]));
@@ -441,11 +547,13 @@ export function autoRig(doc, alphaOf, options = {}) {
     slot.bone = bones[0];
     report.push({ name: p.name, role: p.role, side: p.side, from: p.from, bone: doc.bones[bones[0]].name, ...(bones.length > 1 ? { bones: bones.map((b) => doc.bones[b].name) } : {}), mesh });
   }
-  const unknown = report.filter((r) => r.role === 'extra').map((r) => r.name);
+  const empty = report.filter((r) => r.from === 'empty').map((r) => r.name);
+  if (empty.length) warnings.push(`Almost empty layers, safe to delete: ${empty.join(', ')}.`);
+  const unknown = report.filter((r) => r.role === 'extra' && r.from !== 'empty').map((r) => r.name);
   if (unknown.length) warnings.push(`Not identified, attached to the nearest bone: ${unknown.join(', ')}. Rename the layers (e.g. "arm_l", "head") or set their roles to rig them.`);
   const err = doc.validate();
   if (err) throw new Error(`AutoRig made an invalid rig: ${err}`);
-  return { parts: report, bones: doc.bones.slice(1).map((b) => b.name), ik: iks, warnings };
+  return { parts: report, bones: doc.bones.slice(1).map((b) => b.name), ik: iks, facing, warnings };
 }
 
 function segmentDistance(p, a, b) {

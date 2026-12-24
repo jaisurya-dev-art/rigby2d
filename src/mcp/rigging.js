@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { PART_ROLES, autoRig, findParts } from '../core/autorig.js';
+import { FACINGS, PART_ROLES, autoRig, facingOf, findParts } from '../core/autorig.js';
 import { makeAttachment, makeSlot, Skeleton, uniqueName } from '../core/model.js';
 import { transform } from '../core/math.js';
 import { mapBones, retarget } from '../core/retarget.js';
@@ -215,7 +215,7 @@ export function createRiggingTools(ws) {
         } catch (e) {
           throw wrapError(e);
         }
-        return { parts: parts.map(partSummary), unidentified: parts.filter((p) => !p.from || p.role === 'extra').map((p) => p.name) };
+        return { parts: parts.map(partSummary), facing: facingOf(parts.filter((p) => p.role !== 'none')), unidentified: parts.filter((p) => !p.from || (p.role === 'extra' && p.from !== 'empty')).map((p) => p.name) };
       },
     },
     {
@@ -230,6 +230,7 @@ export function createRiggingTools(ws) {
           psd_file: PSD,
           meshes: { type: 'string', enum: ['deforming', 'all', 'none'], description: "'deforming' (default): meshes for parts that bend across bones; 'all': every part; 'none'." },
           ik: { type: 'boolean', description: 'IK for two-bone arms and legs (default true).' },
+          facing: { type: 'string', enum: FACINGS, description: "Which way the character faces: the viewer ('front'), or the image's left or right (a side view, where knees bend forward and elbows back). Default: detected." },
           roles: ROLES,
           sides: SIDES,
           output: { ...OUTPUT, description: 'Where to save. Required with psd_file (a new .rigby file).' },

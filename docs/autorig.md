@@ -16,7 +16,9 @@ to arms and legs.
    AutoRig found for it, and whether it was **found by** the layer's name or its position.
 3. Correct any row that is wrong, or choose *— leave unrigged —* for layers that should not move
    (a background, a shadow you will place by hand).
-4. Press **Generate rig**. It is one undo step.
+4. Check **Character faces**. AutoRig detects whether the character looks at the viewer or to one side.
+   In a side view, knees bend forward and elbows back.
+5. Press **Generate rig**. It is one undo step.
 
 ![The AutoRig dialog: each layer with its detected part and side](images/autorig-dialog.jpg "Every row can be corrected before generating")
 
@@ -34,8 +36,8 @@ to arms and legs.
   - A single layer for a whole arm or leg is split into two bones and turned into a weighted mesh,
     so it bends at the elbow or knee.
   - IK targets (`ik_hand_l`, `ik_foot_r`, …) are added for two-bone limbs. A limb drawn bent keeps
-    its bend direction; a straight one bends its middle joint away from the body. Flip **Bend** in
-    the IK settings to reverse it.
+    its bend direction; a straight one bends its middle joint away from the body, or, in a side view,
+    knees forward and elbows back. Flip **Bend** in the IK settings to reverse it.
 - **Face**: small bones for the eyes, pupils (following their eye), brows, nose, mouth and jaw, under
   the head.
 - **Extras**: hair and ears hang from the head, wings from the chest, and tails from the hip as a
@@ -62,6 +64,14 @@ Names are read loosely: case, separators and word order do not matter. `L_UpperA
 
 **Sides**: `l`, `left`, `r` or `right`, anywhere in the name. Sides are the **character's**. When a
 layer has no side, AutoRig assumes the character faces you, so its left is on the image's right.
+
+**Layers from an automatic splitter**, such as `topwear`, `handwear-l`, `legwear`, `footwear` and
+`irides`, are understood too:
+
+- `handwear` is the whole arm, unless the arms have layers of their own. Then it is a glove.
+- When both legs are in one layer, they bend together as one leg. For a walk or run, put each leg and
+  each shoe on its own layer first. The log says which layers to split.
+- Almost empty layers get no bones, and the log lists them so you can delete them.
 
 **Alternate images** of a part, such as `hand_open` and `hand_fist` or `mouth_A` and `mouth_O`,
 share the part's bone, and their slot gets each alternate as an attachment.

@@ -2,7 +2,7 @@
 // Dialogs for Rigby AutoRig (rig imported artwork in one step) and animation retargeting (bring
 // animations over from another character).
 
-import { PART_ROLES, autoRig, findParts } from '../core/autorig.js';
+import { PART_ROLES, autoRig, facingOf, findParts } from '../core/autorig.js';
 import { mapBones, retarget, skeletonHeight } from '../core/retarget.js';
 import { track } from './analytics.js';
 import { Mode } from './app.js';
@@ -41,7 +41,7 @@ export function openAutoRig(app) {
     className: 'modal-wide autorig-dialog',
   });
   const fill = fillWith(body);
-  const choice = { roles: {}, sides: {}, meshes: 'deforming', ik: true };
+  const choice = { roles: {}, sides: {}, meshes: 'deforming', ik: true, facing: null };
 
   // Fresh artwork from a PSD, an SVG or same-size PNGs (one per part, landing where they were drawn):
   // in a new project when this one already has some.
@@ -52,6 +52,7 @@ export function openAutoRig(app) {
     await (kind === 'svg' ? app.importSvg() : kind === 'png' ? app.importImages() : app.importPsd());
     choice.roles = {};
     choice.sides = {};
+    choice.facing = null;
     draw();
   };
 
@@ -89,6 +90,8 @@ export function openAutoRig(app) {
       // Messages from core/autorig.js (no translations there) are translated here.
       problem = t(log.errorMessage(e));
     }
+    // Almost empty layers need no attention: they come last.
+    parts?.sort((a, b) => (a.from === 'empty') - (b.from === 'empty'));
     const rows = parts?.map((p, i) =>
       h(
         'tr',
@@ -122,7 +125,7 @@ export function openAutoRig(app) {
             },
           ),
         ),
-        h('td', { class: 'weak' }, { name: t('name'), position: t('position'), manual: t('you') }[p.from] ?? '?'),
+        h('td', { class: 'weak' }, { name: t('name'), position: t('position'), manual: t('you'), empty: t('almost empty') }[p.from] ?? '?'),
       ),
     );
     const imports = (again) => [
@@ -131,6 +134,7 @@ export function openAutoRig(app) {
       ['png', again ? t('Start over from PNGs…') : t('Import PNGs…')],
     ];
     const ready = !!parts?.length;
+    const facings = { front: t('the viewer'), left: t('left'), right: t('right') };
     fill(
       problem ? hint(problem, { tone: 'danger' }) : null,
       !problem && !ready ? hint(t('Import layered artwork first: a PSD or SVG with a layer per body part, or same-size PNGs, one per part.'), { docs: 'autorig' }) : null,
@@ -151,6 +155,20 @@ export function openAutoRig(app) {
                 choice.meshes,
                 (v) => (choice.meshes = v),
               ),
+            ),
+            ...fieldRow(
+              t('Character faces'),
+              select(
+                [
+                  ['', t('Detect ({facing})', { facing: facings[facingOf(parts.filter((p) => p.role !== 'none'))] })],
+                  ['front', facings.front],
+                  ['left', facings.left],
+                  ['right', facings.right],
+                ],
+                choice.facing ?? '',
+                (v) => (choice.facing = v || null),
+              ),
+              h('span', { class: 'weak' }, t('In a side view, knees bend forward and elbows back.')),
             ),
             ...fieldRow('', checkbox(t('IK for arms and legs'), choice.ik, (on) => (choice.ik = on))),
           )

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { Animation, setKey } from '../src/core/animation.js';
-import { autoRig, findParts } from '../src/core/autorig.js';
+import { autoRig, facingOf, findParts } from '../src/core/autorig.js';
 import { boneKey, classify } from '../src/core/bodyparts.js';
 import { EASE_IN_OUT } from '../src/core/curve.js';
 import { autoWeights } from '../src/core/meshgeom.js';
@@ -136,6 +136,110 @@ test('autorig: mouth shapes have no side, accessories ride on their body part', 
   assert.equal(part('blush').role, 'head');
   assert.equal(part('bindi').role, 'head');
   assert.equal(r.warnings.some((w) => /earring|blush|bindi/.test(w)), false);
+});
+
+/** A character seen from the side, facing the image's right (or left, mirrored). */
+const SIDE_VIEW = [
+  ['arm_l', 30, 230, 24, 150],
+  ['leg_l', 20, 90, 30, 150],
+  ['leg_r', -20, 90, 30, 150],
+  ['torso', 0, 230, 80, 170],
+  ['head', 0, 370, 100, 100],
+  ['nose', 46, 365, 10, 14],
+  ['eye_l', 30, 380, 14, 18],
+  ['mouth', 36, 345, 16, 8],
+  ['arm_r', -30, 230, 24, 150],
+];
+const mirrored = (layers) => layers.map(([n, x, ...rest]) => [n, -x, ...rest]);
+
+/** How far a limb's middle joint moves sideways when its IK target is pulled up. */
+function bendX(doc, target) {
+  const t = doc.boneIndex(target);
+  const [a, b] = doc.ik.find((k) => k.target === t).bones;
+  const rest = new Pose(doc);
+  const [x0] = rest.world[b].apply([0, 0]);
+  const root = rest.world[a].apply([0, 0]);
+  const goal = rest.world[t].apply([0, 0]);
+  const { setup } = doc.bones[t];
+  const saved = { ...setup };
+  Object.assign(setup, { x: goal[0] + (root[0] - goal[0]) * 0.3, y: goal[1] + (root[1] - goal[1]) * 0.3 });
+  const [x1] = new Pose(doc).world[b].apply([0, 0]);
+  Object.assign(setup, saved);
+  return x1 - x0;
+}
+
+test('autorig: in a side view knees bend forward and elbows back', () => {
+  for (const [layers, facing, ahead] of [[SIDE_VIEW, 'right', 1], [mirrored(SIDE_VIEW), 'left', -1]]) {
+    const { doc, alphaOf } = figure(layers);
+    assert.equal(autoRig(doc, alphaOf).facing, facing);
+    for (const foot of ['ik_foot_l', 'ik_foot_r']) assert.ok(bendX(doc, foot) * ahead > 1, `${facing}: ${foot} knee forward`);
+    for (const hand of ['ik_hand_l', 'ik_hand_r']) assert.ok(bendX(doc, hand) * ahead < -1, `${facing}: ${hand} elbow back`);
+  }
+  // A character facing the viewer keeps knees and elbows apart, and the detection can be overruled.
+  const front = figure(CHARACTER);
+  assert.equal(facingOf(findParts(front.doc, front.alphaOf)), 'front');
+  const forced = figure(CHARACTER);
+  assert.equal(autoRig(forced.doc, forced.alphaOf, { facing: 'right' }).facing, 'right');
+  assert.ok(bendX(forced.doc, 'ik_foot_r') > 1);
+});
+
+/** The figure's layers as an automatic splitter gives them: each on a canvas of the same size. */
+function onCanvas(layers, size) {
+  const f = figure(layers);
+  const full = new Map();
+  for (const slot of f.doc.slots) {
+    const att = slot.attachments[0];
+    const small = f.alphaOf(att.name);
+    const data = new Uint8Array(size * size);
+    const left = Math.round(att.offset.x + size / 2 - small.width / 2);
+    const top = Math.round(size - att.offset.y - small.height / 2);
+    for (let y = 0; y < small.height; y++) for (let x = 0; x < small.width; x++) if (left + x >= 0 && left + x < size && top + y >= 0 && top + y < size) data[(top + y) * size + left + x] = small.data[y * small.width + x];
+    full.set(att.name, { width: size, height: size, data });
+    Object.assign(att, { width: size, height: size });
+    Object.assign(att.offset, { x: 0, y: size / 2 });
+  }
+  return { doc: f.doc, alphaOf: (n) => full.get(n) ?? null, full };
+}
+
+test('autorig: small parts on big, mostly empty layers get their joint where they are drawn', () => {
+  const { doc, alphaOf } = onCanvas(SIDE_VIEW, 1024);
+  autoRig(doc, alphaOf);
+  const pose = new Pose(doc);
+  for (const [bone, x, y] of [['nose', 46, 365], ['eye_l', 30, 380], ['mouth', 36, 345]]) {
+    const [bx, by] = head(doc, pose, bone);
+    assert.ok(Math.hypot(bx - x, by - y) < 2, `${bone} at ${bx}, ${by}`);
+  }
+});
+
+test('autorig: the layers of an automatic splitter', () => {
+  const rename = { arm_l: 'handwear-l', arm_r: 'handwear-r', torso: 'topwear', head: 'face', eye_l: 'eyewhite-l' };
+  const layers = SIDE_VIEW.filter(([n]) => !n.startsWith('leg')).map(([n, ...rest]) => [rename[n] ?? n, ...rest]);
+  const f = onCanvas([...layers, ['legwear', 0, 95, 80, 150], ['footwear', 0, 12, 120, 24], ['irides-r', 32, 380, 6, 14], ['eyelash-r', 31, 388, 16, 6], ['wings', 0, 0, 2, 2], ['bottomwear', 0, 0, 2, 2]], 1024);
+  // Two layers with only faint leftovers in a corner.
+  for (const name of ['wings', 'bottomwear']) {
+    const { data } = f.full.get(name);
+    data.fill(0);
+    for (let i = 0; i < 200; i++) data[1020 * 1024 + 800 + i] = 30;
+  }
+  const r = autoRig(f.doc, f.alphaOf);
+  const part = (name) => r.parts.find((p) => p.name === name);
+  assert.deepEqual(['topwear', 'face', 'handwear-l', 'handwear-r', 'legwear', 'footwear', 'eyewhite-l', 'irides-r', 'eyelash-r'].map((n) => part(n).role), ['torso', 'head', 'arm', 'arm', 'leg', 'foot', 'eye', 'pupil', 'eye']);
+  // One eye, though its layers disagree about the side.
+  assert.equal(part('eyelash-r').bone, part('eyewhite-l').bone);
+  assert.equal(r.bones.filter((b) => b.startsWith('eye')).length, 1);
+  // Both legs in one layer bend as one limb, and the report says how to do better.
+  assert.deepEqual(part('legwear').bones, ['thigh', 'shin']);
+  assert.ok(r.ik.includes('ik_foot'));
+  assert.ok(r.warnings.some((w) => /Both sides in one layer: .*legwear/.test(w)));
+  // The leftovers get no bones.
+  assert.equal(part('wings').from, 'empty');
+  assert.equal(r.bones.some((b) => b.startsWith('wing')), false);
+  assert.ok(r.warnings.some((w) => /Almost empty layers.*wings, bottomwear/.test(w)));
+});
+
+test('autorig: handwear is gloves when the arms are drawn too', () => {
+  const { doc, alphaOf } = figure([...SIDE_VIEW, ['handwear_l', 30, 150, 26, 26]]);
+  assert.equal(findParts(doc, alphaOf).find((p) => p.name === 'handwear_l').role, 'hand');
 });
 
 // ---- retargeting ------------------------------------------------------------------------------

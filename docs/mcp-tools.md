@@ -804,6 +804,7 @@ Rigby AutoRig: rig layered artwork in one step. Identifies body parts from layer
 | `psd_file` | string | Layered artwork (.psd) inside the workspace, one layer per body part. Instead of path. |
 | `meshes` | `'deforming'`, `'all'`, `'none'` | 'deforming' (default): meshes for parts that bend across bones; 'all': every part; 'none'. |
 | `ik` | boolean | IK for two-bone arms and legs (default true). |
+| `facing` | `'front'`, `'left'`, `'right'` | Which way the character faces: the viewer ('front'), or the image's left or right (a side view, where knees bend forward and elbows back). Default: detected. |
 | `roles` | object | Override detected roles: { layerName: role }. 'none' leaves a layer unrigged. |
 | `sides` | object | Override sides: { layerName: 'l' \| 'r' }. The character's left (l) is on the image's right when it faces the viewer. |
 | `output` | string | Where to save. Required with psd_file (a new .rigby file). |

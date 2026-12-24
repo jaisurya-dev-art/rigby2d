@@ -302,7 +302,7 @@ export const COMMANDS = {
   },
   autorig: {
     summary: 'Rig layered artwork in one step (a PSD, or an unrigged .rigby): bones, meshes, weights, IK',
-    usage: 'rigby autorig <file.psd|project.rigby> [--out <project.rigby>] [--meshes deforming|all|none] [--no-ik] [--role layer=role]... [--side layer=l|r]... [--dry-run]',
+    usage: 'rigby autorig <file.psd|project.rigby> [--out <project.rigby>] [--meshes deforming|all|none] [--no-ik] [--facing front|left|right] [--role layer=role]... [--side layer=l|r]... [--dry-run]',
     details: 'From a PSD, --out is the new work file (default <psd name>.rigby). A .rigby is rigged in place unless --out is given.\n--dry-run only shows which body part each layer was taken for.',
     positionals: ['input'],
     outputOf: (a) => a.out,
@@ -310,6 +310,7 @@ export const COMMANDS = {
       out: { type: 'string', short: 'o', help: 'Where to save.' },
       meshes: { type: 'string', choices: ['deforming', 'all', 'none'], help: "Meshes for parts that bend across bones (default 'deforming')." },
       ik: { type: 'boolean', help: 'IK for two-bone arms and legs (default on; --no-ik).' },
+      facing: { type: 'string', choices: ['front', 'left', 'right'], help: 'Which way the character faces (default: detected). In a side view knees bend forward and elbows back.' },
       role: { type: 'list', help: "Override a layer's role: layer=role (head, torso, upperarm, ... or none). Repeatable." },
       side: { type: 'list', help: "Override a layer's side: layer=l or layer=r. Repeatable." },
       'dry-run': { type: 'boolean', short: 'n', help: 'Detect body parts only; save nothing.' },
@@ -332,7 +333,7 @@ export const COMMANDS = {
       const sides = pairs(a.side, 'side');
       if (a.dryRun) return callTool(tools, 'detect_parts', drop({ ...source, roles, sides }));
       const output = a.out ?? (psd ? a.input.replace(/\.psd$/i, '') + '.rigby' : undefined);
-      return callTool(tools, 'autorig', drop({ ...source, meshes: a.meshes, ik: a.ik, roles, sides, output, overwrite: a.force }));
+      return callTool(tools, 'autorig', drop({ ...source, meshes: a.meshes, ik: a.ik, facing: a.facing, roles, sides, output, overwrite: a.force }));
     },
   },
   run: {

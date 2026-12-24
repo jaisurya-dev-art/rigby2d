@@ -115,6 +115,7 @@ rigby import-psd hero.psd                    # hero.rigby: one slot per layer, l
 rigby autorig hero.psd --dry-run             # which body part each layer was taken for
 rigby autorig hero.psd --out hero.rigby      # rigged in one step
 rigby autorig hero.psd --role "Layer 7=none" --side "arm 2=l" --meshes all --force
+rigby autorig hero.psd --facing right          # a side view: knees bend forward, elbows back
 ```
 
 `import-psd` follows *File ▸ Import ▸ Photoshop (PSD)*: the canvas' bottom centre is the origin, and hidden layers
