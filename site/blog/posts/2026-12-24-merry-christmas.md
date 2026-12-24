@@ -3,6 +3,7 @@ title: Merry Christmas from Rigby2D
 date: 2026-12-24
 summary: Ten weeks after Rigby2D went public, a thank-you to everyone who starred it, fixed it, translated it and made something with it. And a small look at 0.7.
 image: /docs/images/devlog-christmas-2026.jpg
+video: https://youtu.be/meBd_rz7M74
 tag: Community
 ---
 
@@ -10,7 +11,7 @@ I made a Christmas tree the only way I know how: every branch is a bone, and the
 keyframes.
 
 Ten weeks ago, on October 13, Rigby2D went public. I hoped a few people would try it. Tonight it has
-**695 stars** and **more than 43,000 downloads**, and **29 pull requests** from people who simply
+**704 stars** and **more than 44,000 downloads**, and **29 pull requests** from people who simply
 decided to help. I still can't quite believe it. Thank you.
 
 ## Thank you
