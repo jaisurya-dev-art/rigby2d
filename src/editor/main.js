@@ -363,6 +363,7 @@ function menus() {
       'separator',
       { label: t('Welcome screen…'), action: () => openWelcome(app, { tutorials, whatsNew }) },
       { label: t('Tutorials…'), action: () => tutorials.open() },
+      { label: t('Videos on YouTube'), shortcut: '↗', title: t('The beginner series, one episode at a time'), action: () => openExternal(LINKS.videos) },
       { label: t('Find a command…'), shortcut: sc('app.commands'), action: () => openCommands() },
       { label: t('Keyboard shortcuts…'), action: () => openShortcuts(app) },
       { label: t('Documentation'), shortcut: '↗', action: () => openExternal(LINKS.docs) },

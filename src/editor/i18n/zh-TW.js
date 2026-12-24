@@ -1894,6 +1894,8 @@ export default {
   "The first lesson shows you around in four minutes. The next ones take you from a drawing to a moving character.": "第一課用四分鐘帶你熟悉編輯器，接下來的課程會帶你把一幅繪圖變成會動的角色。",
   "Start the first lesson": "開始第一課",
   "All lessons": "所有課程",
+  "Videos on YouTube": "YouTube 影片",
+  "The beginner series, one episode at a time": "給初學者的系列影片，一集一集地學",
   "Find a setting": "搜尋設定",
   "No setting matches “{query}”.": "找不到符合「{query}」的設定。",
   "Clear search": "清除搜尋",

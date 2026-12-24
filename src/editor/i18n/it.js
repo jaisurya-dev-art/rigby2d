@@ -1857,6 +1857,8 @@ export default {
   "The first lesson shows you around in four minutes. The next ones take you from a drawing to a moving character.": "La prima lezione ti mostra l’editor in quattro minuti. Le successive ti portano da un disegno a un personaggio animato.",
   "Start the first lesson": "Inizia la prima lezione",
   "All lessons": "Tutte le lezioni",
+  "Videos on YouTube": "Video su YouTube",
+  "The beginner series, one episode at a time": "La serie per principianti, un episodio alla volta",
   "Find a setting": "Cerca un’impostazione",
   "No setting matches “{query}”.": "Nessuna impostazione corrisponde a “{query}”.",
   "Clear search": "Cancella ricerca",

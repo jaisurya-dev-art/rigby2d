@@ -19,6 +19,7 @@ const REPO = 'https://github.com/jaisurya-dev-art/rigby2d';
 export const LINKS = {
   docs: `${SITE}docs/`,
   website: SITE,
+  videos: 'https://www.youtube.com/playlist?list=PLGtBTaGXEHLI',
   repo: REPO,
   issues: `${REPO}/issues/new/choose`,
   releaseNotes: VERSION ? `${REPO}/releases/tag/v${VERSION}` : `${REPO}/releases`,

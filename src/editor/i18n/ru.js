@@ -1893,6 +1893,8 @@ export default {
   "The first lesson shows you around in four minutes. The next ones take you from a drawing to a moving character.": "Первый урок за четыре минуты познакомит вас с редактором. Следующие проведут от рисунка до анимированного персонажа.",
   "Start the first lesson": "Начать первый урок",
   "All lessons": "Все уроки",
+  "Videos on YouTube": "Видео на YouTube",
+  "The beginner series, one episode at a time": "Серия для начинающих, выпуск за выпуском",
   "Find a setting": "Найти параметр",
   "No setting matches “{query}”.": "Параметры по запросу «{query}» не найдены.",
   "Clear search": "Очистить поиск",

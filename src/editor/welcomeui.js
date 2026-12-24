@@ -148,6 +148,7 @@ export function openWelcome(app, { tutorials, whatsNew, onClose } = {}) {
         { 'aria-label': t('Learn') },
         h('h4', null, t('Learn')),
         tutorials ? action('graduation-cap', t('Tutorials'), () => tutorials.open(), { title: t('Lessons from drawing to moving character'), detail: progress }) : null,
+        action('play', t('Videos on YouTube'), () => openExternal(LINKS.videos), { external: true, title: t('The beginner series, one episode at a time') }),
         action('book-open', t('Documentation'), () => openExternal(LINKS.docs), { external: true, title: 'rigby2d.com/docs' }),
         whatsNew ? action('sparkles', t("What's new"), () => whatsNew(), { title: version }) : action('sparkles', t("What's new"), () => openExternal(LINKS.releaseNotes), { external: true, title: version }),
       ),

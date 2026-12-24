@@ -1894,6 +1894,8 @@ export default {
   "The first lesson shows you around in four minutes. The next ones take you from a drawing to a moving character.": "第一课用四分钟带你熟悉编辑器，之后的课程带你把一幅绘图变成会动的角色。",
   "Start the first lesson": "开始第一课",
   "All lessons": "全部课程",
+  "Videos on YouTube": "YouTube 视频",
+  "The beginner series, one episode at a time": "面向初学者的系列视频，一集一集地学",
   "Find a setting": "查找设置",
   "No setting matches “{query}”.": "没有匹配“{query}”的设置。",
   "Clear search": "清除搜索",

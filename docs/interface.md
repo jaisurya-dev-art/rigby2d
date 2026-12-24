@@ -380,7 +380,7 @@ Use **File ▸ Import** for new artwork and **File ▸ Reimport** to update exis
 | *What's new in 0.6…* | A short tour of the latest big release. |
 | *Welcome screen…* | New projects and *Open…*, recent work, examples, news and lessons. If you are new, it offers the first lesson. |
 | *Find a command…* | [Command search](#command-search): run any menu item or action by name. |
-| *Tutorials…*, *Keyboard shortcuts…* | Interactive lessons, and every shortcut with a search. |
+| *Tutorials…*, *Videos on YouTube*, *Keyboard shortcuts…* | Interactive lessons, the beginner video series, and every shortcut with a search. |
 | *Documentation* | These pages. |
 | *Connect an AI assistant…* | Sets up the [MCP server](mcp.md) for an AI assistant. |
 | *Get runtimes…* | Download [runtimes](runtimes.md) for this editor version. |
