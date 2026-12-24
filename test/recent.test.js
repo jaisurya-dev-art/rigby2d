@@ -10,6 +10,7 @@ globalThis.localStorage = {
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k),
 };
+const { setLanguage } = await import('../src/editor/i18n.js');
 const { ago, clearRecentProjects, forgetProject, recentProjects, rememberProject, splitPath } = await import('../src/editor/recent.js');
 
 test('projects are listed newest first, once each, up to a limit', () => {
@@ -45,4 +46,19 @@ test('display helpers', () => {
   assert.equal(ago(now - 3 * 3_600_000, now), '3 h ago');
   assert.equal(ago(now - 30 * 3_600_000, now), 'yesterday');
   assert.equal(ago(now - 4 * 86_400_000, now), '4 days ago');
+});
+
+test('recent: times follow the interface language', () => {
+  const now = new Date(2026, 8, 25, 12).getTime();
+  try {
+    setLanguage('it');
+    assert.equal(ago(now - 86400e3, now), 'ieri');
+    assert.match(ago(now - 5 * 60e3, now), /^5 min.* fa$/);
+    setLanguage('zh-CN');
+    assert.equal(ago(now - 1000, now), '现在');
+    assert.equal(ago(now - 3 * 86400e3, now), '3天前');
+  } finally {
+    setLanguage('en');
+  }
+  assert.equal(ago(now - 86400e3, now), 'yesterday');
 });

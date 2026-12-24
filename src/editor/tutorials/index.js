@@ -131,5 +131,11 @@ export function createTutorials(app, viewport, { refresh = () => {} } = {}) {
   /** Starts the first lesson (the tour). */
   const tour = () => start(LESSONS[0]);
 
-  return { open, welcome, tour, coach, arena };
+  /** How many of the lessons are finished. */
+  const progress = () => {
+    const done = finishedLessons();
+    return { done: LESSONS.filter((l) => done.has(l.id)).length, total: LESSONS.length };
+  };
+
+  return { open, welcome, tour, progress, coach, arena };
 }

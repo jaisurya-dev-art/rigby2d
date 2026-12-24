@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// The welcome screen after the splash (Help ▸ Welcome screen): start something new, reopen recent
-// work, open a starter project, or learn. "Show at startup" is a preference (General).
+// The welcome screen after the splash (Help ▸ Welcome screen). The side starts a project and links to
+// help; the main part has the recent work first, then examples and news. Someone new gets the first
+// lesson in place of an empty recent list. "Show at startup" is a preference (General).
 
+import { isCommunityId } from './communitydemos.js';
 import { DEMOS } from './demos.js';
+import { openDemoPicker } from './demoui.js';
 import { LINKS, VERSION } from './helpui.js';
 import { language, statusMessage, t } from './i18n.js';
 import { isDesktop, openExternal, saveDownload } from './platform.js';
@@ -11,7 +14,7 @@ import { newScene } from './sceneui.js';
 import { engineIcon, icon } from './icons.js';
 import { COMMUNITY_URL, DEVLOG_URL, cachedNews, fetchNews, isNew, markSeen } from './news.js';
 import { h } from './widgets.js';
-import { checkbox, closeButton, dialog } from './ui.js';
+import { button, checkbox, closeButton, dialog } from './ui.js';
 import { brandMark } from './brandmark.js';
 
 /** Game starters, made by the website build (site/vite.config.js) from runtimes/phaser/starter. */
@@ -25,6 +28,9 @@ export const STARTERS = [
   },
 ];
 
+/** Recent projects listed before "Show all". */
+const RECENT_SHOWN = 6;
+
 export function openWelcome(app, { tutorials, whatsNew, onClose } = {}) {
   const { el, close } = dialog({ title: t('Welcome to Rigby2D'), className: 'welcome', backdropClass: 'welcome-backdrop', bare: true, onClose });
   const run = (fn) => async () => {
@@ -32,38 +38,56 @@ export function openWelcome(app, { tutorials, whatsNew, onClose } = {}) {
     await fn();
   };
 
-  const action = (name, label, hint, fn) => h('button', { class: 'welcome-action', onclick: run(fn) }, h('span', { class: 'welcome-icon' }, icon(name, 17)), h('span', null, h('b', null, label), h('small', null, hint)));
+  /** A row of the side: an icon, a label and, for a few, a short detail. */
+  const action = (glyph, label, fn, { detail = null, title = null, external = false } = {}) =>
+    h('button', { class: 'welcome-action', title, onclick: external ? fn : run(fn) }, typeof glyph === 'string' ? icon(glyph, 17) : glyph, h('span', null, label), detail ? h('small', null, detail) : null);
+  /** A titled part of the main area, with an optional link beside the title. */
+  const section = (title, link, ...content) => h('section', { class: 'welcome-section' }, h('div', { class: 'welcome-section-head' }, h('h3', null, title), link), ...content);
 
-  const recent = recentProjects().slice(0, 8);
-  const recentList = recent.length
-    ? recent.map((entry) => {
-        const { name, folder } = entry.kind === 'file' ? splitPath(entry.path) : { name: entry.name, folder: t('Demo') };
-        return h('button', { class: 'welcome-recent', title: entry.path ?? entry.name, onclick: run(() => app.openRecent(entry)) }, h('span', { class: 'welcome-recent-icon' }, icon(entry.kind === 'demo' ? 'layers' : 'file-text', 16)), h('span', { class: 'welcome-recent-text' }, h('b', null, name), h('small', null, `${folder} · ${ago(entry.time)}`)));
-      })
-    : [h('p', { class: 'weak' }, t('Projects you open or save appear here.'))];
+  // Recent work: the newest few, the rest behind "Show all".
+  const recent = recentProjects();
+  const lessons = tutorials?.progress();
+  const recentRow = (entry) => {
+    const demo = entry.kind === 'demo';
+    const { name, folder } = demo ? { name: entry.name ?? entry.id, folder: isCommunityId(entry.id) ? t('Community') : t('Demo') } : splitPath(entry.path);
+    const thumbnail = demo && DEMOS.find((d) => d.id === entry.id)?.thumbnail;
+    return h(
+      'button',
+      { class: 'welcome-recent', title: entry.path ?? name, onclick: run(() => app.openRecent(entry)) },
+      h('span', { class: 'welcome-recent-icon' }, thumbnail ? h('img', { src: thumbnail, alt: '' }) : icon(demo ? 'layers' : 'file-text', 17)),
+      h('span', { class: 'welcome-recent-text' }, h('b', null, name), h('small', null, `${ago(entry.time)} · ${folder}`)),
+    );
+  };
+  const recentGrid = h('div', { class: 'welcome-recents' }, recent.slice(0, RECENT_SHOWN).map(recentRow));
+  const showAll = h('button', { class: 'link', onclick: () => (recentGrid.replaceChildren(...recent.map(recentRow)), showAll.remove(), recentGrid.children[RECENT_SHOWN].focus()) }, t('Show all'));
+  const newcomer = !recent.length && lessons && !lessons.done;
+  const first = newcomer
+    ? h(
+        'section',
+        { class: 'welcome-lesson' },
+        h('span', { class: 'welcome-lesson-mark' }, icon('graduation-cap', 26)),
+        h('div', null, h('h3', null, t('New to Rigby2D?')), h('p', null, t('The first lesson shows you around in four minutes. The next ones take you from a drawing to a moving character.'))),
+        h('div', { class: 'welcome-lesson-buttons' }, button(t('Start the first lesson'), { kind: 'primary', onclick: run(() => tutorials.tour()) }), button(t('All lessons'), { kind: 'ghost', onclick: run(() => tutorials.open()) })),
+      )
+    : section(t('Recent'), recent.length > RECENT_SHOWN ? showAll : null, recent.length ? recentGrid : h('p', { class: 'weak' }, t('Projects you open or save appear here.')));
 
-  /** A starter card: a thumbnail, or an art tile with an icon (`art`: { icon } or { engine }, `tone`). */
-  const card = ({ img, art, tone, tag, title, text, fn }) =>
+  /** An example: a thumbnail, or an art tile with an engine's logo. */
+  const card = ({ img, engine, tag, title, text, fn }) =>
     h(
       'button',
-      { class: 'welcome-card', onclick: run(fn) },
+      { class: 'welcome-card', title: text, onclick: run(fn) },
       img
         ? h('img', { src: img, alt: '', loading: 'lazy', onerror: (e) => (e.target.style.visibility = 'hidden') })
-        : h('div', { class: `welcome-card-art tone-${tone}` }, art.engine ? engineIcon(art.engine, 40) : icon(art.icon, 38)),
-      h('span', { class: 'welcome-tag' }, tag),
+        : h('div', { class: 'welcome-card-art' }, engineIcon(engine, 40)),
       h('b', null, title),
-      h('small', null, text),
+      h('small', null, tag),
     );
 
-  const starters = [
-    card({ art: { icon: 'gamepad-2' }, tone: 'blue', tag: t('Template'), title: t('Game character'), text: t('An empty project for a game character: bones, meshes, skins and animations for the runtimes.'), fn: () => app.newDocument('game') }),
-    card({ art: { icon: 'clapperboard' }, tone: 'rose', tag: t('Template'), title: t('Film shot'), text: t('An empty film project: 4K output, a camera, audio and lip-sync, rendered to video.'), fn: () => app.newDocument('film') }),
-    card({ art: { icon: 'users' }, tone: 'violet', tag: t('Template'), title: t('Scene'), text: t('Several characters on one stage, with clips, parallax and a camera.'), fn: () => newScene(app) }),
-    ...DEMOS.map((d) => card({ img: d.thumbnail, tag: t('Demo'), title: d.name, text: t(d.description), fn: () => app.openDemo(d.id) })),
+  const examples = [
+    ...DEMOS.slice(0, 4 - STARTERS.length).map((d) => card({ img: d.thumbnail, tag: t('Demo'), title: d.name, text: t(d.description), fn: () => app.openDemo(d.id) })),
     ...STARTERS.map((s) =>
       card({
-        art: { engine: s.id },
-        tone: 'phaser',
+        engine: s.id,
         tag: t('Game starter'),
         title: t(s.name),
         text: t(s.description),
@@ -76,72 +100,73 @@ export function openWelcome(app, { tutorials, whatsNew, onClose } = {}) {
   ];
 
   // What's new: the newest devlog posts, from the last copy at once, then fresh from the website.
-  const newsRow = h('div', { class: 'welcome-news', hidden: true });
-  const drawNews = (news) => {
+  const news = h('div', { class: 'welcome-news-list' });
+  const newsRow = section(t('News'), h('button', { class: 'link', onclick: () => openExternal(DEVLOG_URL) }, t('Devlog')), news);
+  newsRow.hidden = true;
+  const drawNews = (latest) => {
     // Posts written for one language show only to people using the editor in it.
-    const items = (news?.items ?? []).filter((i) => !i.lang || i.lang === language()).slice(0, 3);
+    const items = (latest?.items ?? []).filter((i) => !i.lang || i.lang === language()).slice(0, 3);
     newsRow.hidden = !items.length;
     if (!items.length) return;
-    newsRow.replaceChildren(
-      h('div', { class: 'welcome-news-head' }, h('h4', null, t("What's new")), h('button', { class: 'link', onclick: () => openExternal(DEVLOG_URL) }, `${t('Devlog')} ↗`)),
-      h(
-        'div',
-        { class: 'welcome-news-list' },
-        ...items.map((item) =>
-          h(
-            'button',
-            { class: 'welcome-post', title: item.url, onclick: () => openExternal(item.url) },
-            item.image ? h('img', { src: item.image, alt: '', onerror: (e) => e.target.remove() }) : null,
-            h('span', { class: 'welcome-post-text' }, h('small', null, item.date, isNew(item) ? h('span', { class: 'welcome-new' }, t('New')) : null), h('b', null, item.title)),
-          ),
+    news.replaceChildren(
+      ...items.map((item) =>
+        h(
+          'button',
+          { class: 'welcome-post', title: item.title, onclick: () => openExternal(item.url) },
+          item.image ? h('img', { src: item.image, alt: '', onerror: (e) => e.target.remove() }) : null,
+          h('span', { class: 'welcome-post-text' }, h('b', null, item.title), h('small', null, item.date, isNew(item) ? h('span', { class: 'welcome-new' }, t('New')) : null)),
         ),
       ),
     );
   };
   drawNews(cachedNews());
-  fetchNews().then((news) => {
-    drawNews(news);
-    markSeen(news?.updated);
+  fetchNews().then((latest) => {
+    drawNews(latest);
+    markSeen(latest?.updated);
   });
 
   const show = checkbox(t('Show this at startup'), app.prefs.get('general.welcome'), (on) => app.prefs.set('general.welcome', on));
 
+  const version = VERSION ? `${t('Version')} ${VERSION}` : t('Development build');
+  const progress = lessons?.done ? `${lessons.done}/${lessons.total}` : null;
+
   el.append(
+    h(
+      'aside',
+      { class: 'welcome-side' },
+      h('div', { class: 'welcome-brand' }, brandMark(34), h('div', null, h('b', null, 'Rigby2D'), h('small', null, version))),
       h(
-        'aside',
-        { class: 'welcome-side' },
-        h('div', { class: 'welcome-brand' }, brandMark(34), h('div', null, h('b', null, t('Rigby2D')), h('small', null, VERSION ? `${t('Version')} ${VERSION}` : t('Development build')))),
-        h('h4', null, t('Start')),
-        action('plus', t('New game project'), t('Characters for games'), () => app.newDocument('game')),
-        action('plus', t('New film project'), t('Animation rendered to video'), () => app.newDocument('film')),
-        action('folder-open', t('Open…'), t('A .rigby work file, or a skeleton .json / .skel'), () => app.openDialog()),
+        'nav',
+        { 'aria-label': t('Start') },
+        action('gamepad-2', t('New game project'), () => app.newDocument('game'), { title: t('An empty project for a game character: bones, meshes, skins and animations for the runtimes.') }),
+        action('clapperboard', t('New film project'), () => app.newDocument('film'), { title: t('An empty film project: 4K output, a camera, audio and lip-sync, rendered to video.') }),
+        action('users', t('New scene'), () => newScene(app), { title: t('Several characters on one stage, with clips, parallax and a camera.') }),
+        action('folder-open', t('Open…'), () => app.openDialog(), { title: t('A .rigby work file, or a skeleton .json / .skel') }),
+      ),
+      h(
+        'nav',
+        { 'aria-label': t('Learn') },
         h('h4', null, t('Learn')),
-        tutorials ? action('play', t('Take the tour'), t('Four minutes around the editor'), () => tutorials.tour()) : null,
-        tutorials ? action('graduation-cap', t('Tutorials'), t('Lessons from drawing to moving character'), () => tutorials.open()) : null,
-        action('book-open', t('Documentation'), 'rigby2d.com/docs', () => openExternal(LINKS.docs)),
-        action('sparkles', t("What's new"), VERSION ? `${t('Version')} ${VERSION}` : '', () => (whatsNew ? whatsNew() : openExternal(LINKS.releaseNotes))),
-        action('users', t('Community'), t('Discord'), () => openExternal(COMMUNITY_URL)),
-        action('star', t('Star on GitHub'), t('Help other animators find Rigby2D'), () => openExternal(LINKS.repo)),
+        tutorials ? action('graduation-cap', t('Tutorials'), () => tutorials.open(), { title: t('Lessons from drawing to moving character'), detail: progress }) : null,
+        action('book-open', t('Documentation'), () => openExternal(LINKS.docs), { external: true, title: 'rigby2d.com/docs' }),
+        whatsNew ? action('sparkles', t("What's new"), () => whatsNew(), { title: version }) : action('sparkles', t("What's new"), () => openExternal(LINKS.releaseNotes), { external: true, title: version }),
       ),
       h(
-        'main',
-        { class: 'welcome-main' },
-        h('header', { class: 'welcome-head' }, h('h2', null, t('Welcome to Rigby2D')), closeButton(close)),
-        h(
-          'button',
-          { class: 'welcome-community', onclick: () => openExternal(COMMUNITY_URL) },
-          h('span', { class: 'welcome-community-mark' }, engineIcon('discord', 26)),
-          h('span', { class: 'welcome-community-text' }, h('b', null, t('Join our Discord')), h('small', null, t('Show your work, get help, and hear about every release first.'))),
-          h('span', { class: 'welcome-community-join' }, t('Join')),
-        ),
-        newsRow,
-        h('h4', null, t('Recent')),
-        h('div', { class: 'welcome-recents' }, ...recentList),
-        h('h4', null, t('Starter projects')),
-        h('div', { class: 'welcome-cards' }, ...starters),
-        h('footer', { class: 'welcome-foot' }, show, isDesktop ? null : h('small', { class: 'weak' }, t('Tip: the desktop app adds backups, detachable panels and auto-update.'))),
+        'nav',
+        { class: 'welcome-links', 'aria-label': t('Community') },
+        h('h4', null, t('Community')),
+        action(engineIcon('discord', 17), t('Join our Discord'), () => openExternal(COMMUNITY_URL), { external: true, title: t('Show your work, get help, and hear about every release first.') }),
+        action('star', t('Star on GitHub'), () => openExternal(LINKS.repo), { external: true, title: t('Help other animators find Rigby2D') }),
       ),
+    ),
+    h(
+      'main',
+      { class: 'welcome-main' },
+      h('header', { class: 'welcome-head' }, h('h2', null, t('Welcome to Rigby2D')), closeButton(close)),
+      h('div', { class: 'welcome-body' }, first, section(t('Examples'), h('button', { class: 'link', onclick: run(() => openDemoPicker(app)) }, t('All demos')), h('div', { class: 'welcome-cards' }, examples)), newsRow),
+      h('footer', { class: 'welcome-foot' }, show, isDesktop ? null : h('small', { class: 'weak' }, t('Tip: the desktop app adds backups, detachable panels and auto-update.'))),
+    ),
   );
-  el.querySelector('.welcome-action')?.focus();
+  (newcomer ? el.querySelector('.welcome-lesson button') : (el.querySelector('.welcome-recent') ?? el.querySelector('.welcome-action')))?.focus();
   return close;
 }

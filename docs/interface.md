@@ -378,7 +378,7 @@ Use **File ▸ Import** for new artwork and **File ▸ Reimport** to update exis
 | Item | What it does |
 | --- | --- |
 | *What's new in 0.6…* | A short tour of the latest big release. |
-| *Welcome screen…* | New projects, recent work, demos and lessons. |
+| *Welcome screen…* | New projects and *Open…*, recent work, examples, news and lessons. If you are new, it offers the first lesson. |
 | *Find a command…* | [Command search](#command-search): run any menu item or action by name. |
 | *Tutorials…*, *Keyboard shortcuts…* | Interactive lessons, and every shortcut with a search. |
 | *Documentation* | These pages. |

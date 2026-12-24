@@ -3422,8 +3422,9 @@ kbd {
 .modal.welcome {
   display: flex;
   flex-direction: row;
+  gap: 0;
   width: min(1080px, calc(100vw - 32px));
-  height: min(700px, calc(100vh - 48px));
+  height: min(610px, calc(100vh - 48px));
   padding: 0;
   overflow: hidden;
   border-radius: 14px;
@@ -3431,40 +3432,42 @@ kbd {
 .welcome-side {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 18px;
   flex: none;
-  width: 260px;
-  padding: 22px 14px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-tint, rgb(90, 143, 214)) 10%, transparent), transparent 40%), var(--bg);
+  width: 236px;
+  padding: 22px 12px 14px;
+  background: var(--bg);
   border-right: 1px solid var(--border);
   overflow: auto;
+}
+.welcome-side nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.welcome-side .welcome-links {
+  margin-top: auto;
 }
 .welcome-brand {
   display: flex;
   align-items: center;
   gap: 11px;
-  margin: 0 8px 14px;
+  margin: 0 10px;
 }
 .welcome-brand b {
   display: block;
   font-size: 17px;
-  letter-spacing: 0.01em;
   color: var(--text);
 }
-.welcome-brand small,
-.welcome-action small,
-.welcome-recent small {
+.welcome-brand small {
   display: block;
   color: var(--weak);
   font-size: 12px;
-  line-height: 1.4;
 }
 .welcome h4 {
-  margin: 16px 8px 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 0 10px 5px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--weak);
 }
 .welcome-action {
@@ -3472,169 +3475,221 @@ kbd {
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 8px;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
   text-align: left;
+  white-space: normal;
+  color: var(--text);
   background: transparent;
-  border-radius: 9px;
+  border: 0;
+  border-radius: 8px;
 }
 .welcome-action:hover {
   background: var(--hover);
 }
-.welcome-action b {
-  display: block;
-  color: var(--text);
-  font-weight: 500;
-}
-.welcome-icon {
-  display: grid;
-  place-items: center;
+.welcome-action svg {
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+  color: var(--weak);
+}
+.welcome-action:hover svg {
   color: var(--accent);
 }
-.welcome-action:hover .welcome-icon {
-  border-color: var(--accent);
+.welcome-action span {
+  flex: 1;
+}
+.welcome-action small {
+  color: var(--weak);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .welcome-main {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  padding: 22px 26px;
-  overflow: auto;
+  padding: 0;
+  gap: 0;
 }
 .welcome-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 20px 20px 0 28px;
 }
 .welcome-head h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   color: var(--text);
 }
+.welcome-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 24px;
+  min-height: 0;
+  padding: 18px 28px 20px;
+  overflow: auto;
+}
+.welcome-section[hidden] {
+  display: none;
+}
+.welcome-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.welcome-section h3,
+.welcome-lesson h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.welcome-section p {
+  margin: 0;
+}
+.welcome-section-head .link {
+  height: auto;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--ui-accent);
+  background: none;
+  border: 0;
+}
+.welcome-section-head .link:hover {
+  text-decoration: underline;
+}
+/* Someone new: the first lesson, where the recent projects will be. */
+.welcome-lesson {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  background: var(--accent-soft);
+  border-radius: 12px;
+}
+.welcome-lesson-mark {
+  flex: none;
+  color: var(--accent);
+}
+.welcome-lesson > div:nth-child(2) {
+  flex: 1;
+}
+.welcome-lesson p {
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+.welcome-lesson-buttons {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 4px;
+}
 .welcome-recents {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 10px;
+  margin: 0 -8px;
 }
 .welcome-recent {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 11px;
+  height: auto;
+  padding: 7px 8px;
   text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: 0;
   border-radius: 9px;
   overflow: hidden;
 }
 .welcome-recent:hover {
-  border-color: var(--accent);
+  background: var(--hover);
 }
 .welcome-recent-icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 36px;
   border-radius: 7px;
-  background: var(--accent-soft);
-  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--weak);
+  overflow: hidden;
+}
+.welcome-recent-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .welcome-recent-text {
   min-width: 0;
 }
-.welcome-recent b {
+.welcome-recent b,
+.welcome-recent small {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.welcome-recent b {
   color: var(--text);
   font-weight: 500;
 }
+.welcome-recent small {
+  color: var(--weak);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .welcome-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 .welcome-card {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 0 12px;
+  height: auto;
+  padding: 0;
   text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-  transition:
-    border-color 0.15s,
-    transform 0.15s,
-    box-shadow 0.15s;
-}
-.welcome-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  white-space: normal;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
 }
 .welcome-card img,
 .welcome-card-art {
   width: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
+  margin-bottom: 8px;
   background: var(--bg);
-  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.welcome-card:hover {
+  background: transparent;
+}
+.welcome-card:hover img,
+.welcome-card:hover .welcome-card-art {
+  border-color: var(--accent);
 }
 .welcome-card-art {
   display: grid;
   place-items: center;
   color: rgba(255, 255, 255, 0.92);
-}
-.welcome-card-art.tone-blue {
-  background: radial-gradient(circle at 30% 20%, #4f86d6, #1f3557);
-}
-.welcome-card-art.tone-rose {
-  background: radial-gradient(circle at 30% 20%, #d0647e, #4a1f2e);
-}
-.welcome-card-art.tone-violet {
-  background: radial-gradient(circle at 30% 20%, #8a6ad8, #2c2152);
-}
-.welcome-card-art.tone-phaser {
   background: radial-gradient(circle at 30% 20%, #7b5cd6, #1d2b4f);
-}
-.welcome-tag {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-.welcome-card b,
-.welcome-card small {
-  padding: 0 12px;
 }
 .welcome-card b {
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.35;
 }
 .welcome-card small {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   color: var(--weak);
   font-size: 12px;
   line-height: 1.45;
@@ -3644,12 +3699,42 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: auto;
-  padding-top: 18px;
+  padding: 11px 28px;
+  border-top: 1px solid var(--border);
 }
+/* A narrow window: the side goes on top, as columns. */
 @media (max-width: 760px) {
+  .modal.welcome {
+    flex-direction: column;
+    overflow: auto;
+  }
   .welcome-side {
-    display: none;
+    flex-flow: row wrap;
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  .welcome-brand {
+    width: 100%;
+  }
+  .welcome-side nav {
+    flex: 1 1 180px;
+  }
+  .welcome-side .welcome-links {
+    margin-top: 0;
+  }
+  .welcome-main {
+    flex: none;
+  }
+  .welcome-body {
+    overflow: visible;
+  }
+  .welcome-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .welcome-lesson {
+    flex-wrap: wrap;
   }
 }
 
@@ -3924,30 +4009,28 @@ kbd {
   color: var(--on-accent, #fff);
 }
 
-/* Welcome screen: What's new (news.js) */
-.welcome-news-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
+/* Welcome screen: News (news.js) */
 .welcome-news-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 4px 10px;
+  margin: 0 -8px;
 }
 .welcome-post {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  gap: 11px;
+  height: auto;
+  padding: 7px 8px;
   text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  white-space: normal;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
   overflow: hidden;
 }
 .welcome-post:hover {
-  border-color: var(--accent);
+  background: var(--hover);
 }
 .welcome-post img {
   flex: none;
@@ -3963,8 +4046,9 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-top: 2px;
   color: var(--weak);
-  font-size: 11px;
+  font-size: 12px;
 }
 .welcome-post b {
   display: -webkit-box;
@@ -3981,58 +4065,11 @@ kbd {
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent, #fff);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 /* The community (Discord) in the editor */
-.welcome-community {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  margin-top: 14px;
-  padding: 12px 14px;
-  text-align: left;
-  border-radius: 12px;
-  border: 1px solid rgba(88, 101, 242, 0.45);
-  background: linear-gradient(100deg, rgba(88, 101, 242, 0.16), rgba(88, 101, 242, 0.04));
-}
-.welcome-community:hover {
-  border-color: #5865f2;
-}
-.welcome-community-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-  background: #5865f2;
-  color: #fff;
-}
-.welcome-community-text {
-  flex: 1;
-  min-width: 0;
-}
-.welcome-community-text b {
-  display: block;
-  color: var(--text);
-  font-size: 14px;
-}
-.welcome-community-text small {
-  color: var(--weak);
-  font-size: 12px;
-}
-.welcome-community-join {
-  flex: none;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: #5865f2;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12.5px;
-}
 #status-community {
   margin-right: 6px;
   color: #ff7a45;
