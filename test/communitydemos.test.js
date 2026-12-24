@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 
-import { checkCommunityDemos, communityDemosSection, licenseText, zipEntries } from '../site/communitydemos.js';
+import { checkCommunityDemos, communityDemosJson, communityDemosSection, licenseText, zipEntries } from '../site/communitydemos.js';
+import { isCommunityId, parseCommunityDemos } from '../src/editor/communitydemos.js';
 
 const demo = {
   id: 'forest-spirit',
@@ -69,4 +70,31 @@ test('community demos: the zip holds the project and a LICENSE.md with the credi
     ['rigby2d-community-forest-spirit/forest-spirit.rigby', 'rigby2d-community-forest-spirit/LICENSE.md'],
   );
   assert.equal(new TextDecoder().decode(entries[0].bytes), 'bytes of community/forest-spirit.rigby');
+});
+
+test('community demos: the editor reads the list the website publishes', () => {
+  const data = JSON.parse(fs.readFileSync(new URL('../site/community-demos.json', import.meta.url), 'utf8'));
+  const list = parseCommunityDemos(JSON.parse(JSON.stringify(communityDemosJson(data))));
+  assert.equal(list.length, data.demos.length);
+  assert.deepEqual(list.map((d) => d.date), data.demos.map((d) => d.date).sort().reverse());
+  const klea = list.find((d) => d.id === 'community/klea');
+  assert.deepEqual(
+    [klea.name, klea.author, klea.license, klea.licenseUrl, klea.url, klea.thumbnail, klea.file],
+    ['Klea', 'Skadii', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'https://rigby2d.com/demos/community/klea.rigby', 'https://rigby2d.com/demos/community/klea.jpg', 'klea.rigby'],
+  );
+  assert.ok(isCommunityId(klea.id));
+  assert.ok(!isCommunityId('nila'));
+});
+
+test('community demos: the editor takes only hosted files and https links from the list', () => {
+  const one = (more) => parseCommunityDemos({ demos: [{ ...communityDemosJson({ demos: [demo] }).demos[0], ...more }] })[0];
+  assert.equal(one().url, 'https://rigby2d.com/demos/community/forest-spirit.rigby');
+  // A demo its author hosts opens their page.
+  const linked = one({ file: undefined, download: 'https://ada.itch.io/spirit' });
+  assert.deepEqual([linked.url, linked.page], [null, 'https://ada.itch.io/spirit']);
+  for (const file of ['https://elsewhere.com/x.rigby', '../nila.rigby', 'community/../../x.rigby', 7]) assert.equal(one({ file }), undefined, String(file));
+  assert.equal(one({ author_url: 'javascript:alert(1)' }).authorUrl, null);
+  assert.equal(one({ thumbnail: 'http://x/y.png' }).thumbnail, null);
+  assert.equal(one({ author: '' }), undefined);
+  assert.deepEqual(parseCommunityDemos(null), []);
 });

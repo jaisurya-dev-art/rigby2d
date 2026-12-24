@@ -24,7 +24,8 @@ reads from the network is listed here:
 - **Motion from video** tracks the actor on your computer. The tracker (MediaPipe Pose) ships with
   the app, so nothing is downloaded and your video is never uploaded.
 - **Demo projects** (*File ▸ Open demo*) download from the Rigby2D website (GitHub Pages) when you
-  open one.
+  open one. The window's **Community** tab downloads the list of community demos and their pictures from
+  there when you look at it.
 - Links you click (the website, the documentation, GitHub) open in your browser.
 
 ## The AI assistant extension and MCP server

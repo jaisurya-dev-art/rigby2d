@@ -23,6 +23,7 @@ import { WORKSPACES, workspace as workspaceDef } from './workspaces.js';
 import * as onion from './onion.js';
 import { track } from './analytics.js';
 import { forgetProject, rememberProject } from './recent.js';
+import { fetchCommunityDemos, isCommunityId } from './communitydemos.js';
 import { DEMOS_REMOTE, demoById } from './demos.js';
 import { actorEntries, actors, imageKey, loadActors, poseActors } from './actors.js';
 import { applyParallax, setupCameraPosition } from '../core/scene.js';
@@ -1003,16 +1004,7 @@ export class App {
     if (ask && !(await this.confirmDiscard())) return;
     const demo = demoById(id);
     try {
-      const blob = await demoBlob(demo);
-      await this.openFrom(demo.file, platform.memoryFs([new File([blob], demo.file)]));
-      if (this.path !== demo.file) return; // openFrom reported what went wrong
-      this.saveTarget = null;
-      this.anim = Math.max(0, this.doc.animations.findIndex((a) => a.name === demo.animation));
-      this.mode = Mode.Animate;
-      this.playing = true;
-      this.playDirection = 1;
-      this.frameRequest = true;
-      rememberProject({ kind: 'demo', id: demo.id, name: demo.name });
+      if (!(await this.playDemo(demo))) return;
       this.setStatus(statusMessage('{name} demo. Save keeps a copy. Demo content is for learning only (license in File ▸ Open demo).', { name: demo.name, description: statusMessage(demo.description) }));
     } catch (e) {
       const note = DEMOS_REMOTE ? joinStatus(' ', statusMessage('Demos download from the Rigby2D website: check the internet connection.')) : '';
@@ -1020,9 +1012,45 @@ export class App {
     }
   }
 
+  /** Opens demo `demo` and plays it. False when its file did not open (openFrom says why). */
+  async playDemo(demo) {
+    const blob = await demoBlob(demo);
+    await this.openFrom(demo.file, platform.memoryFs([new File([blob], demo.file)]));
+    if (this.path !== demo.file) return false;
+    this.saveTarget = null;
+    this.anim = Math.max(0, this.doc.animations.findIndex((a) => a.name === demo.animation));
+    this.mode = Mode.Animate;
+    this.playing = true;
+    this.playDirection = 1;
+    this.frameRequest = true;
+    rememberProject({ kind: 'demo', id: demo.id, name: demo.name });
+    return true;
+  }
+
+  /** Opens a demo the community shares on the website: an entry of communitydemos.js, or its id. */
+  async openCommunityDemo(demo) {
+    if (!(await this.confirmDiscard())) return;
+    try {
+      if (typeof demo === 'string') {
+        const id = demo;
+        demo = (await fetchCommunityDemos()).find((d) => d.id === id && d.url);
+        if (!demo) {
+          forgetProject({ kind: 'demo', id });
+          this.setStatus(statusMessage('This community demo is no longer on the website.'));
+          return;
+        }
+      }
+      this.setStatus(statusMessage('Downloading {name}…', { name: demo.name }));
+      if (!(await this.playDemo(demo))) return;
+      this.setStatus(statusMessage('{name} by {author} ({license}). Save keeps a copy.', { name: demo.name, author: demo.author, license: demo.license }));
+    } catch (e) {
+      this.setStatus(joinStatus(statusMessage('Could not open the demo: {error}', { error: errorText(e) }), ' ', statusMessage('Demos download from the Rigby2D website: check the internet connection.')));
+    }
+  }
+
   /** Reopens an entry of File ▸ Open recent; one that cannot be opened any more leaves the list. */
   async openRecent(entry) {
-    if (entry.kind === 'demo') return this.openDemo(entry.id);
+    if (entry.kind === 'demo') return isCommunityId(entry.id) ? this.openCommunityDemo(entry.id) : this.openDemo(entry.id);
     const file = platform.desktopFile(entry.path);
     if (!file || !(await this.confirmDiscard())) return;
     await this.openFrom(file.path, file.fs);

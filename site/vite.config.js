@@ -13,7 +13,7 @@ import { defineConfig } from 'vite';
 import { DOCS, imageFiles, pageHtml, renderAll, renderMarkdown, searchIndex } from './docs/build.js';
 import { siteFooter, siteHeader } from './chrome.js';
 import { creatorsSection } from './creators.js';
-import { checkCommunityDemos, communityDemosSection, publishedPath, zipEntries, zipName } from './communitydemos.js';
+import { checkCommunityDemos, communityDemosJson, communityDemosSection, publishedPath, zipEntries, zipName } from './communitydemos.js';
 import { icon, mark } from './icons.js';
 import { feedXml, indexPage, newsJson, postPage, readPosts } from './blog/devlog.js';
 
@@ -396,8 +396,12 @@ function demoFiles() {
         this.emitFile({ type: 'asset', fileName: `demos/rigby2d-demo-${id}.zip`, source: await zipOf(id) });
       }
       this.emitFile({ type: 'asset', fileName: 'demos/DEMO-LICENSE.md', source: fs.readFileSync(path.join(repo, DEMO_LICENSE)) });
-      // Community demos: their thumbnails, and the projects their authors let us host, zipped with their license.
-      for (const d of communityDemos().demos) this.emitFile({ type: 'asset', fileName: publishedPath(d.thumbnail), source: fs.readFileSync(path.join(here, 'demos', d.thumbnail)) });
+      // Community demos: their thumbnails and the projects their authors let us host, on their own (the
+      // editor's Open demo window reads the list and opens them) and zipped with their license.
+      this.emitFile({ type: 'asset', fileName: 'demos/community.json', source: JSON.stringify(communityDemosJson(communityDemos())) });
+      for (const d of communityDemos().demos) {
+        for (const f of [d.thumbnail, d.file]) if (f) this.emitFile({ type: 'asset', fileName: publishedPath(f), source: fs.readFileSync(path.join(here, 'demos', f)) });
+      }
       for (const [d, bytes] of await communityZips()) this.emitFile({ type: 'asset', fileName: publishedPath(zipName(d)), source: bytes });
     },
   };

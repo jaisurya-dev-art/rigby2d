@@ -2029,6 +2029,79 @@ div.log-entry {
   padding: 0 12px;
 }
 
+/* A community demo: the card opens it, the author and license under it are links. */
+.demo-card-community {
+  cursor: auto;
+}
+.demo-card-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  height: auto;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.demo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.demo-tags i {
+  padding: 1px 6px;
+  font-size: var(--text-xs);
+  font-style: normal;
+  color: var(--fg-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.demo-credit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 0 12px;
+}
+.demo-credit span {
+  padding: 0;
+}
+.demo-credit button.link {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  color: var(--ui-accent);
+  background: none;
+  border: 0;
+}
+.demo-credit button.link:hover {
+  text-decoration: underline;
+}
+.demo-community {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.demo-community p {
+  flex: 1;
+  margin: 0;
+}
+.demo-message {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  min-height: 220px;
+  text-align: center;
+}
+.demo-picker .ui-segmented {
+  align-self: flex-start;
+}
+
 /* ---- Lip-sync dialog ---- */
 .lipsync-grid {
   display: grid;

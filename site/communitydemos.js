@@ -46,6 +46,20 @@ export const publishedPath = (file) => `demos/${file}`;
 /** The download of a hosted demo, relative to the Demos page: its project and license, zipped. */
 export const zipName = (d) => `community/rigby2d-community-${d.id}.zip`;
 
+/**
+ * The list the editor's Open demo window reads (published as demos/community.json): what its cards
+ * show, with the license spelled out. Paths stay relative to demos/.
+ */
+export function communityDemosJson(data) {
+  return {
+    demos: (data?.demos ?? []).map((d) => {
+      const [license, license_url] = LICENSES[d.license];
+      const { id, title, author, author_url, description, tags, thumbnail, file, download, date } = d;
+      return { id, title, author, author_url, description, tags, license, license_url, thumbnail, file, download, date };
+    }),
+  };
+}
+
 /** What each license lets people do, in a sentence (the license's page has the full terms). */
 const TERMS = {
   'CC-BY-4.0': 'You may share and adapt it for any purpose, even commercially, as long as you give credit.',
