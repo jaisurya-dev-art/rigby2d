@@ -2739,7 +2739,6 @@ export default {
   "Clipped by {mask}. Drag to reorder": "被 {mask} 裁剪。拖曳以重新排序",
   "A mask drawn just behind the group that clips only its slots. Shape it in the viewport": "繪製在群組正後方、只裁剪群組內插槽的遮罩。在視埠中調整形狀",
   "New vector drawing: draw with the brush or the pen. Finish in the inspector": "新增向量圖：用筆刷或鋼筆繪製，在檢查器中結束編輯",
-  "New vector drawing": "新增向量圖",
   "A new part on the selected bone to draw in with vector brush and pen tools": "在選取的骨骼上新增部件，用向量筆刷和鋼筆繪製",
   "Add vector drawing": "加入向量圖",
   "A new part on this bone to draw in with vector brush and pen tools": "在此骨骼上新增部件，用向量筆刷和鋼筆繪製",

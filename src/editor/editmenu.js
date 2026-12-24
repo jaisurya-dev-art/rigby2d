@@ -63,7 +63,7 @@ export function editMenu(app, { setup, clipboard, submenu, run, newDrawing, reve
       item('pose.pasteFlipped', t('Paste flipped'), { disabled: !app.poseClipboard, title: t('Left and right swapped (bones named _l/_r, .L/.R, left/right), centre bones turned the other way') }),
     ]),
     'separator',
-    { label: t('New vector drawing'), disabled: !setup, title: t('A new part on the selected bone to draw in with vector brush and pen tools'), action: newDrawing },
+    { label: t('Add vector drawing'), disabled: !setup, title: t('A new part on the selected bone to draw in with vector brush and pen tools'), action: newDrawing },
     item('edit.duplicate', t('Duplicate bone'), { disabled: !canDuplicate, title: t('The selected bone with every bone below it and their slots') }),
     item('edit.mirrorDuplicate', t('Mirror to the other side'), { disabled: !canDuplicate, title: t('A copy of the selected branch on the other side: arm_l becomes arm_r, mirrored') }),
     item('edit.delete', t('Delete selection'), { disabled: !canDelete }),

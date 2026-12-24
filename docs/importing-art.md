@@ -224,7 +224,7 @@ To try a pose and send it back to your drawing app, [export the pose as SVG](exp
 
 ## Drawing and editing vectors
 
-In **Setup**, select a bone and choose *Edit ▸ New vector drawing*. You can also right-click a
+In **Setup**, select a bone and choose *Edit ▸ Add vector drawing*. You can also right-click a
 bone and choose **Add vector drawing**. The new slot opens with the brush selected. Draw inside
 the dashed box. To change an existing drawing or an imported SVG part, select its slot and
 choose **Edit vectors** in the Inspector.

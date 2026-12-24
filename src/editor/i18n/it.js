@@ -2737,7 +2737,6 @@ export default {
   "Clipped by {mask}. Drag to reorder": "Ritagliato da {mask}. Trascina per riordinare",
   "A mask drawn just behind the group that clips only its slots. Shape it in the viewport": "Una maschera subito dietro il gruppo che ritaglia solo i suoi slot. Dalle forma nella vista",
   "New vector drawing: draw with the brush or the pen. Finish in the inspector": "Nuovo disegno vettoriale. Usa il pennello o la penna e termina nell’ispettore",
-  "New vector drawing": "Nuovo disegno vettoriale",
   "A new part on the selected bone to draw in with vector brush and pen tools": "Aggiungi una parte all’osso selezionato e disegna con pennello e penna vettoriali",
   "Add vector drawing": "Aggiungi disegno vettoriale",
   "A new part on this bone to draw in with vector brush and pen tools": "Aggiungi una parte a questo osso e disegna con pennello e penna vettoriali",

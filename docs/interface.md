@@ -19,6 +19,21 @@ gets most of the room; *View ▸ Panels* saves an arrangement you like.
 | 8 | **Dopesheet / Graph** | Keys over time, or their curves. |
 | 9 | **Status bar** | Messages, rig statistics and zoom, and the **Log** button. |
 
+## The welcome screen
+
+The welcome screen opens when Rigby2D starts, and any time from *Help ▸ Welcome screen…*. To start without
+it, turn off **Show this at startup** at the bottom.
+
+![The welcome screen: starting a project and learning on the left, recent projects, examples and news on the right](images/welcome-screen.jpg "The welcome screen")
+
+- **On the left**, start a game project, a film project or a [scene](scenes.md), or open a file. Below are the
+  tutorials, with how many lessons you have finished, the videos, these pages and the community.
+- **Recent** has your latest projects. The newest is selected, so *Enter* opens it, and *Show all* lists the
+  rest. In the browser editor only demos are listed. If you are new, the first lesson is here instead.
+- **Examples** opens a demo or downloads the Phaser game starter. *All demos* opens the
+  [demo window](demos.md), with the community's demos too.
+- **News** has the newest posts of the [devlog](https://rigby2d.com/blog/).
+
 ## The File menu
 
 Start or open a project at the top of **File**. Use **Import** to add artwork and
@@ -191,7 +206,7 @@ See [Onion skin](onion-skin.md).
 **Pose**, and bone selection under **Select**. The menu shows the current shortcut preset.
 **Delete selection** follows the Delete shortcut, including selected keys and vertices.
 
-![Edit menu in Animate with Keyframes open and the active shortcuts next to each command](images/edit-menu.jpg "Edit ▸ Keyframes with a bone selected in Animate")
+![Edit menu in Animate with Keyframes open and the active shortcuts next to each command](images/edit-menu.jpg "Edit ▸ Keyframes in Animate")
 
 In Setup, use **Duplicate bone** or **Mirror to the other side** on a non-root bone.
 In Animate, select bones to key their transforms. Select timeline keys to cut or copy them.
@@ -377,6 +392,8 @@ game or app. **Connect an AI assistant…** sets up the [MCP server](mcp.md) for
 ![Tools menu showing AutoRig artwork, Retarget animations, Motion from video, Check a skeleton file, Get runtimes and Connect an AI assistant](images/tools-menu.jpg "Tools collects rigging, motion and migration commands, runtimes and the AI setup")
 
 ## The Help menu
+
+![Help menu: learning, finding commands, news and people, and Rigby2D itself](images/help-menu.jpg "Help, in four groups")
 
 | Item | What it does |
 | --- | --- |

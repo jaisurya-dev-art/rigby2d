@@ -8,6 +8,8 @@ upper arm, forearm, hand, thigh, shin, foot, and so on). No PSD at hand? Open a 
 > [!TIP]
 > Prefer to learn by doing inside the editor? *Help ▸ Tutorials* has hands-on lessons that point at
 > each button and move on as you work. The first one starts with a 4-minute tour.
+> Prefer to watch? *Help ▸ Videos on YouTube* opens the
+> [beginner series](https://www.youtube.com/playlist?list=PLGtBTaGXEHLI).
 
 ## 1. Import the artwork
 

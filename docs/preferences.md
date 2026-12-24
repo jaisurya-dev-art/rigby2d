@@ -9,7 +9,7 @@ defaults.
 | Setting | What it does |
 | --- | --- |
 | Language | The interface language: English, 日本語, 简体中文, 繁體中文 (Taiwan), 한국어, Español, Português (Brasil), Русский, Italiano or Bahasa Indonesia. *System* follows your computer. 简体中文, 繁體中文, Русский and Italiano cover the editor translation catalog, including tutorials. Missing translations fall back to English. |
-| Welcome screen | Shows the welcome screen at startup: new projects, recent work, examples, news and lessons. *Help ▸ Welcome screen* opens it any time. |
+| Welcome screen | Shows the [welcome screen](interface.md#the-welcome-screen) at startup: new projects, recent work, examples, news and lessons. *Help ▸ Welcome screen* opens it any time. |
 | Splash animation | Desktop: plays an animation on the splash screen (the release's own, or one made by the community and credited to its artist), and the editor opens when you click **Start** (or press Enter). Off: the logo shows and the editor opens by itself. |
 | Check for updates | Looks for a new version when the editor starts and every few hours, and shows **Update available** in the menu bar (desktop app). See [Installation](installation.md#updates). |
 

@@ -27,7 +27,7 @@ function fixture() {
 
 test('Edit groups keyframes, poses and selection while keeping common actions one click away', () => {
   const { menu, find, app, calls } = fixture();
-  assert.deepEqual(menu().map((x) => x.label), ['Undo', 'Redo', 'Undo history', 'Keyframes', 'Pose', 'New vector drawing',
+  assert.deepEqual(menu().map((x) => x.label), ['Undo', 'Redo', 'Undo history', 'Keyframes', 'Pose', 'Add vector drawing',
     'Duplicate bone', 'Mirror to the other side', 'Delete selection', 'Select', 'Preferences…']);
   assert.equal(find('Delete selection').disabled, true);
   app.sel = { bone: 0 };
@@ -50,7 +50,7 @@ test('key and pose clipboard states stay independent across modes', () => {
   app.poseClipboard = { arm: {} };
   assert.equal(find('Pose', 'Paste flipped').disabled, false);
   options.setup = false;
-  assert.equal(find('New vector drawing').disabled, true);
+  assert.equal(find('Add vector drawing').disabled, true);
   assert.equal(find('Duplicate bone').disabled, true);
   assert.equal(find('Keyframes', 'Key current tool').disabled, false);
   assert.equal(find('Keyframes', 'Key changed properties').disabled, true);

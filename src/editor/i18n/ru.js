@@ -2735,7 +2735,6 @@ export default {
   "Clipped by {mask}. Drag to reorder": "Обрезается маской {mask}. Перетащите, чтобы изменить порядок",
   "A mask drawn just behind the group that clips only its slots. Shape it in the viewport": "Маска сразу за группой, обрезающая только её слоты. Задайте форму во вьюпорте",
   "New vector drawing: draw with the brush or the pen. Finish in the inspector": "Новый векторный рисунок. Рисуйте кистью или пером и завершите работу в инспекторе",
-  "New vector drawing": "Новый векторный рисунок",
   "A new part on the selected bone to draw in with vector brush and pen tools": "Новая деталь на выбранной кости для рисования векторной кистью и пером",
   "Add vector drawing": "Добавить векторный рисунок",
   "A new part on this bone to draw in with vector brush and pen tools": "Новая деталь на этой кости для рисования векторной кистью и пером",
