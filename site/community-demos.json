@@ -22,6 +22,17 @@
       "thumbnail": "community/klea.jpg",
       "file": "community/klea.rigby",
       "date": "2026-12-07"
+    },
+    {
+      "id": "elfina",
+      "title": "Elfina",
+      "author": "dmzzangetsu",
+      "description": "Art, rig and animation by dmzzangetsu: a side-view character with a walk cycle, weighted meshes on the body and limbs, IK on both arms and legs, and physics that lets her long hair swing as she moves.",
+      "tags": ["Walk cycle", "Physics", "Meshes", "IK"],
+      "license": "CC-BY-4.0",
+      "thumbnail": "community/elfina.jpg",
+      "file": "community/elfina.rigby",
+      "date": "2026-12-22"
     }
   ]
 }
