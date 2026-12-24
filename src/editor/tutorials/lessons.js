@@ -276,7 +276,7 @@ export const LESSONS = [
         student: (ctx) => click(ctx, 'autokey'),
       },
       {
-        text: tn('Click the <b>head</b> bone in the tree, then press <b>Key</b> (or <kbd>K</kbd>) to store the head\'s starting pose at <b>frame 0</b>.'),
+        text: tn('Click the <b>head</b> bone in the tree, then press <b>Key</b> (or <kbd>Ctrl</kbd>+<kbd>L</kbd>) to store the head\'s starting pose at <b>frame 0</b>.'),
         target: ({ app }) => (selectedBone(app) === 'head' ? 'timeline:key' : 'bone:head'),
         done: ({ app }) => keyAt(app, 'head', 0),
         student: async (ctx) => {

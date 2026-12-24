@@ -1812,7 +1812,7 @@ export default {
   "At the bottom is the <b>timeline</b>. Press <b>Play</b> (the triangle) to play or pause the animation. The <kbd>Space</kbd> key does the same.": "底部是<b>时间轴</b>。按 <b>播放</b>（三角形按钮）播放或暂停动画。<kbd>空格</kbd>键也可以。",
   "On the right is the <b>tree</b>: the parts of the character. <b>Bones</b> are the skeleton and <b>slots</b> hold the images. Click the <b>head</b> bone.": "右侧是<b>层级树</b>：角色的各个部分。<b>骨骼</b> 是骨架，<b>插槽</b> 存放图片。点击 <b>head</b> 骨骼。",
   "Click <b>+</b> (<i>New animation</i>) in the timeline to start an animation. Rigby2D switches to <b>Animate</b> mode for you.": "点击时间轴中的 <b>＋ 新建</b> 开始一个动画。Rigby2D 会为你切换到<b>动画</b>模式。",
-  "Click the <b>head</b> bone in the tree, then press <b>Key</b> (or <kbd>K</kbd>) to store the head's starting pose at <b>frame 0</b>.": "在层级树中点击 <b>head</b> 骨骼，然后按 <b>关键帧</b>（或 <kbd>K</kbd>），在<b>第 0 帧</b>保存头部的起始姿势。",
+  "Click the <b>head</b> bone in the tree, then press <b>Key</b> (or <kbd>Ctrl</kbd>+<kbd>L</kbd>) to store the head's starting pose at <b>frame 0</b>.": "在层级树中点击 <b>head</b> 骨骼，然后按 <b>关键帧</b>（或 <kbd>Ctrl</kbd>+<kbd>L</kbd>），在<b>第 0 帧</b>保存头部的起始姿势。",
   "Move to around <b>frame 15</b>: click <b>Next frame</b> (the right arrow, or press <kbd>→</kbd>) until the timeline says frame 15. Anything from 10 to 20 is fine.": "移动到大约<b>第 15 帧</b>：点击 <b>下一帧</b>（右箭头，或按 <kbd>→</kbd>），直到时间轴显示第 15 帧。10 到 20 之间都可以。",
   "Go on to around <b>frame 30</b> with <b>Next frame</b> and tilt the head back. Every key shows as a diamond in the timeline.": "用 <b>下一帧</b> 继续到大约<b>第 30 帧</b>，再把头倾斜回来。每个关键帧在时间轴中显示为菱形。",
   "Press <b>Play</b> (or <kbd>Space</kbd>). The character nods: Rigby2D drew every frame between your keys.": "按 <b>播放</b>（或<kbd>空格</kbd>）。角色点头了：Rigby2D 绘制了你的关键帧之间的每一帧。",

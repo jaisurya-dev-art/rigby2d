@@ -31,6 +31,7 @@ import { has } from './workspaces.js';
 import { sounds } from './audio.js';
 import { openLipSync } from './lipsyncui.js';
 import { joinStatus, statusMessage, t, tn } from './i18n.js';
+import { shortcutLabel } from './keymap.js';
 import { noteOffFrameKeys } from './timeline.js';
 import { colorButton } from './colorpicker.js';
 import { filterFields } from './inspectorfind.js';
@@ -222,7 +223,7 @@ function boneUi(app, b) {
     h(
       'div',
       { class: 'buttons' },
-      !setupMode ? button(t('Key all'), { icon: 'diamond', shortcut: 'K', onclick: () => edit.keySelection(app) }) : null,
+      !setupMode ? button(t('Key all'), { icon: 'diamond', shortcut: shortcutLabel(app.keymap, 'key.transforms'), onclick: () => edit.keySelection(app) }) : null,
       setupMode ? button(t('Child bone'), { icon: 'plus', onclick: () => edit.addChildBone(app, b) }) : null,
       setupMode && b !== 0 ? button(t('Delete'), { kind: 'danger', icon: 'trash-2', onclick: () => edit.deleteSelection(app) }) : null,
     ),

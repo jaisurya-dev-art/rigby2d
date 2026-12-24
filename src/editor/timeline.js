@@ -199,7 +199,7 @@ export function renderControls(app, el) {
 
   const keys = group(
     'tl-keys',
-    tut(button(t('Key'), { icon: 'diamond', shortcut: 'K', title: t('Key the selection'), disabled: app.mode !== Mode.Animate, onclick: () => edit.keySelection(app) }), 'timeline:key'),
+    tut(button(t('Key'), { icon: 'diamond', shortcut: shortcutLabel(app.keymap, 'key.transforms'), title: t('Key the selection'), disabled: app.mode !== Mode.Animate, onclick: () => edit.keySelection(app) }), 'timeline:key'),
     iconButton('copy', { title: t('Copy selected keys (Ctrl+C)'), disabled: !app.selectedKeys.size, onclick: () => copySelectedKeys(app) }),
     iconButton('clipboard-paste', { title: t('Paste keys at the playhead (Ctrl+V)'), disabled: !hasClipboard(), onclick: () => pasteKeys(app) }),
     iconButton('columns-3', {
