@@ -24,10 +24,10 @@ terminal with the [`rigby` command](cli.md).
 
 No Node.js, terminal or settings file is needed: Claude Desktop includes the runtime. The extension
 holds the whole server, Python scripting and PSD support. To change the folders later, open the
-extension's settings in Claude Desktop. The editor shows these steps in *Help ▸ Connect an AI
+extension's settings in Claude Desktop. The editor shows these steps in *Tools ▸ Connect an AI
 assistant*.
 
-![The Connect an AI assistant dialog in the editor's Help menu](images/ai-connect.jpg "Help ▸ Connect an AI assistant walks through the setup")
+![The Connect an AI assistant dialog in the editor](images/ai-connect.jpg "Tools ▸ Connect an AI assistant walks through the setup")
 
 **Other setups.** The server speaks MCP over stdio. Point your client at `src/mcp/server.js` and give
 it the folders it may access (`--root <dir>`, or just the folder; repeatable; default: the folder the

@@ -136,7 +136,7 @@ runtimes and the MCP server. The pages are also in [`docs/`](docs/).
   (see [Rigby2D and AI](#no-generative-ai-rigby2d-is-a-tool-for-artists)).
 - **Lossless skeleton JSON (3.8, 4.2, 4.3) and binary `.skel`** with texture atlases, played by nine
   runtimes: **JavaScript, Phaser, PixiJS, Rust, C++ (Defold), Unity, Godot, Cocos Creator and Python
-  (Ren'Py)**, all checked frame by frame against the editor. *Help ▸ Get runtimes* installs them.
+  (Ren'Py)**, all checked frame by frame against the editor. *Get runtimes…* in the editor installs them.
 - **Sprite sheets** for engines that play frames: packed with TexturePacker/Aseprite-style JSON, a
   Defold atlas, or PNG frames, with loops that join up.
 - **Welcome screen, tutorials and demos**: lessons in the app, signed auto-updates on the desktop, and

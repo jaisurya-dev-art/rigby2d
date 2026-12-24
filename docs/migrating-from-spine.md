@@ -72,6 +72,6 @@ your game. They load the same `.json` / `.skel` + `.atlas` exports:
 | Web (any engine) | The JavaScript runtime and WebGL renderer |
 | Native | The Rust runtime |
 
-*Help ▸ Get runtimes…* downloads the runtime that matches your editor. The APIs follow the same
+*Tools ▸ Get runtimes…* downloads the runtime that matches your editor. The APIs follow the same
 model (a skeleton, an animation state with tracks, crossfades and queues, events, skins), so
 porting game code is mostly renaming: see [Runtimes](runtimes.md).

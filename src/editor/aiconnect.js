@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Help ▸ Connect an AI assistant: three plain steps to use Rigby2D from Claude Desktop with the
+// Tools ▸ Connect an AI assistant: three plain steps to use Rigby2D from Claude Desktop with the
 // one-file extension (no Node.js, terminal or settings files), and the command for Claude Code.
 
 import { isDesktop } from './platform.js';

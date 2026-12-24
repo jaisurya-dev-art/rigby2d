@@ -371,20 +371,24 @@ Use **Tools** to [rig artwork](autorig.md), [retarget animations](retargeting.md
 [track motion from video](motion-from-video.md) or [check a skeleton file](migrating-from-spine.md).
 Use **File ▸ Import** for new artwork and **File ▸ Reimport** to update existing PSD or SVG parts.
 
-![Tools menu showing AutoRig artwork, Retarget animations, Motion from video and Check a skeleton file](images/tools-menu.jpg "Tools collects rigging, motion and migration commands")
+**Get runtimes…** downloads the [runtimes](runtimes.md) for this editor version, to play your exports in a
+game or app. **Connect an AI assistant…** sets up the [MCP server](mcp.md) for an AI assistant.
+
+![Tools menu showing AutoRig artwork, Retarget animations, Motion from video, Check a skeleton file, Get runtimes and Connect an AI assistant](images/tools-menu.jpg "Tools collects rigging, motion and migration commands, runtimes and the AI setup")
 
 ## The Help menu
 
 | Item | What it does |
 | --- | --- |
-| *What's new in 0.6…* | A short tour of the latest big release. |
 | *Welcome screen…* | New projects and *Open…*, recent work, examples, news and lessons. If you are new, it offers the first lesson. |
-| *Find a command…* | [Command search](#command-search): run any menu item or action by name. |
-| *Tutorials…*, *Videos on YouTube*, *Keyboard shortcuts…* | Interactive lessons, the beginner video series, and every shortcut with a search. |
+| *Tutorials…* | Interactive lessons, inside the editor. |
+| *Videos on YouTube* | The beginner video series. |
 | *Documentation* | These pages. |
-| *Connect an AI assistant…* | Sets up the [MCP server](mcp.md) for an AI assistant. |
-| *Get runtimes…* | Download [runtimes](runtimes.md) for this editor version. |
-| *Community ▸* | [Share to Discord](export.md#share-to-discord), *Discord* (the community), the *Devlog* (release news) and this version's *Release notes*. |
+| *Find a command…* | [Command search](#command-search): run any menu item or action by name. |
+| *Keyboard shortcuts…* | Every shortcut, with a search. |
+| *What's new in 0.6…* | A short tour of the latest big release. |
+| *Release notes* | What changed in this version, on GitHub. |
+| *Community ▸* | [Share to Discord](export.md#share-to-discord), *Discord* (the community) and the *Devlog* (release news). |
 | *Report a problem ▸* | *Report an issue* on GitHub, or *Report a crash…*: a report of recent errors to copy or post. |
 | *Support Rigby2D…* | The monthly goal, the Founding Supporters, everyone who funds Rigby2D and the code contributors, with a link to sponsor. |
 | *Check for updates…* | Desktop app: looks for a new version now (it also checks at startup and every few hours; *Preferences ▸ General*). |

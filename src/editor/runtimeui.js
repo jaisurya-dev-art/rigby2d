@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Help ▸ Get runtimes: every engine runtime, downloaded straight from the release that matches
+// Tools ▸ Get runtimes: every engine runtime, downloaded straight from the release that matches
 // this editor (so exports and runtimes always agree), or installed into a Godot or Cocos project.
 
 import { LINKS, VERSION, dialog } from './helpui.js';
