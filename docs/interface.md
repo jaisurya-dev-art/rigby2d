@@ -241,6 +241,11 @@ The inspector shows what is selected:
 - **A slot**: its attachments, color and blending, and the selected attachment's settings.
 - **A constraint, skin or event**: every setting of it.
 
+Type in **Find a setting** at the top to see only the fields that match, by their name or the heading
+they are under: *color*, *pixel*, *output size*. It looks through the selection and the project
+together and opens folded sections, and it stays on while you select other things.
+<kbd>Esc</kbd> clears it.
+
 Drag a number field left or right to change its value (hold <kbd>Shift</kbd> for fine steps), or click it to type. <kbd>Tab</kbd> moves to the next
 field and starts editing it, so you can type several values in a row.
 

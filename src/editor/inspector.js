@@ -33,8 +33,47 @@ import { openLipSync } from './lipsyncui.js';
 import { joinStatus, statusMessage, t, tn } from './i18n.js';
 import { noteOffFrameKeys } from './timeline.js';
 import { colorButton } from './colorpicker.js';
+import { filterFields } from './inspectorfind.js';
+
+/** What the Find box above the panel holds. It stays while the selection changes. */
+let query = '';
+
+/**
+ * The Find box, above the panel's scrolling content. It is outside `el`, which waits to be rebuilt
+ * while a field in it is being edited, so the values keep following while something is searched.
+ */
+function findBox(app, el) {
+  let box = el.parentElement?.querySelector('.inspector-search');
+  if (!box) {
+    const set = (v) => {
+      query = v;
+      render(app, el);
+      el.scrollTop = 0;
+    };
+    box = h('input', {
+      type: 'search',
+      class: 'inspector-search',
+      spellcheck: false,
+      oninput: (e) => set(e.target.value),
+      onkeydown: (e) => {
+        e.stopPropagation();
+        if (e.key !== 'Escape') return;
+        // Escape clears the search, then leaves the box.
+        if (!query) return e.target.blur();
+        e.preventDefault();
+        set('');
+      },
+    });
+    el.before(box);
+  }
+  box.placeholder = t('Find a setting');
+  box.setAttribute('aria-label', t('Find a setting'));
+  if (box.value !== query) box.value = query;
+}
 
 export function render(app, el) {
+  findBox(app, el);
+  const finding = !!query.trim();
   const b = selBone(app.sel);
   const s = selSlot(app.sel);
   const k = app.sel?.constraint;
@@ -56,7 +95,7 @@ export function render(app, el) {
   const key = JSON.stringify(app.sel ?? null);
   if (app.projectTab && app.projectTab !== key) app.projectTab = null;
   const showProject = !selection || app.projectTab === key;
-  const tabs = selection
+  const tabs = selection && !finding
     ? h(
         'div',
         { class: 'segmented inspector-tabs' },
@@ -64,10 +103,17 @@ export function render(app, el) {
         h('button', { class: showProject ? 'active' : '', title: t('Project settings: name, textures, pixel grid, output'), onclick: () => ((app.projectTab = key), app.changed()) }, t('Project')),
       )
     : null;
-  const content = showProject ? projectUi(app) : selection();
+  // A search looks through both tabs.
+  const content = finding ? [selection?.(), projectUi(app)] : showProject ? projectUi(app) : selection();
   // The mesh being edited stays on top while bones are selected for binding or painting.
   const mesh = meshUi(app);
-  el.replaceChildren(...[mesh, tabs, content, posesUi(app)].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  el.replaceChildren(...[mesh, tabs, content, finding ? h('h2') : null, posesUi(app)].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  if (finding && !filterFields(el, query)) {
+    el.append(
+      h('div', { class: 'small weak' }, t('No setting matches “{query}”.', { query: query.trim() })),
+      h('div', { class: 'buttons' }, button(t('Clear search'), { onclick: () => ((query = ''), render(app, el)) })),
+    );
+  }
 }
 
 const row = (label, ...content) => [h('label', null, label), h('div', { class: 'cell' }, ...content)];

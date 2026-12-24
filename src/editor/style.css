@@ -5291,10 +5291,31 @@ textarea:focus-visible,
 }
 
 /* Tree: find box, matches, and dragging a bone onto a new parent. */
+.find-hidden {
+  display: none !important;
+}
+.ui-section.folded.find-open .ui-section-toggle svg {
+  transform: none;
+}
+.ui-section.folded.find-open .ui-section-body {
+  display: block;
+}
+#properties > .inspector-search {
+  flex: none;
+  width: auto;
+  margin: var(--space-2) var(--space-3) 0;
+}
+/* A detached window has its dock button in this corner. */
+#app.panel-only #properties > .inspector-search {
+  margin-right: 40px;
+}
 .tree-search {
   width: calc(100% - var(--space-2));
-  height: var(--control-h);
   margin: var(--space-1) 0 var(--space-2);
+}
+.tree-search,
+.inspector-search {
+  height: var(--control-h);
   padding: 0 var(--space-2);
   font-size: var(--text-sm);
   color: var(--fg);
@@ -5302,7 +5323,8 @@ textarea:focus-visible,
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
 }
-.tree-search::placeholder {
+.tree-search::placeholder,
+.inspector-search::placeholder {
   color: var(--fg-faint);
 }
 .row.match .row-name {
