@@ -2,7 +2,7 @@
   "goal": {
     "title": "Rigby2D Fridays",
     "monthly": 250,
-    "percent": 3
+    "percent": 4
   },
   "github": [
     {
@@ -18,11 +18,19 @@
       "url": "https://github.com/ph-developer",
       "avatar": "https://avatars.githubusercontent.com/u/13314770?u=b737fa2c20d897b899ddfa4971a5f8e650c01305&v=4&s=96",
       "tier": 3
+    },
+    {
+      "login": "tmok11",
+      "name": "tmok11",
+      "url": "https://github.com/tmok11",
+      "avatar": "https://avatars.githubusercontent.com/u/146410702?u=992b6bfd0961ba2c72d7c3d4a9b82d5b8717c6c9&v=4&s=96",
+      "tier": 3
     }
   ],
   "founding": [
     "bakx",
-    "ph-developer"
+    "ph-developer",
+    "tmok11"
   ],
   "others": [],
   "kofi": "https://ko-fi.com/rigby2d",
@@ -32,7 +40,7 @@
       "name": "jaisurya-dev-art",
       "url": "https://github.com/jaisurya-dev-art",
       "avatar": "https://avatars.githubusercontent.com/u/72857308?v=4&s=96",
-      "commits": 601
+      "commits": 630
     },
     {
       "login": "maruccimauro",
@@ -49,6 +57,13 @@
       "commits": 7
     },
     {
+      "login": "Predator75",
+      "name": "Predator75",
+      "url": "https://github.com/Predator75",
+      "avatar": "https://avatars.githubusercontent.com/u/1283811?v=4&s=96",
+      "commits": 6
+    },
+    {
       "login": "kola24511",
       "name": "kola24511",
       "url": "https://github.com/kola24511",
@@ -56,11 +71,11 @@
       "commits": 5
     },
     {
-      "login": "Predator75",
-      "name": "Predator75",
-      "url": "https://github.com/Predator75",
-      "avatar": "https://avatars.githubusercontent.com/u/1283811?v=4&s=96",
-      "commits": 5
+      "login": "Rifkiend",
+      "name": "Rifkiend",
+      "url": "https://github.com/Rifkiend",
+      "avatar": "https://avatars.githubusercontent.com/u/224501664?v=4&s=96",
+      "commits": 3
     },
     {
       "login": "greeenos",
