@@ -92,7 +92,7 @@ add up to 1.
 
 | Setting | Meaning |
 | --- | --- |
-| **Paint bone** | The bone you are painting weight for. ● marks bones the mesh uses. |
+| **Paint bone** | The bone you are painting weight for. ● marks bones the mesh uses. Starts with the last bone you selected, if the mesh uses it. |
 | **Brush** | Brush radius in pixels. |
 | **Strength** | The most one stroke changes the weight. Going over the same spot again in one stroke adds nothing; a new stroke does. |
 | **Mode** | *Add* or *Subtract* (hold <kbd>Shift</kbd> to subtract while painting). |
