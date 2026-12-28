@@ -614,6 +614,70 @@ function legacyConstraint(data, v42, warn) {
   return out;
 }
 
+/** A constraint in the 3.8 or 4.2 layout converted to the 4.3 one (the array position is its order). */
+function modernConstraint(type, c) {
+  const { order, target, local, relative, rotateMix, translateMix, scaleMix, shearMix, ...d } = c;
+  if (type === 'physics') return { type, ...d };
+  const out = { type, ...d };
+  if (type === 'path') out.slot ??= target;
+  else {
+    out.source ??= target;
+    if (local) {
+      out.localSource ??= true;
+      out.localTarget ??= true;
+    }
+    if (relative) out.additive ??= true;
+    // Before 4.3 every property drives itself.
+    out.properties ??= Object.fromEntries(TRANSFORM_KEYS.map(([p]) => [p, { to: { [p]: {} } }]));
+  }
+  if (rotateMix !== undefined) out.mixRotate = rotateMix;
+  if (translateMix !== undefined) out.mixX = translateMix;
+  if (scaleMix !== undefined) out.mixScaleX = scaleMix;
+  if (shearMix !== undefined) out.mixShearY = shearMix;
+  return out;
+}
+
+/** Rewrites 3.8 constraint keys of a written animation (value names, normalized curves) as 4.x ones. */
+function modernConstraintKeys(anim) {
+  const convert = (keys, fields) => {
+    if (!Array.isArray(keys)) return keys;
+    const old = ([, name]) => name && keys.some((k) => k[name] !== undefined);
+    const normalized = (k) => typeof k.curve === 'number' || (Array.isArray(k.curve) && k.curve.length < 4 * fields.length);
+    if (!fields.some(old) && !keys.some(normalized)) return keys;
+    const read = (k) => {
+      const v = [];
+      fields.forEach(([field, name, def, sameAs], j) => (v[j] = k[field] ?? k[name] ?? (sameAs === undefined ? def : v[sameAs])));
+      return v;
+    };
+    return keys.map((k, i) => {
+      const o = {};
+      if (k.time) o.time = k.time;
+      const v0 = read(k);
+      fields.forEach(([field, , def, sameAs], j) => {
+        if (v0[j] !== (sameAs === undefined ? def : v0[sameAs])) o[field] = v0[j];
+      });
+      const next = keys[i + 1];
+      if (k.curve !== undefined && !normalized(k)) o.curve = k.curve;
+      else if (k.curve !== undefined && next) {
+        const [x1, y1, x2, y2] = Array.isArray(k.curve) ? k.curve : [k.curve, k.c2 ?? 0, k.c3 ?? 1, k.c4 ?? 1];
+        const t0 = k.time ?? 0;
+        const dt = (next.time ?? 0) - t0;
+        const v1 = read(next);
+        o.curve = v0.flatMap((v, j) => [t0 + dt * x1, v + (v1[j] - v) * y1, t0 + dt * x2, v + (v1[j] - v) * y2].map(round));
+      }
+      return o;
+    });
+  };
+  const mixes = [['mixRotate', 'rotateMix', 1], ['mixX', 'translateMix', 1], ['mixY', null, 1, 1]];
+  const all = [...mixes, ['mixScaleX', 'scaleMix', 1], ['mixScaleY', null, 1, 3], ['mixShearY', 'shearMix', 1]];
+  for (const [name, keys] of Object.entries(anim.transform ?? {})) anim.transform[name] = convert(keys, all);
+  for (const t of Object.values(anim.path ?? {})) {
+    if (t.position) t.position = convert(t.position, [['value', 'position', 0]]);
+    if (t.spacing) t.spacing = convert(t.spacing, [['value', 'spacing', 0]]);
+    if (t.mix) t.mix = convert(t.mix, mixes);
+  }
+}
+
 /** Axis-aligned bounds of the setup pose (stored in the skeleton header). */
 function setupBounds(sk) {
   const pose = new Pose(sk);
@@ -756,7 +820,7 @@ function writeJson(sk, version) {
     });
     for (const e of sk.extra.constraints ?? []) all.push({ order: e.index, data: clone(e.data) });
     for (const key of ['transform', 'path', 'physics']) {
-      for (const c of sk.extra[key] ?? []) all.push({ order: c.order ?? all.length, data: { type: key, ...clone(c) } });
+      for (const c of sk.extra[key] ?? []) all.push({ order: c.order ?? all.length, data: modernConstraint(key, clone(c)) });
     }
     if (all.length) json.constraints = all.sort((a, b) => a.order - b.order).map((e) => e.data);
   } else if (sk.ik.length) {
@@ -821,6 +885,7 @@ function writeJson(sk, version) {
 
   json.animations = {};
   for (const anim of sk.animations) json.animations[anim.name] = writeAnimation(anim, sk, { v4, v42, boneName, slotName, warnings });
+  if (v43) for (const anim of Object.values(json.animations)) modernConstraintKeys(anim);
   for (const [k, v] of Object.entries(sk.extra)) if (!['transform', 'path', 'physics', 'constraints'].includes(k)) json[k] = clone(v);
   if (hasStateMachines(sk.stateMachines)) {
     json.stateMachines = clone(sk.stateMachines);

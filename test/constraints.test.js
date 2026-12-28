@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { readSkeletonBinary, writeSkeletonBinary } from '../src/core/binary.js';
 import { sampleRaw } from '../src/core/constraints.js';
 import { VERSION_FIELD as V, readSkeletonJson, writeSkeletonJson } from '../src/core/interop.js';
 import { Pose } from '../src/core/pose.js';
@@ -216,4 +217,39 @@ test('a stretching two-bone IK reaches a target out of reach, bent or straight',
     const [x, y] = pose.world[2].apply([100, 0]);
     assert.ok(close(x, tx, 1e-6) && close(y, ty, 1e-6), `tip ${x}, ${y} for target ${tx}, ${ty}`);
   }
+});
+
+/** World transforms of `json` and of its 4.3 JSON and .skel exports, over an animation. */
+function sameAfterExport(json, label) {
+  const sk = readSkeletonJson(structuredClone(json)).skeleton;
+  const written = (binary) => writeSkeletonJson(sk, { version: '4.3', binary }).json;
+  const frames = (s) => [0, 0.2, 0.5, 0.8, 1].map((time) => {
+    const pose = new Pose(s);
+    pose.apply(s, s.animations[0], time, 1);
+    pose.updateWorld(s);
+    return pose.world.flatMap((w) => [w.a, w.b, w.c, w.d, w.tx, w.ty]);
+  });
+  const want = frames(sk);
+  for (const [kind, out] of [['4.3 JSON', written(false)], ['.skel', readSkeletonBinary(writeSkeletonBinary(written(true)))]]) {
+    frames(readSkeletonJson(out).skeleton).forEach((f, i) => f.forEach((v, j) => assert.ok(close(v, want[i][j], 2e-3), `${label} ${kind} frame ${i} value ${j}: ${v}, not ${want[i][j]}`)));
+  }
+  return written(false);
+}
+
+test('constraints of 3.8 and 4.2 files work after a 4.3 or .skel export', () => {
+  const base = { bones: ['follower'], target: 'driver' };
+  const curve = Array.from({ length: 6 }, () => [0.3, 0.1, 0.6, 0.9]).flat();
+  for (const [version, data, keys] of [
+    ['4.2.0', { ...base, order: 3, mixRotate: 0.3, mixX: 0.5, rotation: 15, x: 4 }, [{ mixRotate: 0.3 }, { time: 1 }]],
+    ['4.2.0', { ...base, local: true, relative: true, mixScaleX: 0, mixShearY: 0 }, [{ mixX: 0.2, curve }, { time: 1, mixRotate: 0.4 }]],
+    ['4.2.0', base, [{ mixX: 0, mixY: 1 }, { time: 1, mixX: 0.5, mixY: 0.1 }]],
+    ['3.8.99', { ...base, rotateMix: 0.25, translateMix: 0.5, scaleMix: 0, shearMix: 0 }, [{ rotateMix: 0, translateMix: 0, curve: 0.25, c3: 0.75 }, { time: 1, scaleMix: 0.5 }]],
+  ]) {
+    const out = sameAfterExport(transformRig(version, data, { a: { transform: { t: keys } } }), `${version} ${JSON.stringify(data)}`);
+    const c = out.constraints[0];
+    assert.equal(c.source, 'driver');
+    for (const key of ['order', 'target', 'local', 'relative', 'rotateMix', 'translateMix']) assert.ok(!(key in c), key);
+  }
+  const path = sameAfterExport({ ...pathRig({ spacingMode: 'length', rotateMode: 'chain', rotateMix: 0.5, translateMix: 0.8 }), animations: { a: { path: { p: { position: [{ curve: 0.25, c3: 0.75 }, { time: 1, position: 0.4 }] } } } } }, 'path');
+  assert.equal(path.constraints[0].slot, 'path');
 });

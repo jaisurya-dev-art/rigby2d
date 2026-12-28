@@ -144,6 +144,7 @@ const ATTACHMENT_SEQUENCE = 1;
 /** Sequence key modes, by code. */
 const SEQUENCE_MODES = ['hold', 'once', 'loop', undefined, 'onceReverse'];
 const TRANSFORM_KEY_MIXES = TRANSFORM_MIXES.map(([key]) => key);
+const ALMOST_ONE = 1 - 2 ** -24;
 
 class Unsupported extends Error {
   constructor(what) {
@@ -1008,9 +1009,10 @@ function readAnimation(r, out, eventNames, nonessential) {
     r.varint(); // bezier count
     const mapped = r.transformMapped?.get(constraint) ?? new Set(TRANSFORM_PROPERTIES);
     (anim.transform ??= {})[constraint] = readCurveKeys(r, frames, (rr, key) => {
-      TRANSFORM_MIXES.forEach(([mix, property]) => {
+      TRANSFORM_MIXES.forEach(([mix, property, sameAs]) => {
         const v = rr.float();
-        if (v !== 1 && mapped.has(property)) key[mix] = v;
+        const same = sameAs === undefined ? 1 : (key[TRANSFORM_KEY_MIXES[sameAs]] ?? 1);
+        if (v !== 1 && v !== same && mapped.has(property)) key[mix] = v;
       });
       return TRANSFORM_KEY_MIXES.length;
     });
@@ -2014,7 +2016,15 @@ function writeAnimation(w, anim, { boneIndex, slotIndex, constraintIndex, skinIn
     const mapped = transformMapped.get(name) ?? new Set(TRANSFORM_PROPERTIES);
     keys.forEach((k, f) => {
       w.float(k.time ?? 0);
-      for (const [mix, property] of TRANSFORM_MIXES) w.float(mapped.has(property) ? (k[mix] ?? 1) : 0);
+      const values = [];
+      TRANSFORM_MIXES.forEach(([mix, , sameAs], j) => {
+        const same = sameAs === undefined ? 1 : values[sameAs];
+        values[j] = k[mix] ?? same;
+        // Readers leave out a mix of exactly 1, and a mix left out follows `sameAs`: the largest
+        // float below 1 keeps a full Y mix next to a partial X mix.
+        if (values[j] === 1 && same !== 1) values[j] = ALMOST_ONE;
+      });
+      TRANSFORM_MIXES.forEach(([, property], j) => w.float(mapped.has(property) ? values[j] : 0));
       if (f > 0) writeSegmentCurve(w, keys[f - 1].curve);
     });
   }
