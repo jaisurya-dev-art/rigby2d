@@ -11,6 +11,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
 
+import { spreadArrays } from './spread.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../..');
 const { version } = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
@@ -35,7 +37,7 @@ await build({
 // Cocos treats .js assets as CommonJS; as TypeScript (unchecked) the runtime is compiled as an ES module.
 const core = path.join(pkg, 'rigby2d-core.js');
 fs.writeFileSync(path.join(pkg, 'rigby2d-core.ts'), `// @ts-nocheck
-${fs.readFileSync(core, 'utf8')}`);
+${spreadArrays(fs.readFileSync(core, 'utf8'))}`);
 fs.rmSync(core);
 for (const f of fs.readdirSync(path.join(here, 'rigby2d'))) fs.copyFileSync(path.join(here, 'rigby2d', f), path.join(pkg, f));
 fs.copyFileSync(path.join(here, 'README.md'), path.join(pkg, 'README.md'));
