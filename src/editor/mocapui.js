@@ -215,10 +215,10 @@ export async function openMotionFromVideo(app) {
         end: state.end,
         box: state.box,
         signal: state.stop.signal,
-        onFrame: (i, n, frame) => {
-          state.busy.done = i + 1;
-          if (frame) state.busy.found++;
-          const time = state.start + i / state.fps;
+        onFrame: (time, frame) => {
+          const done = Math.min(state.busy.total, Math.floor((time - state.start) * state.fps + 1e-6) + 1);
+          if (frame) state.busy.found += done - state.busy.done;
+          state.busy.done = done;
           scrub.value = String(time);
           clock.textContent = fmt(time);
           paint(frame);

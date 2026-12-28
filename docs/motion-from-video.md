@@ -78,8 +78,8 @@ matched to bones named `front` or `near`, and the other side to `back`, `rear` o
   round. Film from the side your character is drawn from.
 - Very different proportions show: a short-armed character reaching overhead may touch its face.
 - One person is tracked at a time. Hands, fingers and faces are not tracked.
-- Tracking runs on the graphics card when it can, at about ten to twenty frames a second, and on
-  the processor otherwise.
+- Tracking plays the video through once, on the graphics card when it can and on the processor
+  otherwise. An eight-second clip takes about half a minute on a laptop's built-in graphics.
 
 The jump in the pictures on this page is from
 [Forward Jump Animation Reference](https://www.youtube.com/watch?v=BGdWwOacUrs) by

@@ -1,7 +1,7 @@
 # Third-party notices
 
 Rigby2D's own code is MIT OR Apache-2.0. The desktop editor and the web build also distribute the
-components below, unmodified, under their own licenses.
+components below under their own licenses, unmodified unless noted.
 
 ## Pyodide (Python scripting)
 
@@ -35,6 +35,18 @@ The editor ships these to transcribe audio for lip-sync, bundled into the build'
 The Whisper speech model is not distributed with Rigby2D: the editor downloads it from Hugging Face
 (`onnx-community/whisper-base_timestamped`) the first time it is used. Whisper is by OpenAI, MIT
 License: <https://github.com/openai/whisper>.
+
+## Pose tracking (Motion from video)
+
+The editor ships these to follow an actor in a video, in `mediapipe/` of the build:
+
+- **MediaPipe Tasks Vision** (the [`@mediapipe/tasks-vision`](https://www.npmjs.com/package/@mediapipe/tasks-vision)
+  npm package): Apache License 2.0, by Google. Source: <https://github.com/google-ai-edge/mediapipe>.
+  Its license and the notices of the libraries inside it are in `mediapipe/LICENSE.txt` and
+  `mediapipe/NOTICE.txt`. Modified: the build turns off the part that sends usage metrics to Google
+  (`withoutMetrics` in `vite.config.js`).
+- **Pose Landmarker (full)** model, BlazePose GHUM 3D: Apache License 2.0, by Google. Model card:
+  <https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf>.
 
 ## Icons
 
