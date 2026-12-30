@@ -1713,7 +1713,8 @@ export class Viewport {
       }
     }
     d.last = world;
-    app.changed();
+    // Keep structural panels intact during the gesture; dragStop refreshes them on release.
+    app.changed({ pose: true });
   }
 
   dragStop() {
