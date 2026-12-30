@@ -799,8 +799,8 @@ const panels = [
   { el: $('#machine'), render: machineUi.render, built: -1 },
   { el: $('#properties .content'), render: inspector.render, built: -1, every: 200, poseEvery: 66 },
   // The bar swaps to the Stop button when Play starts, which is not an edit: `stamp` rebuilds it.
-  { el: $('#viewbar'), render: toolbar.render, built: -1, stamp: () => !!app.playMode?.on },
-  { el: $('#controls'), render: renderControls, built: -1, every: 66 },
+  { el: $('#viewbar'), render: toolbar.render, built: -1, poseEvery: 66, stamp: () => !!app.playMode?.on },
+  { el: $('#controls'), render: renderControls, built: -1, every: 66, poseEvery: 66 },
 ];
 
 function editingIn(el) {
@@ -877,7 +877,9 @@ function frame(now) {
   } else {
     dopesheet.draw();
   }
-  for (const p of panels) {
+  // Read visibility together before rendering writes to the DOM. Hidden panels catch up when shown.
+  const visiblePanels = panels.filter((p) => p.el.offsetParent !== null);
+  for (const p of visiblePanels) {
     const structureChanged = p.builtStructure !== app.structureVersion;
     const poseOnly = !structureChanged && p.built !== app.version;
     const changed = p.structural ? structureChanged : structureChanged || (poseOnly && (!p.poseEvery || now - (p.builtAt ?? 0) >= p.poseEvery));
