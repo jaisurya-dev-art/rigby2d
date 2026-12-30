@@ -14,6 +14,7 @@ import { Pose } from '../core/pose.js';
 import { sequenceFrameName } from '../core/sequence.js';
 import { Skeleton, makeAttachment, makeSlot, uniqueName } from '../core/model.js';
 import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, meshUvBounds } from './atlaspack.js';
+import { imageMeshTriangles, maskMeshImage } from './atlasmask.js';
 import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
@@ -351,6 +352,7 @@ async function openSkeletonJson(path, fs, obj, images) {
   const atlasText = await findAtlas(path, fs, doc);
   if (atlasText !== null) {
     const { pages } = parseAtlas(atlasText);
+    const meshes = imageMeshTriangles(doc);
     // The older atlas format (`xy:` per region) has no `pma:` line: tell from the pixels.
     const legacy = /^\s+xy:/m.test(atlasText);
     // A pixel-art (Nearest) atlas stays sharp in the editor and is exported as Nearest again.
@@ -370,7 +372,18 @@ async function openSkeletonJson(path, fs, obj, images) {
         if (pma) warnings.push(`atlas page ${page.name}: premultiplied alpha detected (the atlas does not say), edges restored`);
       }
       if (pma) unpremultiply(sheet);
-      for (const r of page.regions) loaded.set(r.index >= 0 ? `${r.name}${r.index}` : r.name, extractRegion(sheet, r));
+      for (const r of page.regions) {
+        const name = r.index >= 0 ? `${r.name}${r.index}` : r.name;
+        const canvas = extractRegion(sheet, r);
+        const triangles = meshes.get(name);
+        if (triangles) {
+          const ctx = canvas.getContext('2d');
+          const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          maskMeshImage(pixels.data, canvas.width, canvas.height, triangles);
+          ctx.putImageData(pixels, 0, 0);
+        }
+        loaded.set(name, canvas);
+      }
     }
   }
   const folder = joinPath(dir, (obj.skeleton.images ?? '').trim() || 'images');
