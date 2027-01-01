@@ -237,6 +237,21 @@ test('autorig: the layers of an automatic splitter', () => {
   assert.ok(r.warnings.some((w) => /Almost empty layers.*wings, bottomwear/.test(w)));
 });
 
+test('autorig: tall boots bend at the ankle, shoes where they meet the leg', () => {
+  const rig = (foot) => {
+    const f = figure([...SIDE_VIEW.map(([n, x, y, ...rest]) => [n, x, y + 60, ...rest]), ...foot]);
+    const r = autoRig(f.doc, f.alphaOf);
+    const pose = new Pose(f.doc);
+    return { r, ankle: head(f.doc, pose, 'foot_l'), knee: head(f.doc, pose, 'shin_l'), hip: head(f.doc, pose, 'thigh_l') };
+  };
+  const boots = rig([['boot_l', 28, 45, 46, 90], ['boot_r', -12, 45, 46, 90]]);
+  assert.deepEqual(boots.r.parts.find((p) => p.name === 'boot_l').bones, ['shin_l', 'foot_l']);
+  assert.ok(boots.ankle[1] > 18 && boots.ankle[1] < 36, `ankle inside the boot: ${boots.ankle}`);
+  assert.ok(Math.abs(boots.knee[1] - (boots.hip[1] + boots.ankle[1]) / 2) < 2, 'the knee is halfway down the leg, boot included');
+  const shoes = rig([['shoe_l', 34, 66, 56, 26], ['shoe_r', -6, 66, 56, 26]]);
+  assert.equal(shoes.r.parts.find((p) => p.name === 'shoe_l').bones, undefined);
+});
+
 test('autorig: handwear is gloves when the arms are drawn too', () => {
   const { doc, alphaOf } = figure([...SIDE_VIEW, ['handwear_l', 30, 150, 26, 26]]);
   assert.equal(findParts(doc, alphaOf).find((p) => p.name === 'handwear_l').role, 'hand');

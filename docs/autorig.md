@@ -35,6 +35,8 @@ to arms and legs.
   where the layers meet.
   - A single layer for a whole arm or leg is split into two bones and turned into a weighted mesh,
     so it bends at the elbow or knee.
+  - A tall boot covers part of the shin: its ankle is placed inside it, and the boot becomes a mesh that
+    bends there.
   - IK targets (`ik_hand_l`, `ik_foot_r`, …) are added for two-bone limbs. A limb drawn bent keeps
     its bend direction; a straight one bends its middle joint away from the body, or, in a side view,
     knees forward and elbows back. Flip **Bend** in the IK settings to reverse it.

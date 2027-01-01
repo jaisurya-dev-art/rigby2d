@@ -144,6 +144,23 @@ function ends(g, toward, pull = 1) {
 }
 
 /**
+ * A boot with a shaft covers part of the shin, so its ankle is inside it: { ankle, toe }, or null for
+ * a shoe, which turns where it meets the leg.
+ */
+function bootJoints(g) {
+  const { x0, y0, x1, y1 } = g.box;
+  const h = y1 - y0;
+  if (h < (x1 - x0) * 1.05) return null;
+  const middle = (from, to) => {
+    const xs = g.points.filter((p) => p[1] >= y0 + h * from && p[1] <= y0 + h * to).map((p) => p[0]);
+    return xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : (x0 + x1) / 2;
+  };
+  const ankle = [middle(0.4, 0.55), y0 + h * 0.3];
+  const sole = middle(0, 0.15);
+  return { ankle, toe: [ankle[0] + (sole >= ankle[0] ? 1 : -1) * Math.max(Math.abs(sole - ankle[0]), (x1 - x0) * 0.3), y0 + h * 0.12] };
+}
+
+/**
  * Finds the parts of unrigged artwork: one per slot on the root bone with an image (region)
  * attachment. `alphaOf(image)` gives { width, height, data (alpha 0-255 per pixel) } or null.
  * Returns parts with their role, side and how the role was found ('name', 'position', 'manual', or
@@ -213,11 +230,11 @@ export function facingOf(parts) {
     const top = g.points.filter((p) => p[1] >= y1 - (y1 - y0) * 0.25);
     return ((x0 + x1) / 2 - top.reduce((s, p) => s + p[0], 0) / Math.max(1, top.length)) / Math.max(1e-6, x1 - x0);
   });
-  const known = feet.length >= 2;
-  const toes = known && feet.every((f) => f > 0.08) ? 1 : known && feet.every((f) => f < -0.08) ? -1 : 0;
+  const toes = feet.length < 2 ? 0 : feet.every((f) => f > 0.08) ? 1 : feet.every((f) => f < -0.08) ? -1 : 0;
+  const splayed = feet.some((f) => f > 0.08) && feet.some((f) => f < -0.08);
   if (look === null) return toes ? side(toes) : 'front';
   if (Math.abs(look) >= 0.1 && toes === Math.sign(look)) return side(look);
-  return Math.abs(look) >= 0.2 && !known ? side(look) : 'front';
+  return Math.abs(look) >= 0.2 && !splayed ? side(look) : 'front';
 }
 
 /** Roles and sides for parts their names do not explain, from where they are relative to the torso. */
@@ -444,12 +461,14 @@ export function autoRig(doc, alphaOf, options = {}) {
     let from = anchor;
     const made = [];
     const ownerOf = new Map();
+    const boot = names === LEG && chain[2] && chain[2] !== present[0] && !chain[2].pair && meshes !== 'none' ? bootJoints(chain[2].g) : null;
     present.forEach((p, k) => {
       const e = ends(p.g, from);
       const next = present[k + 1];
-      const nextNear = next ? ends(next.g, e.far).near : null;
       const start = k === 0 ? e.near : from;
-      const end = nextNear ? lerp2(e.far, nextNear, 0.5) : add(e.far, mul(e.dir, Math.min(p.g.thickness * 0.25, p.g.length * 0.1)));
+      const isBoot = boot && p === chain[2];
+      const nextNear = next ? ends(next.g, e.far).near : null;
+      const end = isBoot ? boot.toe : boot && next === chain[2] ? boot.ankle : nextNear ? lerp2(e.far, nextNear, 0.5) : add(e.far, mul(e.dir, Math.min(p.g.thickness * 0.25, p.g.length * 0.1)));
       const role = chain.indexOf(p);
       if (p === split) {
         const mid = lerp2(start, end, 0.5);
@@ -461,7 +480,7 @@ export function autoRig(doc, alphaOf, options = {}) {
       } else {
         const b = bone(`${names[role]}${sfx(side)}`, prev, start, end);
         made.push(b);
-        ownerOf.set(p, [b]);
+        ownerOf.set(p, isBoot ? [prev, b] : [b]);
         prev = b;
       }
       from = end;
@@ -570,7 +589,8 @@ function segmentDistance(p, a, b) {
  */
 function stripMesh(doc, pose, part, bones) {
   const { g, att } = part;
-  const n = Math.max(bones.length > 1 ? 6 : 4, Math.min(12, Math.round((g.length / Math.max(1, g.thickness)) * 2) + 2));
+  const slices = Math.round((g.length / Math.max(1, g.thickness)) * (bones.length > 1 ? 4 : 2)) + 2;
+  const n = bones.length > 1 ? Math.max(9, Math.min(18, slices)) : Math.max(4, Math.min(12, slices));
   const lo = new Array(n).fill(null);
   const hi = new Array(n).fill(null);
   const span = g.length / (n - 1);
