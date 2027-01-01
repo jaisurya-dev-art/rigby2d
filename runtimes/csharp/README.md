@@ -47,7 +47,8 @@ offset fields before reuse. No extra call or invalidation is required. In C#, an
 `default` retains its original zero-initialized Transform2 meaning; use Transform2.Identity
 when an identity offset is intended.
 
-Run the focused regression tests with the .NET 8 SDK or later:
+The same project compares `SetWorlds` with an immediate recomputation and the interleaved
+`MeshBuilder` output with the separate arrays. Runtimes CI runs it; locally, with the .NET 8 SDK or later:
 
 ```bash
 dotnet run -c Release --project runtimes/csharp/Rigby2D.Core.Tests

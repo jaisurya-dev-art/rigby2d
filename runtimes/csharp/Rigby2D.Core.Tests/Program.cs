@@ -228,7 +228,12 @@ static class Program
             if (mode == "all" || mode == "keys") KeyEdits();
             if (checks == 0) throw new ArgumentException("Unknown regression test group.");
             Console.WriteLine($"PASS: {checks} mutable-data regression checks");
-            if (mode == "all") ParallaxTests.Run();
+            if (mode == "all")
+            {
+                ParallaxTests.Run();
+                SetWorldsTests.Run();
+                MeshEmissionTests.Run();
+            }
             return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

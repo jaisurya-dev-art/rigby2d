@@ -72,6 +72,8 @@ jobs:
         run: |
           dotnet build runtimes/csharp/Rigby2D.Core -c Release
           dotnet pack runtimes/csharp/Rigby2D.Core -c Release --no-build -o "$RUNNER_TEMP/nuget"
+      - name: C# core regression tests
+        run: dotnet run -c Release --project runtimes/csharp/Rigby2D.Core.Tests
       - name: C# FNA runtime
         # Build against the pinned FNA release. The CPU tests need no graphics device.
         run: |
