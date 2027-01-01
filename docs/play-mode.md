@@ -111,17 +111,58 @@ The **Stage** part sets up the world around it:
 
 While playing, the rig's [bounding boxes](bones-and-slots.md#attachments) are drawn over the character:
 
-- **Red** boxes deal hits: those whose slot or attachment name starts with `hit`, `attack` or
-  `weapon`.
-- **Blue** boxes take hits: every other bounding box.
+- **Red** boxes deal hits. The name of the slot or of the box says so: it starts with `hit`,
+  `attack`, `weapon`, `strike` or `damage`, or has one of them after an underscore (`arm_hit`) or
+  before `box` (`hitbox`).
+- **Blue** boxes take hits: every other bounding box, such as `body` or `hurt_head`.
 
 When the rig has a red box, a **dummy** stands in front of the character, just clear of it (set
-its **Distance** to move it). When a red box touches it, it shakes and flashes and
+its **Distance** to move it). You don't add the dummy yourself: [make a hitbox](#make-a-hitbox) and
+it is there the next time you press Play. When a red box touches it, it shakes and flashes and
 a "Hit" pops up. One swing counts once, and the dummy counts the hits. Use it to check when an
 attack's hitbox is out, and how far it reaches. **Hitboxes** and **Dummy** are in the Stage
 settings.
 
 ![The mecha's blade hitbox (red) striking the dummy, with its body hurtbox in blue](images/play-mode-hitboxes.jpg "A blade hitbox in red and a body hurtbox in blue, the dummy flinching")
+
+### Make a hitbox
+
+1. In Setup mode, select the bone that deals the hit, such as the hand or the sword.
+2. Press <kbd>Shift</kbd>+<kbd>N</kbd> to add an empty slot on it. In the Inspector, name the slot so
+   that it starts with `hit`, for example `hit_sword`.
+3. Under **Attachments**, choose **Add shape… ▸ Bounding box**. A square appears on the bone.
+4. Press **Edit shape** and drag the corners around the blade or the fist. Click near an edge to add a
+   corner. **Finish editing** when it fits.
+5. Press **Play** and attack. The box shows in red, and the dummy counts the hit.
+
+The box moves with its bone, so it follows the swing without any keys.
+
+### Show it only during the strike
+
+A box that is always there can hit the dummy while the character only stands next to it. Turn it on
+for the frames that should hurt:
+
+1. In Setup mode, select the slot and pick **(none)** under **Attachments**. The box is now off
+   unless an animation turns it on.
+2. In Animate mode, open the attack and go to the first frame of the strike. Pick the box under
+   **Attachments**.
+3. Go to the frame after the strike and pick **(none)**.
+
+Each pick sets a key on the slot, as for any [image swap](animating.md#image-swaps-and-colors). The
+same keys are exported, so the box is on for the same frames in your game.
+
+### When the dummy is missing or is not hit
+
+- **No dummy**: check the name of the slot or the box, and that **Dummy** is on in the Play
+  settings. The dummy only stands for a rig with a red box.
+- **The box is blue**: its name does not say that it deals hits.
+- **The attack does not reach**: with **Moves** set to **In place** the character cannot walk up to
+  the dummy. Lower the **Distance**, or choose **By input** or **Root motion**.
+- **No red box during the attack**: check the slot's keys in that animation, and that **Hitboxes** is
+  on in the Play settings. The 0.25× speed and the frame step in the banner help to see a short
+  strike.
+
+### Events
 
 Event keys pop up above the character as the machine fires them, like a game's debug view.
 

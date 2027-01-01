@@ -16,7 +16,7 @@ each feature carries over, before you open anything:
 | Mark | Means |
 | --- | --- |
 | Check | Plays as in the original |
-| Dot in a circle | Kept and exported, but not shown in the editor (bounding boxes, points) |
+| Dot in a circle | Kept and exported for your game (bounding boxes, points). The editor shows them as outlines and markers, not as part of the picture |
 | Half-filled circle | Partly supported: kept as it is, so a later export still has it, but not played |
 
 Files older than 3.8 can't be read. Open the project in the tool that made it and export it again
@@ -45,7 +45,7 @@ it doesn't use, so a round trip doesn't strip your files.
 | IK, transform, path, physics and slider constraints | Evaluated, with their keys |
 | Events, with audio | The same, and audio tracks are exported as sound events |
 | Animations: every timeline, Bézier curves, draw order, deform | The same, in the dopesheet and graph editor |
-| Bounding boxes and points | Kept and exported for your game, not drawn |
+| Bounding boxes and points | Kept and exported for your game. You can edit them, and [Play mode](play-mode.md#hitboxes-and-the-dummy) shows the boxes as hitboxes |
 
 ## Where things are
 
