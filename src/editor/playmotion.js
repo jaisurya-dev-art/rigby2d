@@ -104,6 +104,8 @@ export class PlayMotion {
     /** 1 facing right (as set up), -1 facing left. */
     this.facing = 1;
     this.grounded = true;
+    /** In place, how high the jump would be: `y` stays 0. */
+    this.hidden = 0;
     /** The jump input's value last frame (a bool jumps when it turns on). */
     this.jumpWas = false;
   }
@@ -124,7 +126,7 @@ export class PlayMotion {
   update(dt, values, ops = [], root = 0) {
     const s = this.settings;
     const out = [];
-    if (!this.moving) return out;
+    if (!this.moving) return this.stay(dt, values, ops);
     // Along the ground.
     const move = this.inputs.get(s.move);
     let push = pushOf(move, values.get(s.move));
@@ -139,7 +141,30 @@ export class PlayMotion {
       this.vx = push * s.speed;
       this.x += this.vx * dt;
     }
-    // Jumping and falling.
+    this.fly(dt, values, ops);
+    this.tellGrounded(values, out);
+    return out;
+  }
+
+  /**
+   * In place, the character is not moved, but a jump still takes its time and lands: a machine that
+   * waits for the grounded input would never leave its jump. Without a jump the input is left alone,
+   * so it can be tried by hand.
+   */
+  stay(dt, values, ops) {
+    const out = [];
+    const before = this.grounded;
+    this.y = this.hidden;
+    this.fly(dt, values, ops);
+    this.hidden = this.y;
+    this.y = 0;
+    if (!before || !this.grounded) this.tellGrounded(values, out);
+    return out;
+  }
+
+  /** Jumping and falling. */
+  fly(dt, values, ops) {
+    const s = this.settings;
     const jump = this.inputs.get(s.jump);
     let jumped = false;
     if (jump?.type === 'trigger') jumped = ops.some((o) => o[0] === 'fire' && o[1] === s.jump);
@@ -161,9 +186,12 @@ export class PlayMotion {
         this.grounded = true;
       }
     }
-    const grounded = this.inputs.get(s.grounded);
-    if (grounded?.type === 'bool' && !!values.get(s.grounded) !== this.grounded) out.push(['set', s.grounded, this.grounded]);
-    return out;
+  }
+
+  /** Adds the change that brings the grounded input in step with the character. */
+  tellGrounded(values, out) {
+    const { grounded } = this.settings;
+    if (this.inputs.get(grounded)?.type === 'bool' && !!values.get(grounded) !== this.grounded) out.push(['set', grounded, this.grounded]);
   }
 }
 

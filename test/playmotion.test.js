@@ -48,6 +48,30 @@ test('in place, nothing moves', () => {
   assert.equal(m.x, 0);
 });
 
+test('in place, a jump still lands', () => {
+  const m = new PlayMotion(hero, motionFor(hero, {}));
+  const values = new Map([['isGrounded', true]]);
+  const seen = [];
+  const run = (frames, ops = []) => {
+    for (let i = 0; i < frames; i++) {
+      for (const [, name, value] of m.update(1 / 60, values, i ? [] : ops)) {
+        values.set(name, value);
+        seen.push(value);
+      }
+      assert.equal(m.y, 0);
+    }
+  };
+  // Turned off by hand, with no jump: left alone.
+  values.set('isGrounded', false);
+  run(120);
+  assert.deepEqual(seen, []);
+  values.set('isGrounded', true);
+  run(30, [['fire', 'jump']]);
+  assert.deepEqual(seen, [false]);
+  run(30);
+  assert.deepEqual(seen, [false, true]);
+});
+
 test('the direction moves and turns the character', () => {
   const m = new PlayMotion(hero, motionFor(hero, { hero: { mode: 'input', speed: 100 } }));
   m.update(0.5, new Map([['move', [1, 0]]]));
@@ -173,4 +197,18 @@ test('root motion takes the bone movement and holds the bone', () => {
   assert.ok(Math.abs(dx - 50) < 1e-9);
   // The bone is back at its setup x: the character moves instead.
   assert.equal(pose.local[1].x, 5);
+});
+
+test('movement settings survive saving, reopening and undo, and malformed ones are dropped', () => {
+  const sk = new Skeleton();
+  const settings = { mode: 'input', speed: 500, jumpSpeed: 1450, gravity: 5300, face: false, move: 'move', jump: '', grounded: 'isGrounded', bone: 'hip' };
+  sk.playMotion = { hero: settings, pet: { mode: 'root' } };
+  const back = Skeleton.fromObject(JSON.parse(sk.toSnapshot()));
+  assert.deepEqual(back.playMotion, sk.playMotion);
+  assert.equal(back.toSnapshot(), sk.toSnapshot());
+  const s = motionFor(hero, back.playMotion);
+  assert.deepEqual([s.mode, s.speed, s.jumpSpeed, s.gravity, s.face, s.move, s.jump, s.bone], ['input', 500, 1450, 5300, false, 'move', null, 'hip']);
+  const read = (playMotion) => Skeleton.fromObject({ ...JSON.parse(sk.toSnapshot()), playMotion }).playMotion;
+  assert.deepEqual(read({ hero: { mode: 'input', speed: null, gravity: [1], face: {} }, bad: 3, empty: {}, list: ['input'] }), { hero: { mode: 'input' } });
+  for (const bad of [null, 3, 'x', ['input']]) assert.deepEqual(read(bad), {});
 });

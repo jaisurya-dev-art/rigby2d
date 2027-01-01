@@ -93,7 +93,8 @@ The gear next to Play opens **Play settings**. **Moves** chooses how the charact
 - **Direction**, **Jump** and **Grounded** are guessed from the inputs' names. Pick **None** to turn
   one off.
 - Play mode sets the **Grounded** input itself: off when the character leaves the ground, on when it
-  lands. A machine can wait for it to end a jump.
+  lands. A machine can wait for it to end a jump. **In place**, the character is not lifted, but
+  the jump still takes as long and lands.
 - **Face the way it moves** mirrors the character when it turns.
 - The root bone is guessed as the bone whose animations travel the furthest. A walk cycle keyed to
   step forward moves the character as far as it steps; one keyed in place does not move it.

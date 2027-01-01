@@ -681,7 +681,7 @@ function writeAttachment(a) {
   return o;
 }
 
-/** Play mode's keys (or motion) of a work file: objects by machine, then by input (checked again when used). */
+/** Play mode's keys of a work file: objects by machine, then by input (checked again when used). */
 function readPlayControls(o) {
   const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   if (!isObject(o)) return {};
@@ -690,6 +690,19 @@ function readPlayControls(o) {
     if (!isObject(inputs)) continue;
     const kept = Object.fromEntries(Object.entries(inputs).filter(([, b]) => isObject(b)));
     if (Object.keys(kept).length) out[machine] = raw(kept);
+  }
+  return out;
+}
+
+/** Play mode's movement settings of a work file: plain values by machine, then by setting (checked again when used). */
+function readPlayMotion(o) {
+  const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!isObject(o)) return {};
+  const out = {};
+  for (const [machine, settings] of Object.entries(o)) {
+    if (!isObject(settings)) continue;
+    const kept = Object.fromEntries(Object.entries(settings).filter(([, v]) => typeof v === 'string' || typeof v === 'boolean' || Number.isFinite(v)));
+    if (Object.keys(kept).length) out[machine] = kept;
   }
   return out;
 }
@@ -832,7 +845,7 @@ function readSkeleton(o) {
   sk.film = readFilm(o.film);
   sk.guides = readGuides(o.guides);
   sk.playControls = readPlayControls(o.playControls);
-  sk.playMotion = readPlayControls(o.playMotion);
+  sk.playMotion = readPlayMotion(o.playMotion);
   sk.playStage = o.playStage !== null && typeof o.playStage === 'object' && !Array.isArray(o.playStage) ? raw(o.playStage) : {};
   sk.audio = arr(o.audio, 'audio')
     .filter((t) => t && typeof t.sound === 'string' && typeof t.animation === 'string')

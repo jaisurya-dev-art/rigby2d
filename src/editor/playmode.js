@@ -144,12 +144,12 @@ export function start(app) {
   fresh(app, m);
   preview.adjust = (pose, step) => {
     const motion = play.motion;
-    if (!motion?.moving) return;
+    if (!motion) return;
     const values = new Map([motion.settings.move, motion.settings.jump, motion.settings.grounded].filter(Boolean).map((n) => [n, preview.get(n)]));
     const root = motion.rooted ? takeRootMotion(app.doc, preview.sm, pose, play.rootBone) : 0;
     play.motionOps.push(...motion.update(step, values, play.frameOps, root));
     play.frameOps = [];
-    rootOffset(app.doc, pose, motion.x, motion.y, motion.facing);
+    if (motion.moving) rootOffset(app.doc, pose, motion.x, motion.y, motion.facing);
   };
   play.frames = 0;
   play.frameTime = 0;
