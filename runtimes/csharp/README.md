@@ -35,6 +35,24 @@ dotnet build runtimes/csharp/Rigby2D.Core -c Release
 dotnet pack runtimes/csharp/Rigby2D.Core -c Release -o dist   # the NuGet package
 ```
 
+## Mutable-data regression tests
+
+The runtime reads current attachment lists and keyframe times, and refreshes descendant intervals
+when parent indices change between pose operations. No invalidation call is required for these edits.
+Parent-before-child ordering and the number of bones and slots of an existing pose must remain valid.
+
+The public `AttachmentWorld(slot, offset)` API still takes a Transform2. Region drawing
+automatically reuses the attachment's cached local offset matrix internally, checking all seven
+offset fields before reuse. No extra call or invalidation is required. In C#, an untyped
+`default` retains its original zero-initialized Transform2 meaning; use Transform2.Identity
+when an identity offset is intended.
+
+Run the focused regression tests with the .NET 8 SDK or later:
+
+```bash
+dotnet run -c Release --project runtimes/csharp/Rigby2D.Core.Tests
+```
+
 ## Engine layers
 
 Rendering lives in a layer per engine on top of this library. The FNA layer
