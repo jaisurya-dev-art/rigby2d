@@ -18,6 +18,40 @@ export function poseMatrix(uvs, positions) {
   return [a - x, y - b, c - x, y - d, x, -y].map(num);
 }
 
+/** Whether the insides of two triangles overlap (sharing an edge or a corner does not count). */
+function overlap(s, t) {
+  for (const [a, b] of [[s, t], [t, s]]) {
+    for (let i = 0; i < 3; i++) {
+      const [p, q, r] = [a[i], a[(i + 1) % 3], a[(i + 2) % 3]];
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (length < 1e-9) return false;
+      const side = (v) => ((q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0])) / length;
+      const inside = Math.sign(side(r));
+      if (b.every((v) => side(v) * inside < 1e-4)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The layer of each triangle: 0, or one above every earlier triangle it covers, so the triangles
+ * of a layer never overlap and a mesh folded over itself keeps its order.
+ */
+export function triangleLayers(triangles) {
+  const bounds = triangles.map((t) => [0, 1].flatMap((k) => [Math.min(t[0][k], t[1][k], t[2][k]), Math.max(t[0][k], t[1][k], t[2][k])]));
+  const layers = [];
+  triangles.forEach((t, i) => {
+    const [x0, x1, y0, y1] = bounds[i];
+    let layer = 0;
+    for (let j = 0; j < i; j++) {
+      const b = bounds[j];
+      if (layers[j] >= layer && b[0] < x1 && b[1] > x0 && b[2] < y1 && b[3] > y0 && overlap(t, triangles[j])) layer = layers[j] + 1;
+    }
+    layers.push(layer);
+  });
+  return layers;
+}
+
 function placed(q, id, defs) {
   const use = (matrix) => '<use xlink:href="#' + id + '" transform="matrix(' + matrix.join(' ') + ')"/>';
   const matrix = poseMatrix(q.uvs, q.positions);
@@ -25,6 +59,7 @@ function placed(q, id, defs) {
   const [a, b, c, d, x, y] = matrix;
   const rigid = q.uvs.every(([u, v], i) => Math.hypot(a * u + c * v + x - q.positions[i][0], b * u + d * v + y + q.positions[i][1]) < 0.0001);
   const pieces = [];
+  const shapes = [];
   const paths = [];
   for (let i = 0; i < q.triangles.length; i += 3) {
     const indices = q.triangles.slice(i, i + 3);
@@ -36,10 +71,17 @@ function placed(q, id, defs) {
     else {
       const clip = 'tri' + q.slot + '_' + i;
       defs.push('<clipPath id="' + clip + '"><path d="' + path + '"/></clipPath>');
-      pieces.push('<g clip-path="url(#' + clip + ')">' + use(poseMatrix([p, r, s], tri)) + '</g>');
+      pieces.push('<g clip-path="url(#' + clip + ')" style="mix-blend-mode:plus-lighter">' + use(poseMatrix([p, r, s], tri)) + '</g>');
+      shapes.push(tri);
     }
   }
-  if (!rigid) return pieces.join('');
+  if (!rigid) {
+    // Two neighbours each cover part of the pixels along their edge. Drawn over each other those
+    // parts leave a hairline; added up in a group of their own they are whole again.
+    const layers = [];
+    triangleLayers(shapes).forEach((layer, i) => (layers[layer] ??= []).push(pieces[i]));
+    return layers.map((layer) => '<g style="isolation:isolate">' + layer.join('') + '</g>').join('');
+  }
   const clip = 'mesh' + q.slot;
   defs.push('<clipPath id="' + clip + '"><path d="' + paths.join(' ') + '"/></clipPath>');
   return '<g clip-path="url(#' + clip + ')">' + use(matrix) + '</g>';

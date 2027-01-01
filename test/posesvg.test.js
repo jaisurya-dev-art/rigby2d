@@ -6,7 +6,7 @@ import { generateOutlineMesh } from '../src/core/meshgen.js';
 import { Skeleton, makeAttachment, makeSlot } from '../src/core/model.js';
 import { Pose } from '../src/core/pose.js';
 import { updateSvgParts } from '../src/editor/io.js';
-import { poseSvg } from '../src/editor/posesvg.js';
+import { poseSvg, triangleLayers } from '../src/editor/posesvg.js';
 import { groupSlots, renameGroup } from '../src/editor/slotgroups.js';
 import { vectorDensities } from '../src/editor/vectorart.js';
 import { setViewState } from '../src/editor/visibility.js';
@@ -79,6 +79,20 @@ test('a deformed mesh maps each triangle independently', () => {
   assert.match(svg, /matrix\(20 0 0 10 0 0\)/);
   assert.match(svg, /matrix\(25 0 -5 10 0 0\)/);
   assert.equal(svg.match(/<clipPath /g).length, 2);
+  // The two halves add up along the edge they share, in one group.
+  assert.equal(svg.match(/mix-blend-mode:plus-lighter/g).length, 2);
+  assert.equal(svg.match(/isolation:isolate/g).length, 1);
+});
+
+test('triangles that overlap are drawn on layers of their own, in order', () => {
+  const a = [[0, 0], [10, 0], [0, 10]];
+  const neighbour = [[10, 0], [10, 10], [0, 10]];
+  const folded = [[10, 0], [2, 2], [0, 10]];
+  assert.deepEqual(triangleLayers([a, neighbour]), [0, 0]);
+  // Sharing only a corner, or nothing at all.
+  assert.deepEqual(triangleLayers([a, [[10, 0], [20, 0], [20, -9]], [[50, 50], [60, 50], [50, 60]]]), [0, 0, 0]);
+  assert.deepEqual(triangleLayers([a, folded, neighbour]), [0, 1, 0]);
+  assert.deepEqual(triangleLayers([a, a, a]), [0, 1, 2]);
 });
 
 test('SVG replacement refits the UVs without disturbing mesh weights or animation', () => {
