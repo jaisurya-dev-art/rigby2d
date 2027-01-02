@@ -306,6 +306,26 @@ shows it.
 The setting is saved with the project. Game runtimes draw the skeleton at the game's own resolution;
 for the same look in a game, render it into a target at the art's size and scale that up.
 
+## Opening a packed skeleton
+
+Open a skeleton `.json` or supported `.skel` with its `.atlas` and page PNGs beside it.
+Rigby2D unpacks the images and restores rotated regions and transparent trim borders. When a
+region's packed rectangle overlaps another region on the same page, as with polygon packing,
+it clears pixels outside the mesh's UV triangles. Nonoverlapping regions keep all their artwork
+so you can extend the mesh later. Rectangles that only touch at an edge do not trigger masking.
+
+Concave outlines and holes follow the actual triangles, with one extra pixel retained around
+them for linear filtering. These edge pixels keep their original colour and alpha.
+
+If several meshes or skins share an image, their triangles are combined. Linked meshes use
+their parent's geometry; mesh sequence frames are masked individually. Images also used by
+region attachments, or meshes with missing or invalid geometry, keep the full atlas region.
+Image dimensions, UVs, weights and animation are preserved. Loose image files are left intact.
+CLI and MCP conversions apply the same mesh masking when unpacking an atlas.
+
+Save as `.rigby` to keep the unpacked images in the work file. Existing `.rigby` images are
+not masked again; reopen the source skeleton to unpack its atlas with mesh masking.
+
 ## Images in the project
 
 The **Images** section of the tree and the Project panel list every image with its size. Images are

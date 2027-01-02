@@ -484,7 +484,7 @@ export async function projectImages(p, names) {
     const atlas = parseAtlas(await fs.readFile(path.join(dir, p.imageSource.slice(6)), 'utf8'));
     const pages = new Map();
     for (const page of atlas.pages) pages.set(page.name, decodePng(await fs.readFile(path.join(dir, page.name))));
-    for (const [n, picture] of unpackAtlas(atlas, pages)) if (names.has(n)) images.set(n, picture);
+    for (const [n, picture] of unpackAtlas(atlas, pages, p.doc)) if (names.has(n)) images.set(n, picture);
   } else if (p.imageSource?.startsWith('folder ')) {
     const imagesDir = path.join(dir, p.imageSource.slice(7));
     for (const n of names) {

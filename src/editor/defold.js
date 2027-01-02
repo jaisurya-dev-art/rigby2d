@@ -11,6 +11,7 @@
 import { writeSkeletonBinary } from '../core/binary.js';
 import { regionEntry } from '../core/draw.js';
 import { writeSkeletonJson } from '../core/interop.js';
+import { imageMeshTriangles, maskMeshImage, overlappingAtlasRegions } from './atlasmask.js';
 
 /** A quoted Defold text-format string. */
 const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
@@ -93,15 +94,18 @@ export function defoldModelFiles({ doc, images, name, folder, animation = '', sk
 /**
  * The images of a packed atlas, unpacked to their original size: `pages` maps page names to
  * { width, height, data (RGBA, top row first) }. Returns Map(image name -> { width, height, rgba }).
+ * With a skeleton, mesh-only images in overlapping regions are masked by padded UV triangles.
  */
-export function unpackAtlas(atlas, pages) {
+export function unpackAtlas(atlas, pages, doc = null) {
   const out = new Map();
+  const meshes = doc ? imageMeshTriangles(doc) : new Map();
   const uv = [0, 0];
   for (const page of atlas.pages) {
     const tex = pages.get(page.name);
     if (!tex) continue;
     const pw = page.width || tex.width;
     const ph = page.height || tex.height;
+    const overlapping = doc ? overlappingAtlasRegions(page) : new Set();
     for (const r of page.regions) {
       const entry = regionEntry(tex, r, pw, ph);
       const w = Math.max(1, Math.round(r.originalWidth));
@@ -122,7 +126,9 @@ export function unpackAtlas(atlas, pages) {
           for (let k = 0; k < 4; k++) rgba[di + k] = tex.data[si + k];
         }
       }
-      out.set(r.index >= 0 ? `${r.name}${r.index}` : r.name, { width: w, height: h, rgba });
+      const name = r.index >= 0 ? `${r.name}${r.index}` : r.name;
+      if (overlapping.has(r)) maskMeshImage(rgba, w, h, meshes.get(name));
+      out.set(name, { width: w, height: h, rgba });
     }
   }
   return out;
