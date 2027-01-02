@@ -2,6 +2,9 @@
 // Interface text in Indonesian (see i18n.js). Keys are the English text.
 
 export default {
+  "Bilinear": "Bilinear",
+  "Bicubic": "Bikubik",
+  "Lanczos 3": "Lanczos 3",
   "A .rigby work file, or a skeleton .json / .skel": "File kerja .rigby, atau skeleton .json / .skel",
   "A RigbySkeleton component for 2D scenes: drop in the exported files and pick an animation.": "Komponen RigbySkeleton untuk scene 2D: masukkan file hasil export dan pilih animasinya.",
   "A report of the recent errors, to copy or post": "Laporan error terakhir, untuk di-copy atau diposting",

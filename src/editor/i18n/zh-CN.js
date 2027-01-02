@@ -2,6 +2,9 @@
 // Interface text in Simplified Chinese (see i18n.js). Keys are the English text.
 
 export default {
+  "Bilinear": "双线性",
+  "Bicubic": "双三次",
+  "Lanczos 3": "Lanczos 3",
   " (Save asks where to keep it)": "（保存时会询问存放位置）",
   " (unsaved changes)": "（有未保存的更改）",
   " (warnings: {warnings})": "（警告：{warnings}）",

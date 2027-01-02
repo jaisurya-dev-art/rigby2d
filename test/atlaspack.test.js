@@ -101,6 +101,28 @@ test('stripping trims columns and rows separately, above the alpha threshold', (
   assert.equal(kept.height, 5); // rows 0..4: the UVs reach the top, the dot reaches row 4
 });
 
+for (const filter of ['bilinear', 'bicubic', 'lanczos3']) test(`${filter} preserves constant colors, alpha and atlas round trips`, () => {
+  const o = opts({ scale: 0.75, resample: filter, pot: false });
+  assert.equal(o.resample, filter);
+  const solid = image('solid', 13, 9, () => [70, 120, 200, 180]);
+  const scaled = prepareImage(solid, o);
+  assert.deepEqual([scaled.width, scaled.height], [10, 7]);
+  for (let y = 0; y < scaled.height; y++) for (let x = 0; x < scaled.width; x++)
+    assert.deepEqual(pixel(scaled, x, y), [70, 120, 200, 180]);
+  const edge = image('edge', 17, 7, (x) => x < 8 ? [255, 40, 0, 255] : [0, 0, 255, 0]);
+  const filtered = prepareImage(edge, o);
+  for (let y = 0; y < filtered.height; y++) for (let x = 0; x < filtered.width; x++) {
+    const [r, g, b, a] = pixel(filtered, x, y);
+    if (a > 0) { assert.ok(r >= 254 && g >= 39 && g <= 41); assert.equal(b, 0); }
+    else assert.deepEqual([r, g, b], [0, 0, 0]);
+  }
+  const checker = image('checker', 31, 17, (x, y) => (x + y) % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]);
+  assert.notDeepEqual([...prepareImage(checker, o).data], [...prepareImage(checker, { ...o, resample: 'smooth' }).data]);
+  const { images } = roundTrip(packAtlas([solid, edge], o), o);
+  sameImage(images.get('solid'), scaled);
+  sameImage(images.get('edge'), filtered);
+});
+
 test('scaling: smooth without dark edges, nearest for pixel art, offsets in scaled pixels', () => {
   const half = image('half', 4, 2, (x) => (x < 2 ? [255, 0, 0, 255] : [0, 0, 0, 0]));
   const s = prepareImage(half, { scale: 0.5 });

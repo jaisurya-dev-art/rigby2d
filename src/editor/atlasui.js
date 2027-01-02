@@ -17,7 +17,7 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 const LABELS = {
   packing: { rectangles: tn('Rectangles'), polygons: tn('Polygons (mesh outlines)') },
   effort: { fast: tn('Fast'), normal: tn('Normal'), best: tn('Best (slow)') },
-  resample: { auto: tn('Auto (nearest for pixel art)'), smooth: tn('Smooth'), nearest: tn('Nearest') },
+  resample: { auto: tn('Auto (nearest for pixel art)'), smooth: tn('Smooth'), nearest: tn('Nearest'), bilinear: tn('Bilinear'), bicubic: tn('Bicubic'), lanczos3: tn('Lanczos 3') },
   outputFormat: { png: 'PNG', jpg: tn('JPG (no transparency)') },
   repeat: { none: tn('None'), x: 'X', y: 'Y', xy: tn('X and Y') },
   legacy: { auto: tn('Auto (for JSON 3.8)'), on: tn('Always'), off: tn('Never') },
