@@ -32,7 +32,7 @@ import { isBackup } from './recovery.js';
 import { joinStatus, language, renderStatus, statusMessage, t, tn } from './i18n.js';
 import { uniqueAnimationNames } from '../core/machinerefs.js';
 import { applyForEditing } from './corrective.js';
-import { selectionExists } from './selection.js';
+import { firstPaintBone, selectionExists } from './selection.js';
 import { syncWelds, weldBase } from './weld.js';
 
 /** Default onion-skin tint colors (future = cool, past = warm), shared with the UI. */
@@ -198,6 +198,8 @@ export class App {
     this.selectedKeys = new Set();
     /** Additionally selected bones (the primary selection is `sel`). */
     this.multi = new Set();
+    /** Name of the last selected bone, kept while a slot is selected: painting weights starts with it. */
+    this.lastBone = null;
     this.mode = Mode.Setup;
     this.tool = 'rotate';
     /** Keyboard shortcut preset id. */
@@ -380,6 +382,7 @@ export class App {
       this.vectorEdit = null;
     }
     if (!pose) this.keepWelds();
+    this.lastBone = this.doc.bones[selBone(this.sel)]?.name ?? this.lastBone;
     invalidateConstraints(this.doc);
     FPS = this.doc.settings?.fps ?? 30;
     this.version++;
@@ -432,6 +435,7 @@ export class App {
     this.showFrame = workspaceDef(this.workspace).features.has('outputFrame');
     this.path = path;
     this.sel = null;
+    this.lastBone = null;
     this.multi.clear();
     this.pending.clear();
     this.selectedKeys.clear();
@@ -476,12 +480,12 @@ export class App {
     }
   }
 
-  /** The bone weights are painted for (the wiggle swings it): the chosen one, else the first bound. */
+  /** The bone weights are painted for (the wiggle swings it): the chosen one, else see firstPaintBone. */
   paintBone() {
     const e = this.meshEdit;
     if (!e) return null;
     if (this.doc.bones[e.bone]) return e.bone;
-    return this.doc.attachment(e.slot, e.name)?.weights?.[0]?.[0]?.bone ?? null;
+    return firstPaintBone(this.doc, this.doc.attachment(e.slot, e.name), this.lastBone);
   }
 
   /** Puts the test pose back to the setup pose (and stops the wiggle). */
@@ -1665,6 +1669,7 @@ export class App {
       fps: FPS,
       language: language(),
       sel: this.sel,
+      lastBone: this.lastBone,
       multi: [...this.multi],
       hoverBone: this.hoverBone,
       imageGlow: this.imageGlow,
@@ -1736,6 +1741,7 @@ export class App {
     if (typeof s.boomerang === 'boolean') this.boomerang = s.boomerang;
     if (typeof s.playSpeed === 'number') this.playSpeed = s.playSpeed; // the editor drives playback, so its speed must follow a panel's change
     if ('sel' in s) this.sel = s.sel;
+    if ('lastBone' in s) this.lastBone = s.lastBone;
     if (s.multi) this.multi = new Set(s.multi);
     if ('hoverBone' in s) this.hoverBone = s.hoverBone;
     if ('imageGlow' in s) this.imageGlow = s.imageGlow; // shared like hoverBone; read by the viewport each frame

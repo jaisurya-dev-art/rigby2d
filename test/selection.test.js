@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Skeleton } from '../src/core/model.js';
 import { addIk } from '../src/core/constraintdata.js';
-import { selectionExists } from '../src/editor/selection.js';
+import { firstPaintBone, selectionExists } from '../src/editor/selection.js';
 
 const rig = () =>
   Skeleton.fromObject({
@@ -32,4 +32,15 @@ test('selections that still exist are kept', () => {
   assert.equal(selectionExists(doc, { skin: 'default' }), true);
   assert.equal(selectionExists(doc, { skin: 'gone' }), false);
   assert.equal(selectionExists(doc, { event: 'gone' }), false);
+});
+
+test('painting weights starts with the last selected bone when it moves the mesh', () => {
+  const doc = rig();
+  const mesh = { type: 'mesh', weights: [[{ bone: 0, weight: 1 }], [{ bone: 0, weight: 0.5 }, { bone: 1, weight: 0.5 }]] };
+  assert.equal(firstPaintBone(doc, mesh, 'arm'), 1);
+  assert.equal(firstPaintBone(doc, mesh, null), 0);
+  assert.equal(firstPaintBone(doc, mesh, 'target'), 0); // painting must not add a bone by accident
+  assert.equal(firstPaintBone(doc, mesh, 'gone'), 0);
+  assert.equal(firstPaintBone(doc, { type: 'mesh', vertices: [] }, 'arm'), null);
+  assert.equal(firstPaintBone(doc, null, 'arm'), null);
 });

@@ -30,6 +30,15 @@ export function selectRelated(app, how) {
   return out.length;
 }
 
+/**
+ * The bone painting weights starts with: the last selected one (by name) when it moves this mesh, so
+ * selecting a bone and then its mesh paints that bone. Else the first bone of the mesh, or null.
+ */
+export function firstPaintBone(doc, att, lastBone) {
+  const used = att?.weights?.flat() ?? [];
+  return (used.find((w) => doc.bones[w.bone]?.name === lastBone) ?? used[0])?.bone ?? null;
+}
+
 /** Whether `sel` ({ bone }, { slot }, { constraint }, { skin } or { event }) still exists in `doc`. */
 export function selectionExists(doc, sel) {
   if (!sel) return true;
