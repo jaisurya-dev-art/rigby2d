@@ -14,9 +14,19 @@ namespace Rigby2D
         public static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
         /// <summary>Wraps an angle in degrees to (-180, 180].</summary>
+        /// <remarks>
+        /// The result is ((d + 180) % 360 + 360) % 360 - 180, bit for bit. The two remainders are calls
+        /// to fmod, which dominate the cost, so the usual case is computed without them: with
+        /// x = d + 180 in [0, 360), the first remainder is x itself; then y = x + 360 (rounded) lies in
+        /// [360, 720], and when it is below 720 the second remainder is y - 360, an exact subtraction
+        /// (both operands are within a factor of two). Anything else (out of range, a rounded y of 720,
+        /// NaN, infinities) takes the original expression.
+        /// </remarks>
         public static double WrapDegrees(double d)
         {
-            double w = (((d + 180.0) % 360.0) + 360.0) % 360.0 - 180.0;
+            double x = d + 180.0;
+            double y = x + 360.0;
+            double w = x >= 0.0 && y < 720.0 ? (y - 360.0) - 180.0 : ((x % 360.0) + 360.0) % 360.0 - 180.0;
             return w == -180.0 ? 180.0 : w;
         }
 
@@ -68,6 +78,15 @@ namespace Rigby2D
             ShearX = shearX;
             ShearY = shearY;
         }
+
+        /// <summary>True when every field of a and b has the same bits (unlike ==, NaN matches NaN and
+        /// -0 does not match 0), so a value derived from one is exactly the value derived from the other.</summary>
+        public static bool SameBits(in Transform2 a, in Transform2 b) =>
+            Bits(a.X) == Bits(b.X) && Bits(a.Y) == Bits(b.Y) && Bits(a.Rotation) == Bits(b.Rotation)
+            && Bits(a.ScaleX) == Bits(b.ScaleX) && Bits(a.ScaleY) == Bits(b.ScaleY)
+            && Bits(a.ShearX) == Bits(b.ShearX) && Bits(a.ShearY) == Bits(b.ShearY);
+
+        static long Bits(double d) => BitConverter.DoubleToInt64Bits(d);
 
         /// <summary>The X axis points along rotation + shearX; the Y axis along rotation + 90 + shearY.</summary>
         public Affine ToAffine()
