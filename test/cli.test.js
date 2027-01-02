@@ -191,6 +191,14 @@ test('cli: export packs an atlas, and the export opens again with its images', a
   assert.equal((await rigby('validate', out, '--json')).json.checks.images, 'ok');
   const work = path.join(dir, 'rt.rigby');
   assert.equal((await rigby('convert', out, work, '--json')).json.missingImages.length, 0);
+  for (const filter of ['bilinear', 'bicubic', 'lanczos3']) {
+    const filterOut = path.join(dir, filter, 'rt.json');
+    const exported = await rigby('export', RIGBY, '--out', filterOut, '--scale', '0.75', '--atlas-options', JSON.stringify({ resample: filter }), '--json');
+    assert.equal(exported.code, 0, exported.out);
+    const recovered = await rigby('convert', filterOut, path.join(dir, filter + '.rigby'), '--json');
+    assert.equal(recovered.code, 0, recovered.out);
+    assert.equal(recovered.json.missingImages.length, 0);
+  }
   const entries = unzip(new Uint8Array(await fs.readFile(work)));
   assert.equal([...entries.keys()].filter((k) => k.startsWith('images/')).length, 10);
   assert.equal((await rigby('validate', work, '--json')).json.valid, true);

@@ -187,7 +187,7 @@ export function writeAtlas(pages) {
  * `duplicatePadding` (edge pixels repeated into the padding), `bleed` (transparent pixels take
  * their neighbours' colour). Output: `scale` (1 = as drawn: attachments keep their size, only the
  * textures shrink), `extraScales` (more atlases at other scales, `name@0.5x.atlas`), `resample`
- * ('auto', 'smooth', 'nearest'), `autoScale` (shrink until everything fits one page), `pma`,
+ * ('auto', 'smooth', 'nearest', 'bilinear', 'bicubic', 'lanczos3'), `autoScale` (shrink until everything fits one page), `pma`,
  * `outputFormat` ('png' / 'jpg'), `jpegQuality`, `pixelFormat`, `filterMin` / `filterMag` ('auto'
  * follows the project's texture filter), `repeat`, `atlasExtension` ('atlas' / 'atlas.txt'),
  * `legacy` ('auto': the old atlas format for JSON 3.8 exports, 'on', 'off'), `debug` (region
@@ -232,7 +232,7 @@ export const PACK_SIZES = Object.freeze([16, 32, 64, 128, 256, 512, 1024, 2048, 
 export const PACK_CHOICES = Object.freeze({
   packing: ['rectangles', 'polygons'],
   effort: ['fast', 'normal', 'best'],
-  resample: ['auto', 'smooth', 'nearest'],
+  resample: ['auto', 'smooth', 'nearest', 'bilinear', 'bicubic', 'lanczos3'],
   outputFormat: ['png', 'jpg'],
   pixelFormat: ['RGBA8888', 'RGBA4444', 'RGB888', 'RGB565', 'LuminanceAlpha', 'Alpha', 'Intensity'],
   filterMin: ['auto', 'Nearest', 'Linear', 'MipMap', 'MipMapNearestNearest', 'MipMapLinearNearest', 'MipMapNearestLinear', 'MipMapLinearLinear'],

@@ -69,7 +69,7 @@ file, to use the same settings in other projects.
 |---|---|---|
 | **Image scale** | 100% | Packs the images smaller (75%, 50%, 25%). Attachments keep their size in the game: only the textures get smaller, so a 50% atlas looks softer but takes a quarter of the memory. |
 | **Also export at** | none | More atlases at other scales next to the main one: `name@0.5x.atlas` with `name@0.5x.png`, for low-end devices. |
-| **Resample** | Auto | How images are scaled: *Smooth* averages pixels, *Nearest* keeps them sharp, *Auto* uses Nearest for pixel art (Textures set to pixel art). |
+| **Resample** | Auto | How images are scaled: *Smooth* averages pixels, *Bilinear* uses a triangle filter, *Bicubic* uses Catmull-Rom, *Lanczos 3* uses a three-lobe filter, and *Nearest* keeps pixels sharp. *Auto* uses Nearest for pixel art. Filters use premultiplied colors to avoid dark transparent edges. |
 | **Format** | PNG | *JPG* pages are smaller but have no transparency: for opaque art. |
 | **Pixel format** | RGBA8888 | The `format` line the engine reads (RGBA4444, RGB888, RGB565, LuminanceAlpha, Alpha, Intensity); the pages are rounded to it, so what you see is what the engine shows. |
 | **Auto scale** | off | Shrinks the images until everything fits on one page. |

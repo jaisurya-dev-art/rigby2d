@@ -120,9 +120,10 @@ function clipToRect(poly, w, h) {
 
 /**
  * Resizes RGBA pixels by `scale` (below 1): area averaging in premultiplied alpha (no dark edges),
- * or the nearest pixel (pixel art). Returns straight-alpha { width, height, data }.
+ * bilinear, Catmull-Rom bicubic, Lanczos 3, or the nearest pixel (pixel art).
+ * Returns straight-alpha { width, height, data }.
  */
-function resize({ width, height, data }, scale, nearest) {
+function resize({ width, height, data }, scale, nearest, filter = 'smooth') {
   const w = Math.max(1, Math.round(width * scale));
   const hh = Math.max(1, Math.round(height * scale));
   if (nearest) {
@@ -155,8 +156,28 @@ function resize({ width, height, data }, scale, nearest) {
       return taps;
     });
   };
-  const xs = spans(width, w);
-  const ys = spans(height, hh);
+  // Stretch the reconstruction kernel when reducing, and normalize cropped edge kernels.
+  const kernelSpans = (from, to) => Array.from({ length: to }, (_, k) => {
+    const step = from / to;
+    const center = (k + 0.5) * step - 0.5;
+    const radius = filter === 'bilinear' ? 1 : filter === 'bicubic' ? 2 : 3;
+    const taps = [];
+    for (let s = Math.max(0, Math.ceil(center - radius * step)); s <= Math.min(from - 1, Math.floor(center + radius * step)); s++) {
+      const x = Math.abs((s - center) / step);
+      let weight;
+      if (filter === 'bilinear') weight = Math.max(0, 1 - x);
+      else if (filter === 'bicubic') weight = x < 1 ? 1.5 * x ** 3 - 2.5 * x ** 2 + 1 : x < 2 ? -0.5 * x ** 3 + 2.5 * x ** 2 - 4 * x + 2 : 0;
+      else {
+        const t = Math.PI * x;
+        weight = t === 0 ? 1 : 3 * Math.sin(t) * Math.sin(t / 3) / (t * t);
+      }
+      taps.push([s, weight]);
+    }
+    const total = taps.reduce((sum, tap) => sum + tap[1], 0);
+    return taps.map(([s, weight]) => [s, weight / total]);
+  });
+  const xs = (filter === 'smooth' ? spans : kernelSpans)(width, w);
+  const ys = (filter === 'smooth' ? spans : kernelSpans)(height, hh);
   const row = new Float32Array(w * height * 4);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < w; x++) {
@@ -169,11 +190,13 @@ function resize({ width, height, data }, scale, nearest) {
   }
   const out = new Uint8ClampedArray(w * hh * 4);
   for (let i = 0; i < w * hh; i++) {
-    const a = acc[i * 4 + 3];
+    const rawAlpha = acc[i * 4 + 3];
+    const a = filter !== 'smooth' ? Math.max(0, Math.min(255, rawAlpha)) : rawAlpha;
     const k = a > 0 ? 255 / a : 0;
-    out[i * 4] = Math.round(acc[i * 4] * k);
-    out[i * 4 + 1] = Math.round(acc[i * 4 + 1] * k);
-    out[i * 4 + 2] = Math.round(acc[i * 4 + 2] * k);
+    for (let c = 0; c < 3; c++) {
+      const channel = acc[i * 4 + c];
+      out[i * 4 + c] = Math.round((filter !== 'smooth' ? Math.max(0, Math.min(a, channel)) : channel) * k);
+    }
     out[i * 4 + 3] = Math.round(a);
   }
   return { width: w, height: hh, data: out };
@@ -213,7 +236,7 @@ function crop({ width, data }, r) {
 export function prepareImage(image, options, { hull = null, uvBox = null, nearest = false } = {}) {
   const o = readPackOptions(options);
   let img = { width: image.width, height: image.height, data: image.data };
-  if (o.scale !== 1) img = resize(img, o.scale, o.resample === 'nearest' || (o.resample === 'auto' && nearest));
+  if (o.scale !== 1) img = resize(img, o.scale, o.resample === 'nearest' || (o.resample === 'auto' && nearest), o.resample === 'auto' ? 'smooth' : o.resample);
   const W = img.width;
   const H = img.height;
   let box = { x: 0, y: 0, width: W, height: H };

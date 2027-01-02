@@ -2,6 +2,9 @@
 // Interface text in Russian (see i18n.js). Keys are the English text.
 
 export default {
+  "Bilinear": "Билинейная",
+  "Bicubic": "Бикубическая",
+  "Lanczos 3": "Lanczos 3",
   " (Save asks where to keep it)": " (при сохранении нужно выбрать, куда записать файл)",
   " (unsaved changes)": " (есть несохранённые изменения)",
   " (warnings: {warnings})": " (предупреждений: {warnings})",

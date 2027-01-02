@@ -2,6 +2,9 @@
 // 介面文字使用台灣繁體中文（請見 i18n.js）。鍵名使用英文。
 
 export default {
+  "Bilinear": "雙線性",
+  "Bicubic": "雙三次",
+  "Lanczos 3": "Lanczos 3",
   " (Save asks where to keep it)": "（儲存時會詢問存放位置）",
   " (unsaved changes)": "（有未儲存的變更）",
   " (warnings: {warnings})": "（警告：{warnings}）",
