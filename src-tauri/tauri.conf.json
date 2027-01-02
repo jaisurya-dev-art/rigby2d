@@ -18,6 +18,7 @@
         "minWidth": 900,
         "minHeight": 560,
         "label": "main",
+        "additionalBrowserArgs": "--force_high_performance_gpu --autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
         "create": false,
         "maximized": true,
         "visible": false,
@@ -25,6 +26,7 @@
       },
       {
         "label": "splash",
+        "additionalBrowserArgs": "--force_high_performance_gpu --autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
         "create": false,
         "title": "Rigby2D",
         "url": "splash.html",

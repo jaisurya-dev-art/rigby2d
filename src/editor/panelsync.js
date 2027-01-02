@@ -109,6 +109,8 @@ export function installPanelSync(app, { inTauri, appEl, dock = null, sizes = nul
     lastSentDoc = null;
     appEl.classList.add(`detached-${id}`);
     const opts = { url: `panel.html?panel=${id}`, title: `Rigby2D - ${label}`, width, height, minWidth: 320, minHeight: 200 };
+    // Match the editor/splash WebView2 arguments in tauri.conf.json: these windows share a browser.
+    opts.additionalBrowserArgs = '--force_high_performance_gpu --autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection';
     const saved = geom ?? loadGeom(id);
     if (saved) Object.assign(opts, { width: saved.w, height: saved.h, x: saved.x, y: saved.y });
     const win = new WebviewWindow(panelLabel(id), opts);
