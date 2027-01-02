@@ -1512,7 +1512,7 @@ export class Viewport {
       app.view.panX += pos[0] - this.panning[0];
       app.view.panY += pos[1] - this.panning[1];
       this.panning = pos;
-      app.changed();
+      // The viewport draws every frame; panning changes only its local camera, not the document.
     }
     if (this.press && e.buttons & 1) {
       if (!this.press.started && Math.hypot(pos[0] - this.press.pos[0], pos[1] - this.press.pos[1]) > DRAG_THRESHOLD) {
