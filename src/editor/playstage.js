@@ -69,6 +69,24 @@ export function parallaxTiles(x0, x1, cameraX, parallax, width) {
 }
 
 /**
+ * The background pictures in view, back to front: [{ image, canvas, x, y, w, h }] in the world (y up,
+ * from the bottom left). `images` is the editor's image store, `view` { x0, x1, y0, y1, cameraX }.
+ * Shared by the WebGL viewport and its Canvas 2D fallback, so both draw the same stage.
+ */
+export function backgroundTiles(stage, images, { x0, x1, y0, y1, cameraX }) {
+  const out = [];
+  for (const b of stage.backgrounds) {
+    const canvas = images.get(b.image);
+    if (!canvas) continue;
+    const w = canvas.width * b.scale;
+    const h = canvas.height * b.scale;
+    if (b.y > y1 || b.y + h < y0) continue;
+    for (const x of parallaxTiles(x0, x1, cameraX, b.parallax, w)) out.push({ image: b.image, canvas, x, y: b.y, w, h });
+  }
+  return out;
+}
+
+/**
  * The camera following a point: `view` ({ panX, panY, zoom }), `point` the character's place on
  * screen relative to the view's middle (pixels, y down), `size` the view's [width, height]. The
  * point may move freely inside a dead zone in the middle; past it the camera eases after it.

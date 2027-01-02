@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Dummy, FLINCH, autoDummyDistance, boxKind, dummySize, follow, hasHitbox, hitboxes, insidePolygon, noWayOut, parallaxTiles, polygonsOverlap, stageFor, stageImages } from '../src/editor/playstage.js';
+import { Dummy, FLINCH, autoDummyDistance, backgroundTiles, boxKind, dummySize, follow, hasHitbox, hitboxes, insidePolygon, noWayOut, parallaxTiles, polygonsOverlap, stageFor, stageImages } from '../src/editor/playstage.js';
 import { readSkeletonJson } from '../src/core/interop.js';
 import { Pose } from '../src/core/pose.js';
 
@@ -129,4 +129,16 @@ test('a layer with no transition out of its state has no way out', () => {
   assert.equal(noWayOut(layer({ ...death, transitions: [3] })), false);
   assert.equal(noWayOut(layer({ ...death, groups: [0] }, { groups: [{ transitions: [2] }] })), false);
   assert.equal(noWayOut({ ...layer(death), transition: {} }), false);
+});
+
+test('background tiles: what both viewport renderers draw, back to front', () => {
+  const images = new Map([['far', { width: 100, height: 50 }], ['near', { width: 200, height: 20 }]]);
+  const stage = stageFor({ backgrounds: [{ image: 'far', scale: 2, y: -10 }, { image: 'missing' }, { image: 'near', y: 500 }, { image: 'near' }] });
+  const tiles = backgroundTiles(stage, images, { x0: -90, x1: 90, y0: -100, y1: 100, cameraX: 0 });
+  // One tile of each layer covers the view; a missing image and a layer out of view draw nothing.
+  assert.deepEqual(
+    tiles.map(({ image, x, y, w, h }) => ({ image, x, y, w, h })),
+    [{ image: 'far', x: -100, y: -10, w: 200, h: 100 }, { image: 'near', x: -100, y: 0, w: 200, h: 20 }],
+  );
+  assert.equal(tiles[0].canvas, images.get('far'));
 });

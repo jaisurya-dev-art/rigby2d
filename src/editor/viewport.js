@@ -20,7 +20,7 @@ import { GLOW_COLORS } from './draworderdnd.js';
 import { h, popupMenu } from './widgets.js';
 import { statusMessage, t, tn } from './i18n.js';
 import { canvasColor } from './canvascolors.js';
-import { FLINCH, stageShown } from './playstage.js';
+import { FLINCH, backgroundTiles, stageFor, stageShown } from './playstage.js';
 import { isBoneHidden, isBoneLocked, isSlotHidden, isSlotLocked } from './visibility.js';
 import { boneMenu, slotMenu } from './tree.js';
 
@@ -116,6 +116,18 @@ export class Viewport {
     return dpr;
   }
 
+  /** Play mode's background pictures with Canvas 2D (glview.js draws them otherwise). */
+  drawBackgrounds() {
+    const { app, ctx } = this;
+    const [x0, y1] = this.toWorld([0, 0]);
+    const [x1, y0] = this.toWorld([this.width, this.height]);
+    for (const { canvas, x, y, w, h } of backgroundTiles(stageFor(app.doc.playStage), app.images, { x0, x1, y0, y1, cameraX: (x0 + x1) / 2 })) {
+      const [left, top] = this.toScreen([x, y + h]);
+      const [right, bottom] = this.toScreen([x + w, y]);
+      ctx.drawImage(canvas, left, top, right - left, bottom - top);
+    }
+  }
+
   draw() {
     const app = this.app;
     const dpr = this.resize();
@@ -139,7 +151,8 @@ export class Viewport {
       ctx.fillStyle = canvasColor('--canvas-bg', 'rgb(38,38,38)');
       ctx.fillRect(0, 0, this.width, this.height);
       this.drawGrid();
-      // Play mode's ground (the WebGL layer also draws its backgrounds).
+      // Play mode's backgrounds and ground, as the WebGL layer draws them.
+      if (stageShown(app)) this.drawBackgrounds();
       if (stageShown(app) && app.doc.playStage?.ground !== false) {
         const y = Math.round(this.toScreen([0, 0])[1]) + 0.5;
         this.line([0, y], [this.width, y], canvasColor('--fg-faint'), 2);

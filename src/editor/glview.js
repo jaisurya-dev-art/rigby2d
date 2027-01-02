@@ -11,7 +11,7 @@ import { actorSlots } from '../core/scene.js';
 import { imageKey } from './actors.js';
 import { canvasRgba } from './canvascolors.js';
 import { viewSkip } from './visibility.js';
-import { parallaxTiles, stageFor, stageShown } from './playstage.js';
+import { backgroundTiles, stageFor, stageShown } from './playstage.js';
 
 const BACKGROUND = [38 / 255, 38 / 255, 38 / 255, 1];
 const GRID = [48 / 255, 48 / 255, 48 / 255, 1];
@@ -42,18 +42,26 @@ export class GLView {
   constructor(canvas, gl) {
     this.canvas = canvas;
     this.gl = gl;
-    this.renderer = new WebGLRenderer(gl);
-    this.pixelGrid = new PixelGrid(this.renderer);
-    /** Film effects preview (Film workspace, projects with film effects only). */
-    this.film = null;
     this.particles = new ParticleField();
-    /** Image name -> { canvas, entry }: textures follow the editor's image store. */
-    this.textures = new Map();
-    this.lost = false;
+    this.reset();
+    // The system can take the GPU away (a driver reset, sleep, another app): the viewport draws with
+    // Canvas 2D meanwhile, and everything on the GPU is made again when it comes back.
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.lost = true;
     });
+    canvas.addEventListener('webglcontextrestored', () => this.reset());
+  }
+
+  /** Makes everything that lives on the GPU, at the start and after a lost context. */
+  reset() {
+    this.renderer = new WebGLRenderer(this.gl);
+    this.pixelGrid = new PixelGrid(this.renderer);
+    /** Film effects preview (Film workspace, projects with film effects only). */
+    this.film = null;
+    /** Image name -> { canvas, entry }: textures follow the editor's image store. */
+    this.textures = new Map();
+    this.lost = false;
   }
 
   /**
@@ -84,23 +92,17 @@ export class GLView {
   /** Play mode's stage under the character: background layers (parallax), then the ground. */
   drawStage(app, r, { x0, x1, y0, y1, px, cameraX }) {
     const stage = stageFor(app.doc.playStage);
-    for (const b of stage.backgrounds) {
-      const canvas = app.images.get(b.image);
-      const entry = canvas && this.lookup(app.images, b.image, true);
+    for (const { image, x, y, w, h } of backgroundTiles(stage, app.images, { x0, x1, y0, y1, cameraX })) {
+      const entry = this.lookup(app.images, image, true);
       if (!entry) continue;
-      const w = canvas.width * b.scale;
-      const h = canvas.height * b.scale;
-      if (b.y > y1 || b.y + h < y0) continue;
       r.use(entry.tex, 'normal');
-      for (const x of parallaxTiles(x0, x1, cameraX, b.parallax, w)) {
-        if (!r.reserve(4, 6)) break;
-        const base = r.vertexCount;
-        r.vertex(x, b.y, 0, 1, WHITE, null);
-        r.vertex(x + w, b.y, 1, 1, WHITE, null);
-        r.vertex(x + w, b.y + h, 1, 0, WHITE, null);
-        r.vertex(x, b.y + h, 0, 0, WHITE, null);
-        r.index(base, base + 1, base + 2, base, base + 2, base + 3);
-      }
+      if (!r.reserve(4, 6)) break;
+      const base = r.vertexCount;
+      r.vertex(x, y, 0, 1, WHITE, null);
+      r.vertex(x + w, y, 1, 1, WHITE, null);
+      r.vertex(x + w, y + h, 1, 0, WHITE, null);
+      r.vertex(x, y + h, 0, 0, WHITE, null);
+      r.index(base, base + 1, base + 2, base, base + 2, base + 3);
     }
     if (stage.ground && y0 < 0) {
       r.use(r.white(), 'normal');
