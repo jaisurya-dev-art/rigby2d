@@ -14,7 +14,7 @@ import { Pose } from '../core/pose.js';
 import { sequenceFrameName } from '../core/sequence.js';
 import { Skeleton, makeAttachment, makeSlot, uniqueName } from '../core/model.js';
 import { atlasFiles, atlasPage, atlasSets, atlasText, encodePage, imageHulls, meshUvBounds } from './atlaspack.js';
-import { imageMeshTriangles, maskMeshImage } from './atlasmask.js';
+import { imageMeshTriangles, maskMeshImage, overlappingAtlasRegions } from './atlasmask.js';
 import { crc32, unzip, zip } from './zip.js';
 import { dragonBonesToSkeleton, isDragonBones, isDragonBonesAtlas } from './dragonbones.js';
 import { alphaBounds, backToFront, fileName, isLayerSet, layerCenter, layerName, pixelArtScale } from './pngset.js';
@@ -372,10 +372,11 @@ async function openSkeletonJson(path, fs, obj, images) {
         if (pma) warnings.push(`atlas page ${page.name}: premultiplied alpha detected (the atlas does not say), edges restored`);
       }
       if (pma) unpremultiply(sheet);
+      const overlapping = overlappingAtlasRegions(page);
       for (const r of page.regions) {
         const name = r.index >= 0 ? `${r.name}${r.index}` : r.name;
         const canvas = extractRegion(sheet, r);
-        const triangles = meshes.get(name);
+        const triangles = overlapping.has(r) ? meshes.get(name) : null;
         if (triangles) {
           const ctx = canvas.getContext('2d');
           const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);

@@ -123,7 +123,7 @@ test('UVs outside the image are clipped and degenerate triangles beside valid on
   assert.equal(pixel(a.data, 8, 7, 7)[3], 0);
 });
 
-const atlasText = (rotate = 0) => `sheet.png\nsize: 8, 8\nfilter: Nearest, Nearest\npart\nbounds: 1, 1, 4, 4\noffsets: 2, 2, 8, 8\nrotate: ${rotate}\n`;
+const atlasText = (rotate = 0) => `sheet.png\nsize: 8, 8\nfilter: Nearest, Nearest\npart\nbounds: 1, 1, 4, 4\noffsets: 2, 2, 8, 8\nrotate: ${rotate}\nneighbor\nbounds: 3, 3, 2, 2\n`;
 
 test('unpacking masks restored coordinates after rotation and trim, without changing the atlas', () => {
   const doc = rig(mesh('m', 'part', [0.25, 0.25, 0.75, 0.25, 0.25, 0.75]));

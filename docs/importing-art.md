@@ -309,9 +309,13 @@ for the same look in a game, render it into a target at the art's size and scale
 ## Opening a packed skeleton
 
 Open a skeleton `.json` or supported `.skel` with its `.atlas` and page PNGs beside it.
-Rigby2D unpacks the images, restores rotated regions and transparent trim borders, and clears
-pixels outside the UV triangles of mesh attachments. Concave outlines and holes follow the
-actual triangles. Edge texels touched by a triangle are kept, including their original alpha.
+Rigby2D unpacks the images and restores rotated regions and transparent trim borders. When a
+region's packed rectangle overlaps another region on the same page, as with polygon packing,
+it clears pixels outside the mesh's UV triangles. Nonoverlapping regions keep all their artwork
+so you can extend the mesh later. Rectangles that only touch at an edge do not trigger masking.
+
+Concave outlines and holes follow the actual triangles, with one extra pixel retained around
+them for linear filtering. These edge pixels keep their original colour and alpha.
 
 If several meshes or skins share an image, their triangles are combined. Linked meshes use
 their parent's geometry; mesh sequence frames are masked individually. Images also used by

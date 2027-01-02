@@ -2,6 +2,24 @@
 // Mesh-only atlas images: keep the union of UV triangles across every attachment and skin.
 
 import { sequenceFrameName } from '../core/sequence.js';
+import { regionPlacement } from '../core/atlas.js';
+
+/** Regions whose packed rectangle overlaps another on this page (edge contact is not overlap). */
+export function overlappingAtlasRegions(page) {
+  const rects = page.regions.map((region) => ({ region, ...regionPlacement(region).src })).sort((a, b) => a.x - b.x);
+  const out = new Set();
+  for (let i = 0; i < rects.length; i++) {
+    const a = rects[i];
+    for (let j = i + 1; j < rects.length && rects[j].x < a.x + a.width; j++) {
+      const b = rects[j];
+      if (a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.y < b.y + b.height && b.y < a.y + a.height) {
+        out.add(a.region);
+        out.add(b.region);
+      }
+    }
+  }
+  return out;
+}
 
 /** Valid, nondegenerate triangles as [u0, v0, u1, v1, u2, v2], or null for unsafe geometry. */
 function trianglesOf(source) {
@@ -62,6 +80,7 @@ export function imageMeshTriangles(doc) {
 /**
  * Clear RGBA outside a triangle union in an upright, untrimmed image, in place.
  * Keep every texel touched by a triangle to avoid shaving off partially covered edge pixels.
+ * Also keep one texel around that coverage, including corners, for linear texture filtering.
  * Rasterize horizontal strips, rather than testing every pixel against every triangle.
  */
 export function maskMeshImage(rgba, width, height, triangles) {
@@ -85,7 +104,12 @@ export function maskMeshImage(rgba, width, height, triangles) {
       }
       const x0 = Math.max(0, Math.floor(left));
       const x1 = Math.min(width, Math.ceil(right));
-      if (x1 > x0) mask.fill(1, y * width + x0, y * width + x1);
+      if (x1 > x0) {
+        const paddedLeft = Math.max(0, x0 - 1), paddedRight = Math.min(width, x1 + 1);
+        for (let row = Math.max(0, y - 1); row < Math.min(height, y + 2); row++) {
+          mask.fill(1, row * width + paddedLeft, row * width + paddedRight);
+        }
+      }
     }
   }
   for (let i = 0; i < mask.length; i++) if (!mask[i]) rgba.fill(0, i * 4, i * 4 + 4);
