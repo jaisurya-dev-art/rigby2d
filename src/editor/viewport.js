@@ -1439,11 +1439,12 @@ export class Viewport {
     const cursor = this.eventPos(e);
     const old = app.view.zoom;
     const zoom = Math.min(20, Math.max(0.05, old * factor));
+    if (zoom === old) return;
     const rel = [cursor[0] - this.width / 2 - app.view.panX, cursor[1] - this.height / 2 - app.view.panY];
     app.view.panX += rel[0] - rel[0] * (zoom / old);
     app.view.panY += rel[1] - rel[1] * (zoom / old);
     app.view.zoom = zoom;
-    app.changed();
+    // The viewport and zoom readout draw every frame; the document and panels are unchanged.
   }
 
   onPointerDown(e) {
